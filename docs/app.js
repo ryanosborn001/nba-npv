@@ -161,11 +161,10 @@
     const moves = mv.length >= 20 && mv.some(x => Math.abs(x.d) >= 0.05) ? mv.sort((a, b) => b.d - a.d) : [];
     const mvRows = list => lrows(list.map(x => x.p), p => { const x = list.find(y => y.p === p); return `<span class="${cls(x.d)}">${sg(x.d)}</span>`; }, p => `${esc(p.tm)} · now ${sg(p.npv)}`);
     const withSal = P.filter(p => p.sal != null);
-    const rookies = D.players.filter(p => p.yr === 1 && p.poss >= 300).sort((a, b) => b.npv - a.npv);
     app.innerHTML = `${banners()}
-      <section class="hero-home">${RO("ro-hero")}
-        <h1>NBA player impact, measured possession by possession.</h1>
-        <p class="lede">NPV is how many points each player adds per 100 possessions on offence and defence, adjusted for every teammate and opponent he shares the floor with. Rebuilt from every play of the ${M.season} season, every day.</p>
+      <section class="hero-home">
+        <h1>NBA player impact</h1>
+        <p class="lede">Points each player adds per 100 possessions, adjusted for teammates and opponents. Updated daily.</p>
         <div class="actions"><a class="btn" href="#/players">Explore players</a><a class="btn ghost" href="#/compare">Compare two players</a></div>
       </section>
       <div class="stats-strip">
@@ -180,17 +179,17 @@
         <a class="navcard" href="#/contracts"><h3>Contracts</h3><p>What each player's season is worth against what he's paid this season.</p><span class="arr">Open <span>→</span></span></a>
         <a class="navcard" href="#/teams"><h3>Teams</h3><p>Each roster's combined impact on offence and defence.</p><span class="arr">Open <span>→</span></span></a>
       </div>
-      <div class="section-head"><h2>The season so far</h2><span class="count">Players with 500+ possessions · per 100 possessions</span></div>
+      <div class="section-head"><h2>Leaders</h2><span class="count">500+ possessions · per 100</span></div>
       <div class="dash">
         ${dcard("Top 10 by NPV", dlink("#/players", "All players"), lrows(top("npv").slice(0, 10), sgv("npv")), "tall")}
         ${dcard("Best offence", dlink("#/players/off", "Full list"), lrows(top("off").slice(0, 5), sgv("off")))}
         ${dcard("Best defence", dlink("#/players/def", "Full list"), lrows(top("def").slice(0, 5), sgv("def")))}
-        ${moves.length ? dcard("Biggest risers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(0, 5))) : ""}
-        ${moves.length ? dcard("Biggest fallers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(-5).reverse())) : ""}
         ${withSal.length ? dcard("Best value contracts", dlink("#/contracts", "Contracts"), lrows(withSal.slice().sort((a, b) => b.sur - a.sur).slice(0, 5), p => `<span class="pos">+${money(p.sur)}</span>`, p => `${esc(p.tm)} · paid ${money(p.sal)}`)) : ""}
         ${withSal.length ? dcard("Most overpaid", dlink("#/contracts", "Contracts"), lrows(withSal.slice().sort((a, b) => a.sur - b.sur).slice(0, 5), p => `<span class="neg">${money(p.sur)}</span>`, p => `${esc(p.tm)} · paid ${money(p.sal)}`)) : ""}
-        ${rookies.length ? dcard("Top rookies", dlink("#/players/rookies", "All rookies"), lrows(rookies.slice(0, 5), sgv("npv"))) : ""}
-      </div>`;
+      </div>
+      ${moves.length ? `<div class="dash two">
+        ${dcard("Biggest risers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(0, 5)))}
+        ${dcard("Biggest fallers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(-5).reverse()))}</div>` : ""}`;
   }
 
   // ---------------- players
@@ -518,7 +517,6 @@
       <div class="chart-card">
         <div class="zoombtns"><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zreset" title="Show everyone">Reset</button></div>
         <svg id="cchart" role="img" aria-label="Players' season value against salary"></svg>
-        ${RO("ro-chart")}
         <div class="ctip" id="ctip"></div>
         <div class="chart-help"><span class="chart-key"><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--ink-3)" stroke-width="1.5"/></svg>${CS.y === "val" ? "Break-even: value equals salary" : "League average (0)"}</span>
           <span class="chart-key"><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#c4a24e" stroke-width="2" stroke-dasharray="6 5"/></svg>Typical player at that salary (median)</span>
