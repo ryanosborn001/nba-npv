@@ -21,11 +21,14 @@ All four are in points per 100 possessions, so they add up to NPV.
 
 Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats never enter as a weighted formula: each factor's starting estimate uses only the stats that belong to it, as rates (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
-The dashboard (Players · Teams · Contracts · About):
-- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, against average or replacement level, with name, team, possession and rookie/sophomore filters.
-- **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), and his contract.
+The dashboard (Home · Players · Compare · Contracts · Standings · Teams · About), with light and dark modes and player search (`/` or ⌘K):
+- **Home:** the league leaders (top 10, best offence and defence, best and worst contracts), the projected top 5 in each conference, and the biggest risers and fallers since the current model began (shown once players have moved).
+- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, with name, team, possession and rookie/sophomore filters.
+- **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), his contract and his NPV over the season.
+- **Compare:** two players side by side, factor by factor, with who's ahead and by how much.
 - **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
-- **Teams:** each team's players' NPV added up.
+- **Standings:** every team's projected final record from 10,000 simulated seasons, with its 80% range, top-6, play-in and playoff odds, and the chance of each seed.
+- **Teams:** each team's players' NPV added up with its projected record. Each team page shows its projection, where its wins come from (a replacement-level team + its players' wins added + team & other = projected wins, so far, rest of season or full season), its projection over time, and its players, sortable by any factor.
 
 > Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
@@ -59,7 +62,7 @@ The dashboard (Players · Teams · Contracts · About):
 
 **8. Contract value** (`R/13_contract.R`). Value of his season = minimum salary + wins over replacement × dollars per win, with wins projected to 82 games (points over replacement a game × 82 ÷ points per win, fitted from this season's teams) and dollars per win = what the league pays above the minimum ÷ the wins it buys. Surplus = value − this season's salary, with no limits either way. Salaries come from Basketball-Reference's contracts table, downloaded by hand into `inputs/` (not committed; `scripts/contracts_from_bref.py` converts it), with ESPN's API for anyone missing. Experience (rookies, sophomores) comes from ESPN's API (`R/12_player_info.R`).
 
-**9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.0 per 100).
+**9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), against a league-average player. Replacement level (this season's sub-400-possession players, about −1.3 per 100) is used for contract value and wins added.
 
 **10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and have not yet been refitted or backtested with NPV.
 
@@ -74,6 +77,7 @@ The dashboard (Players · Teams · Contracts · About):
 - **Pairs that never separate** are resolved by assumption (the stronger player gets the credit), not by data.
 - **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
 - **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
+- **The win projections are not yet backtested with NPV.** Their game-model weights were fitted on past seasons with a different player rating; refitting and backtesting them on past seasons with NPV is planned.
 - **Rated on this season alone**, regulars carry early-season noise, and pairs who are rarely apart (a role player and his star) are harder to separate than they would be with more seasons.
 
 ## Running it
@@ -90,7 +94,7 @@ One-off: downloads and parses last season (about 15 minutes), used in this seaso
 Rscript run_pipeline.R
 ```
 
-One command runs schedule → play-by-play (new games only, cached) → parse → checks → event credit → lineup models → NPV → dashboard → publish. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
+One command runs schedule → play-by-play (new games only, cached) → parse → checks → event credit → lineup models → NPV → contract values → win projections → dashboard → publish. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
 
 ### Daily schedule (6:10 pm Melbourne time)
 
