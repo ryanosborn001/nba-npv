@@ -10,4 +10,4 @@ default:
     cache_dir: "data/cache"
     log_dir: "logs"
     site_dir: "docs"
-  publish: false               # v2 work copy: never publishes (main folder does)
+  publish: true                # push docs/ to GitHub Pages after each daily run
