@@ -399,3 +399,12 @@ td.side-col-cell { font-weight: 600; }
 /* the players table has 12 columns: keep it within the page */
 .players-table th, .players-table td { padding-left: 8px; padding-right: 8px; }
 .players-table th:first-child, .players-table td:first-child { padding-left: 14px; }
+/* what's behind each factor */
+.behind { margin-top: 16px; }
+.bgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.bbox { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.bhead { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+.bbox table.brk { width: 100%; }
+.bbox table.brk td { padding: 4px 4px; font-size: 13px; white-space: normal; }
+.bbox tr.bsub td { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; padding-top: 8px; border-bottom: 1px solid var(--line); }
+@media (max-width: 760px) { .bgrid { grid-template-columns: 1fr; } }

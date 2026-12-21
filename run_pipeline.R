@@ -3,7 +3,7 @@
 # games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -39,7 +39,8 @@ log_msg(sprintf("Replacement level %+.1f | last season's chances weighted %.2f",
 K <- contract_values(R, player_info(R$id), S$events, games); KM <- attr(K, "meta")
 log_msg(sprintf("Contracts: %.0f%% of players have a salary | %.1f points per win | $%.1fM per win over replacement",
                 100 * KM$coverage, KM$points_per_win, KM$dollars_per_win / 1e6))
-build_site(R, N$credits, S$box, games, K)
+OC <- oncourt_stats(S$events, C)
+build_site(R, N$credits, S$box, games, K, N$own, OC)
 publish_site()
 top <- R[poss >= 800][1:5]
 log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))

@@ -94,19 +94,59 @@ design <- function(S, players) {
 #             pulled toward 0 until about SHOT_K true-shot attempts
 # plus the points his assists created. (Opponents' rim shooting with him on court was tried as a defence
 # input and dropped: all five defenders share it, so it handed team defence to everyone.)
+# Shot zones from the play text's distance (or the court coordinates when the text has none):
+# restricted area, rest of the paint, short and long midrange, corner and above-the-break threes, heaves.
+shot_zone <- function(type, text, x, y, pts_att, ft) {
+  feet <- suppressWarnings(as.numeric(sub(".*?([0-9]+)-foot.*", "\\1", ifelse(grepl("[0-9]+-foot", text), text, NA))))
+  feet <- fifelse(is.na(feet), sqrt((x - 25)^2 + pmax(y, 0)^2), feet)
+  rimtype <- grepl("Layup|Dunk|Tip|Putback|Alley Oop|Finger Roll", type)
+  fcase(ft, "free_throw",
+        grepl("Heave", type) | (!is.na(feet) & feet >= 40), "heave",
+        pts_att == 3 & !is.na(x) & abs(x - 25) >= 21 & !is.na(y) & y <= 8, "corner3",
+        pts_att == 3, "above_break3",
+        (!is.na(feet) & feet <= 4) | (is.na(feet) & rimtype), "rim",
+        !is.na(feet) & feet <= 9, "paint",
+        !is.na(feet) & feet <= 15, "short_mid",
+        default = "long_mid")
+}
+
 shot_features <- function(E, C) {
   CC <- C[garbage == FALSE, .(game_id, chance)]
   S <- merge(E[!is.na(chance) & (shot | ft) & !grepl("Technical", type)], CC,
              by = c("game_id", "chance"))
-  S[, zone := miss_category(type, text, pts_att, ft)]
+  S[, zone := shot_zone(type, text, x, y, pts_att, ft)]
   S[, pts := fifelse(scoring, fifelse(ft, 1L, pts_att), 0L)]
   lg <- S[, .(xv = mean(pts)), by = zone]
   S[, xpts := lg$xv[match(zone, lg$zone)]]
-  sh <- S[!is.na(p1), .(tsa = sum(!ft) + 0.44 * sum(ft), sh_pts = sum(pts), xpts = sum(xpts)), by = .(id = p1)]
+  sh <- S[!is.na(p1), .(tsa = sum(!ft) + 0.44 * sum(ft), sh_pts = sum(pts), xpts = sum(xpts),
+                        a2 = sum(shot & pts_att == 2), d2 = sum((shot & pts_att == 2) * (pts - xpts)),
+                        a3 = sum(shot & pts_att == 3), d3 = sum((shot & pts_att == 3) * (pts - xpts)),
+                        sfta = sum(ft), sftm = sum(ft & scoring)), by = .(id = p1)]
   ast <- S[shot & scoring & !is.na(p2) & grepl("assists", text), .(ast_pts = sum(pts)), by = .(id = p2)]
   out <- merge(sh, ast, by = "id", all = TRUE)
   for (k in setdiff(names(out), "id")) set(out, which(is.na(out[[k]])), k, 0)
-  attr(out, "lg") <- list(zone = setNames(lg$xv, lg$zone), ppt = sum(sh$sh_pts) / sum(sh$tsa))
+  attr(out, "lg") <- list(zone = setNames(lg$xv, lg$zone), ppt = sum(sh$sh_pts) / sum(sh$tsa),
+                          ft = sum(sh$sftm) / sum(sh$sfta))
+  out
+}
+
+# On-court opportunity counts (non-garbage), so a player's rebounds, blocks and turnovers become rates
+# of the chances he had, not totals:
+#   tm_miss  team missed shots while he's on offence (offensive-rebound chances)
+#   opp_miss opponent missed shots while he's on defence (defensive-rebound chances)
+#   opp_2pa  opponent two-point attempts while he's on defence (block chances)
+oncourt_counts <- function(E, C) {
+  CC <- C[garbage == FALSE, .(game_id, chance)]
+  S <- merge(E[!is.na(chance) & shot == TRUE], CC, by = c("game_id", "chance"))
+  A <- as.matrix(S[, paste0("a", 1:5), with = FALSE]); B <- as.matrix(S[, paste0("b", 1:5), with = FALSE])
+  isA <- S$tm == S$side_a
+  O <- A; O[!isA, ] <- B[!isA, ]; D <- B; D[!isA, ] <- A[!isA, ]
+  miss <- !S$scoring; two <- S$pts_att == 2
+  cnt <- function(M, w) { d <- data.table(id = as.vector(M), w = rep(w, 5))[!is.na(id)]; d[, .(n = sum(w)), by = id] }
+  out <- Reduce(function(a, b) merge(a, b, by = "id", all = TRUE),
+                list(setnames(cnt(O, miss), "n", "tm_miss"), setnames(cnt(D, miss), "n", "opp_miss"),
+                     setnames(cnt(D, two), "n", "opp_2pa")))
+  for (k in names(out)[-1]) set(out, which(is.na(out[[k]])), k, 0)
   out
 }
 
@@ -144,6 +184,35 @@ player_features <- function(box, P, cr, E, C) {
   B[, ts_value := profile + shooting]
   lg_ast <- sum(B$ast_pts) / sum(B$poss)
   B[, ast_pts := 100 * (ast_pts + k0 * lg_ast) / (poss + k0)]
+  # O-Eff shooting split by kind, each counted as far as his attempts make it believable:
+  # 2P and 3P makes above what his shot zones expect, free throws above the league rate, and how often he
+  # gets to the line (free-throw trips drawn)
+  B[, fg2_x := 100 * d2 / (poss + k0) * a2 / (a2 + 300)]
+  B[, fg3_x := 100 * d3 / (poss + k0) * a3 / (a3 + 500)]
+  B[, ft_x  := 100 * (sftm - L$ft * sfta) / (poss + k0) * sfta / (sfta + 150)]
+  lg_ftr <- sum(B$sfta) / sum(B$poss)
+  B[, ftr := 100 * (0.44 * sfta + k0 * 0.44 * lg_ftr) / (poss + k0)]
+  # rates of the chances he had on court
+  OC <- oncourt_counts(E, C)
+  B <- merge(B, OC, by = "id", all.x = TRUE)
+  for (k in names(OC)[-1]) set(B, which(is.na(B[[k]])), k, 0)
+  ev <- E[!is.na(p1)]
+  own <- merge(merge(ev[type %in% c("Offensive Rebound"), .(oreb_n = .N), by = .(id = p1)],
+                     ev[type %in% c("Defensive Rebound"), .(dreb_n = .N), by = .(id = p1)], by = "id", all = TRUE),
+               merge(ev[grepl(" blocks ", text) & !is.na(p2), .(blk_n = .N), by = .(id = p2)],
+                     merge(ev[grepl("Turnover", type) & grepl("steals", text), .(live_tov_n = .N), by = .(id = p1)],
+                           merge(ev[type %in% c("Offensive Foul Turnover", "Offensive Charge"), .(off_foul_n = .N), by = .(id = p1)],
+                                 ev[type == "Shooting Foul", .(sfoul_n = .N), by = .(id = p1)], by = "id", all = TRUE),
+                           by = "id", all = TRUE), by = "id", all = TRUE), by = "id", all = TRUE)
+  B <- merge(B, own, by = "id", all.x = TRUE)
+  for (k in names(own)[-1]) set(B, which(is.na(B[[k]])), k, 0)
+  rate <- function(n, d, k = 100) { lg <- sum(n) / sum(d); 100 * (n + k * lg) / (d + k) }
+  B[, oreb_pct := rate(oreb_n, tm_miss)]          # his offensive rebounds per team miss while on court
+  B[, dreb_pct := rate(dreb_n, opp_miss)]         # his defensive rebounds per opponent miss while on court
+  B[, blk_pct  := rate(blk_n, opp_2pa)]           # his blocks per opponent two-point attempt
+  B[, live_tov := rate(live_tov_n, pmax(poss, 1), 300)]   # his turnovers that were steals, per 100 possessions
+  B[, off_foul := rate(off_foul_n, pmax(poss, 1), 300)]   # his offensive fouls and charges, per 100 possessions
+  B[, sfoul    := rate(sfoul_n, pmax(poss, 1), 300)]      # shooting fouls he commits, per 100 possessions
   pos <- box[order(game_id)][!is.na(pos), .(pos = last(pos)), by = id]
   B <- merge(B, pos, by = "id", all.x = TRUE)
   B[, `:=`(pos_g = as.numeric(pos %in% c("G", "PG", "SG")), pos_c = as.numeric(pos %in% "C"))]
@@ -287,16 +356,23 @@ centre <- function(out, P) {
   out[, c("off_poss", "def_poss") := NULL][]
 }
 
-# Offence: scoring efficiency (shot profile + believable shooting), points created by assists, usage,
-# offensive rebounds. Raw points and attempts are left out: they let hot shooting straight in.
-OFF_BOX  <- o0 ~ ts_value + ast_pts + usg + oreb + pos_g + pos_c
-# Defence: box events, and how much his coach plays him (possessions per game).
-DEF_BOX  <- d0 ~ dreb + stl + blk + pf + oreb + trust + pos_g + pos_c
-# Poss priors use only events credited to the player himself: events shared evenly by all five on court
-# (forced turnovers, charges, rebounds conceded) measure the lineup, and in a prior they would hand the
-# team's results to every teammate. Turnovers enter as ball security for his usage, not as a raw count.
-OFF_POSS <- o0 ~ ball_sec + usg + O_off_rebound + ast + pos_g + pos_c
-DEF_POSS <- d0 ~ D_steal + D_def_rebound + D_block_recovered + dreb + stl + blk + pf + trust + pos_g + pos_c
+# Priors: each factor's starting estimate uses only stats that belong to that factor, as rates of the
+# chances the player had (V2). The lineup regression then decides how far his on-court results back them up.
+# O-Eff: shot quality from his shot zones, 2P / 3P makes above those zones' expectation, free-throw
+#        accuracy and trips drawn, points created by assists, usage.
+OFF_BOX  <- o0 ~ profile + fg2_x + fg3_x + ft_x + ftr + ast_pts + usg + pos_g + pos_c
+# D-Eff: blocks per opponent two-point attempt, shooting fouls committed, how much his coach plays him.
+DEF_BOX  <- d0 ~ blk_pct + sfoul + trust + pos_g + pos_c
+# O-Poss: ball security for his usage, live-ball turnovers, offensive fouls, offensive rebound %, assists.
+OFF_POSS <- o0 ~ ball_sec + live_tov + off_foul + oreb_pct + ast + usg + pos_g + pos_c
+# D-Poss: defensive rebound %, steals, blocks his team recovers, how much his coach plays him.
+DEF_POSS <- d0 ~ dreb_pct + stl + D_block_recovered + trust + pos_g + pos_c
+
+# V1 priors, kept for comparison
+OFF_BOX_V1  <- o0 ~ ts_value + ast_pts + usg + oreb + pos_g + pos_c
+DEF_BOX_V1  <- d0 ~ dreb + stl + blk + pf + oreb + trust + pos_g + pos_c
+OFF_POSS_V1 <- o0 ~ ball_sec + usg + O_off_rebound + ast + pos_g + pos_c
+DEF_POSS_V1 <- d0 ~ D_steal + D_def_rebound + D_block_recovered + dreb + stl + blk + pf + trust + pos_g + pos_c
 
 eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL) {
   F <- player_features(box, P, cr, E, C)

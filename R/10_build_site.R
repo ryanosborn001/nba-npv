@@ -2,7 +2,7 @@
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
 # docs/data.js with every number the pages show.
 
-build_site <- function(R, credits, box, games, CV = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -45,6 +45,8 @@ build_site <- function(R, credits, box, games, CV = NULL) {
         if (!is.null(kc$future) && !is.na(kc$future) && nzchar(kc$future)) out$fut <- kc$future
         out$val <- round(kc$value); out$war <- r1(kc$war)
       } }
+    if (!is.null(OWN)) { ow <- OWN[id == r$id]; if (nrow(ow)) out$own <- lapply(ow[, -"id"], function(x) round(x, 2)) }
+    if (!is.null(OC)) { oc <- OC[id == r$id]; if (nrow(oc)) out$oc <- setNames(lapply(seq_len(nrow(oc)), function(j) round(c(oc$off[j], oc$def[j]), 2)), oc$stat) }
     k <- brk[[r$id]]; if (!is.null(k)) out$brk <- setNames(as.list(k$v), k$k)
     if (!is.null(trend)) { t <- trend[id == r$id]; if (nrow(t) > 1) out$trend <- list(d = t$date, v = t$npv) }
     out
