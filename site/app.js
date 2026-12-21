@@ -107,6 +107,10 @@
   menuBtn.onclick = () => setMenu(!menu.classList.contains("open"));
   menu.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
 
+  // the corner RO steps aside when the footer (with its own RO) is on screen
+  const roCorner = document.querySelector(".ro-corner");
+  if (window.IntersectionObserver) new IntersectionObserver(es => roCorner.classList.toggle("away", es[0].isIntersecting)).observe(document.querySelector("footer"));
+
   // Christmas season (1 Dec to 6 Jan): holly by the name and a fine string of lights
   (function festive() {
     const d = new Date(), m = d.getMonth(), day = d.getDate();
@@ -154,7 +158,7 @@
     const P = pool500(), top = k => P.slice().sort((a, b) => b[k] - a[k]);
     const sgv = k => p => `<span class="${cls(p[k])}">${sg(p[k])}</span>`;
     const mv = P.filter(p => p.trend && p.trend.v.length >= 2).map(p => { const n = p.trend.v.length; return { p, d: p.trend.v[n - 1] - p.trend.v[n - 2], since: p.trend.d[n - 2] }; });
-    const moves = mv.length >= 20 ? mv.sort((a, b) => b.d - a.d) : [];
+    const moves = mv.length >= 20 && mv.some(x => Math.abs(x.d) >= 0.05) ? mv.sort((a, b) => b.d - a.d) : [];
     const mvRows = list => lrows(list.map(x => x.p), p => { const x = list.find(y => y.p === p); return `<span class="${cls(x.d)}">${sg(x.d)}</span>`; }, p => `${esc(p.tm)} · now ${sg(p.npv)}`);
     const withSal = P.filter(p => p.sal != null);
     const rookies = D.players.filter(p => p.yr === 1 && p.poss >= 300).sort((a, b) => b.npv - a.npv);
