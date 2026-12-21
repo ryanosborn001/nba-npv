@@ -184,8 +184,8 @@
         </div>
       </div>
       <div class="two-col section">
-        <div class="panel"><h3>His own plays behind the Poss parts</h3>
-          <p class="hint">Points per 100 possessions from plays credited to him (or shared by the five on court). These are his starting point; the Poss parts then check them against how his lineups actually did.</p>
+        <div class="panel"><h3>His own plays behind the Poss factors</h3>
+          <p class="hint">Points per 100 possessions from plays credited to him (or shared by the five on court). These are his starting point; the Poss factors then check them against how his lineups actually did.</p>
           <table class="brk"><tbody>${brkRows.map(([side, l, v]) => `<tr><td class="muted small">${side}</td><td>${l}</td><td class="r num ${cls(v)}">${sg(v, 2)}</td></tr>`).join("")}</tbody></table>
         </div>
         <div class="panel trend"><h3>Season trend</h3><p class="hint">NPV per 100 possessions, one point per daily update.</p>${trendSvg(p.trend)}</div>

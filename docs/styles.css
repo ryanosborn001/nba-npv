@@ -355,3 +355,6 @@ footer a { color: var(--ink); }
 .note { font-size: 13px; color: var(--ink-2); }
 td.best { font-weight: 700; }
 tr.clickable { cursor: pointer; }
+.m-gold .pos, .m-silver .pos, .m-bronze .pos, .m-top10 .pos { color: #0b6b1f; }
+.m-gold .neg, .m-silver .neg, .m-bronze .neg, .m-top10 .neg { color: #a3161d; }
+.m-gold .side-name, .m-silver .side-name, .m-bronze .side-name, .m-top10 .side-name { color: #111; }
