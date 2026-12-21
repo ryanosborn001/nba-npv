@@ -2,7 +2,7 @@
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
 # docs/data.js with every number the pages show.
 
-build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -63,7 +63,46 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL)
                values = lapply(M$values$V, r1), swing = r1(M$values$swing), home = r1(M$fit$home),
                contract = if (!is.null(CV)) lapply(attr(CV, "meta"), function(x) round(x, 2)),
                warnings = grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE))
-  js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams), auto_unbox = TRUE, null = "null", digits = NA), ";\n")
+  js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN)), auto_unbox = TRUE, null = "null", na = "null", digits = NA), ";\n")
   writeLines(js, file.path(site, "data.js"))
   log_msg(sprintf("Dashboard: wrote %s/ (%d players, %d teams)", site, length(players), length(teams)))
+}
+
+# win projections for the site: standings, seed odds, daily trend, each team's wins-added equation and players
+wins_site_data <- function(WN) {
+  if (is.null(WN)) return(NULL)
+  r1 <- function(x, d = 2) round(x, d)
+  sim <- WN$sim; tms <- WN$teams; wa <- WN$wa; pr <- WN$params
+  tm <- merge(sim$proj, tms[, .(tm, g, off = team_off, def = team_def, net = team_net, npv_net = rapm_net, res_net, pt_diff)], by = "tm")
+  tm[, conf_rank := frank(-proj_w, ties.method = "first"), by = conf]
+  teams <- tm[, .(tm, conf, div, g, w, l, rem = remaining, proj_w = r1(proj_w, 1), proj_l = r1(82 - proj_w, 1), lo = lo80, hi = hi80,
+                  conf_rank, p_top6 = r1(p_top6, 3), p_playin = r1(p_playin, 3), p_out = r1(p_miss, 3), p_playoffs = r1(p_playoffs, 3),
+                  p_seed1 = r1(p_seed1, 3), p_best = r1(p_best, 3), net_pg = r1(pt_diff / g, 1),
+                  off = r1(off), def = r1(def), net = r1(net), npv_net = r1(npv_net), res_net = r1(res_net))]
+  seeds <- lapply(split(sim$seed_grid, by = "tm", keep.by = FALSE), function(x) r1(unlist(x), 3))
+  snaps <- rbindlist(lapply(list.files(file.path("data", "wins", "snapshots"), pattern = "\\.csv$", full.names = TRUE), fread), fill = TRUE)
+  setorder(snaps, tm, date)
+  trend <- lapply(split(snaps, by = "tm", keep.by = FALSE), function(x) list(d = as.character(x$date), y = r1(x$proj_w, 1), lo = x$lo80, hi = x$hi80))
+  eq <- wa$equation
+  equation <- lapply(split(eq, by = "tm"), function(x) {
+    out <- list()
+    for (i in seq_len(nrow(x))) out[[x$frame[i]]][[x$base_type[i]]] <-
+      list(base = r1(x$base[i]), players = r1(x$players[i]), other = r1(x$other[i]), target = r1(x$target[i]))
+    out
+  })
+  p <- copy(wa$players)
+  fmt_day <- function(d) sprintf("%d %s", as.integer(format(as.Date(d), "%d")), format(as.Date(d), "%b"))
+  p[, status_lbl := fcase(status %in% c("Out", "Out for season"), "Out", status == "Day-to-day", "Day-to-day", default = "Available")]
+  p[, back := fifelse(status == "Out for season", "Season", fifelse(status == "Out" & !is.na(avail_from), fmt_day(avail_from), NA_character_))]
+  wcols <- grep("^w[od]_(todate|rest|full)_(avg|rep)$", names(p), value = TRUE)
+  p[, (wcols) := lapply(.SD, r1), .SDcols = wcols]
+  pl <- p[, c(list(id = espn_id, player = player, tm = tm, off = r1(off), def = r1(def), share = r1(fifelse(is.na(role), 0, role), 3),
+                   gp = fifelse(is.na(gp), 0L, as.integer(gp)), status = status_lbl, back = back, injury = injury, rated = rating_basis == "NPV"), .SD), .SDcols = wcols]
+  # the game-model weights at today's games played (interpolated as in the simulation)
+  bc <- as.data.table(pr$by_cutoff); gp <- mean(tm$g)
+  ab <- c(a = approx(bc$n_games, bc$a, gp, rule = 2)$y, b = approx(bc$n_games, bc$b, gp, rule = 2)$y)
+  list(sims = sim$n_sims, games_left = nrow(sim$games), date = as.character(sim$date),
+       params = list(a = r1(ab[["a"]]), b = r1(ab[["b"]]), hca = r1(pr$hca), b2b = r1(pr$b2b), sigma = r1(pr$sigma, 1), ppw = r1(pr$points_per_win, 1),
+                     rep_off = r1(wa$replacement$off), rep_def = r1(wa$replacement$def)),
+       teams = teams, seeds = seeds, trend = trend, equation = equation, players = split(pl, by = "tm", keep.by = FALSE))
 }
