@@ -68,7 +68,7 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
   - O-Poss prior: **ball security against usage** (turnovers per use compared with what's normal at his usage), offensive rebounds, assists.
 - **This season first, with time decay:** last season's chances are in the regressions at 0.15 weight each (about 70% this season for a regular in December, ~90% by April). They help separate current teammates because last season's lineups differed.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
-- **No stretching:** ratings are the regression estimates in points per 100. No calibration scaling, nothing fitted to or checked against team net ratings (dropped 21 Dec 2026).
+- **Spread:** each side is widened to the spread of a fit at the plain cross-validated strength (one multiplier around the average, order unchanged). No calibration to held-out margins, nothing fitted to or checked against team net ratings (dropped 21 Dec 2026).
 - **Opponent strength:** built in, because the regression includes the opposing five.
 - **Shooting luck:**
   - Opponents' free-throw % is treated as pure luck (no credit or blame to defenders).

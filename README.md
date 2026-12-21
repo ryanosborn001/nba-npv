@@ -43,7 +43,7 @@ The dashboard (Players · Teams · About) shows each player's four parts per 100
 
 **5. Players always on court together** (`pair_penalty()`). When a player shares most of his minutes with one stronger teammate, the data can't separate them. The weaker player of the pair is pulled harder toward his own prior (up to 3× when never apart), so the pair's together-effect goes to the stronger player and a role player isn't rated on his star's minutes.
 
-**6. No stretching, no team fitting.** The ratings are the regression estimates in points per 100 possessions. They are not scaled up afterwards, and NPV is not fitted to or checked against team net ratings: it rates individuals.
+**6. Spread, no team fitting** (`spread_factor()`). The firm pull squeezes ratings toward their priors. Each side is refitted at the plain cross-validated strength and regulars' ratings are widened to that fit's spread with one multiplier around the average, so the order within a factor is unchanged. NPV is not fitted to or checked against team net ratings: it rates individuals.
 
 **7. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.0 per 100).
 

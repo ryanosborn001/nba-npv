@@ -24,8 +24,9 @@
 #      statistical profile are worth, not toward the league average
 #   3. the final fit shrinking toward that prior, with strength chosen by cross-validation over whole games
 #      The weaker player of a heavily overlapping pair is pulled harder toward his prior (pair_penalty()).
-#   The ratings are the fitted estimates in points per 100 possessions. They are not stretched or fitted to
-#   team net ratings.
+#   4. spread: each side is widened to the spread of a fit at the plain cross-validated strength (see
+#      spread_factor()), so differences between players aren't squeezed by the firmer pull. The ratings
+#      stay in points per 100 possessions and are not fitted to team net ratings.
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
@@ -189,6 +190,18 @@ pair_penalty <- function(S, side, players, strength) {
 
 # one lineup model: y_off drives the offence columns, y_def the defence columns (same y for Poss)
 # Sp / yp_*: last season's rows (weighted PREV_W); when given, last season's ratings are not also blended into the prior
+# Spread multiplier for one side: ratio of regulars' spread at the cross-validated strength to the
+# spread at the final (firmer) strength, applied around their possession-weighted average.
+SPREAD_MIN_N <- 600          # rows on court (about possessions) to count as a regular for measuring spread
+spread_factor <- function(X, y, prior, pf, lam_cv, wts, b, n, idx) {
+  b_cv <- ridge(X, y, prior, pf, lam_cv, wts)[idx]
+  reg <- n >= SPREAD_MIN_N
+  wsd <- function(x) { m <- weighted.mean(x[reg], n[reg]); sqrt(weighted.mean((x[reg] - m)^2, n[reg])) }
+  k <- max(1, wsd(b_cv) / wsd(b))
+  m <- weighted.mean(b[reg], n[reg])
+  list(b = m + k * (b - m), k = k)
+}
+
 lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL) {
   ncur <- nrow(S)
   if (!is.null(Sp) && PREV_W > 0) {
@@ -248,12 +261,19 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   b_off <- ridge(X, y_off, prior, pf, lam, wts)
   b_def <- if (same_y) b_off else ridge(X, y_def, prior, pf, lam_d, wts)
 
-  # ratings are the ridge estimates themselves, per 100 possessions: no stretching toward team results
+  # 4. spread. The firm pull (FINAL_MULT x) keeps the ordering honest but squeezes everyone toward their
+  #    prior. Refit at the plain cross-validated strength (the one that best predicts unseen games) and
+  #    widen each side so regulars' ratings have that fit's spread. One multiplier per side, around the
+  #    average: the order of players within a part doesn't change. Nothing is fitted to team results.
+  so <- spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[1:np], n_off, 1:np)
+  sd_ <- if (same_y) spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[np + 1:np], n_def, np + 1:np)
+         else spread_factor(X, y_def, prior, pf, lam_d / FINAL_MULT_DEF, wts, b_def[np + 1:np], n_def, np + 1:np)
+  b_off[1:np] <- so$b; b_def[np + 1:np] <- sd_$b
   out <- data.table(id = players, o = 100 * scale * b_off[1:np], d = -100 * scale * b_def[np + 1:np],
                     o_prior = 100 * scale * pr$po, d_prior = 100 * scale * pr$pd,
                     o_raw = b_off[1:np], d_raw = -b_def[np + 1:np], n_off = n_off, n_def = n_def,
                     prev_w = v, pair_o = pen_o$share, pair_d = pen_d$share, pf_o = pen_o$pf, pf_d = pen_d$pf)
-  attr(out, "fit") <- list(label = label, lambda = lam, lambda_def = lam_d, lambda0 = lam0,
+  attr(out, "fit") <- list(label = label, spread = c(off = so$k, def = sd_$k), lambda = lam, lambda_def = lam_d, lambda0 = lam0,
                            home = 100 * scale * b_off[2 * np + 1],
                            repl_prior = 100 * scale * c(off = repl_o, def = repl_d), coef_off = coef(fo), coef_def = coef(fd),
                            r2_off = summary(fo)$r.squared, r2_def = summary(fd)$r.squared, n_rows = ncur)
