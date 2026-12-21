@@ -165,14 +165,13 @@
 
   // ---------------- teams
   function renderTeams() {
-    const T = D.teams.slice().sort((a, b) => b.net - a.net);
+    const T = D.teams.slice().sort((a, b) => b.pred - a.pred);
     app.innerHTML = `${banners()}<h1>Teams</h1>
-      <p class="lede">Does each team's player NPV add up to its real net rating? Nothing forces it to: NPV is calibrated on games the model hasn't seen, not on team margins, and early-season net ratings carry luck. So this is a check, and the totals should track the real margins closely without matching them exactly.</p>
-      <p class="muted small">Across all 30 teams the players' total is within ${Number(M.team_rmse).toFixed(1)} points per 100 possessions of the real net rating (typical gap); correlation ${M.team_cor}.</p>
-      <div class="table-wrap"><table><thead><tr><th>Team</th><th class="r">Net rating</th><th class="r">Players' NPV total</th><th class="r">Offence parts</th><th class="r">Defence parts</th><th class="r">Gap</th></tr></thead><tbody>
+      <p class="lede">Each team's players' NPV added up: the average, over the team's possessions, of the five players on court. NPV rates individuals, so this is not meant to match a team's net rating.</p>
+      <div class="table-wrap"><table><thead><tr><th>Team</th><th class="r">Players' NPV total</th><th class="r">Offence parts</th><th class="r">Defence parts</th></tr></thead><tbody>
       ${T.map(t => `<tr><td><a class="team-cell" href="#/team/${t.tm}" style="--team:${t.color}"><span class="team-chip"></span>${esc(t.city)} ${esc(t.name)}</a></td>
-        <td class="r num signed ${cls(t.net)}">${sg(t.net)}</td><td class="r num ${cls(t.pred)}">${sg(t.pred)}</td>
-        <td class="r num">${sg(t.off)}</td><td class="r num">${sg(t.def)}</td><td class="r num muted">${sg(t.net - t.pred)}</td></tr>`).join("")}
+        <td class="r num signed ${cls(t.pred)}">${sg(t.pred)}</td>
+        <td class="r num">${sg(t.off)}</td><td class="r num">${sg(t.def)}</td></tr>`).join("")}
       </tbody></table></div><p class="muted small">Per 100 possessions, garbage time removed.</p>`;
   }
 
@@ -183,7 +182,6 @@
     app.innerHTML = `<div class="crumbs"><a href="#/teams">← All teams</a></div>
       <div class="hero" style="--team:${t.color}"><div class="sub">${t.conf}ern Conference</div><h1 style="margin:2px 0 0">${esc(t.city)} ${esc(t.name)}</h1>
         <div class="tiles">
-          <div class="tile"><div class="k">Net rating</div><div class="v ${cls(t.net)}">${sg(t.net)}</div><div class="s">per 100 possessions</div></div>
           <div class="tile"><div class="k">Players' NPV total</div><div class="v ${cls(t.pred)}">${sg(t.pred)}</div><div class="s">weighted by possessions</div></div>
           <div class="tile"><div class="k">Offence parts</div><div class="v ${cls(t.off)}">${sg(t.off)}</div><div class="s">O-Eff + O-Poss</div></div>
           <div class="tile"><div class="k">Defence parts</div><div class="v ${cls(t.def)}">${sg(t.def)}</div><div class="s">D-Eff + D-Poss</div></div>
@@ -208,14 +206,15 @@
       <p>A chance starts on any change of possession or an offensive rebound, and ends on a made shot, a defensive rebound, a turnover or the end of a quarter. What a chance is worth depends on how it starts: this season, after a steal ${V.after_steal} points, after an offensive rebound ${V.oreb}, after a defensive rebound ${V.dreb}, after a made basket ${V.after_make}, after a dead-ball turnover ${V.after_tov}.</p>
       <h2>How a player is judged</h2>
       <p>All four parts work the same way. For every chance, NPV records who was on court for both teams. A ridge regression then compares what happens with each player on the floor against what happens without him, separating his effect from his teammates' and opponents'. Players on bad teams can still prove their worth, good bench players on good teams aren't punished, and a player who shares most of his minutes with a star doesn't get the star's credit.</p>
-      <p>Each player starts from a prior: what players of his position (guard, forward or centre) with his box-score profile are usually worth, learned from this season's on/off data. That prior has to earn trust too. With few possessions a player is assumed to be replacement level; the box-score prior counts about half by 1,000 possessions and about 80% by 2,000. On top of that, the more he plays, the more his own on/off results count. How hard players are pulled toward their prior starts from cross-validation (the strength that best predicts games the model hasn't seen), then is set lighter so this season's lineup results count for more: 60% of that strength on offence and 50% on defence, where box scores miss defenders who don't pile up steals and blocks.</p>
-      <p><b>This season comes first.</b> NPV is a this-season impact stat: a player who is playing badly this season shows it, whatever his track record. Last season's lineup ratings are used only to nudge players who have barely played (at most 30% of the starting point for a player with no minutes yet) and drop out completely by 600 possessions, so every regular is rated on this season alone.</p>
+      <p>Each player starts from a prior: what players of his position (guard, forward or centre) with his box-score profile are usually worth, learned from this season's on/off data. That prior has to earn trust too. With few possessions a player is assumed to be replacement level; the box-score prior counts about half by 1,000 possessions and about 80% by 2,000. On top of that, the more he plays, the more his own on/off results count. How hard players are pulled toward their prior starts from cross-validation (the strength that best predicts games the model hasn't seen) and is then set twice as firm. Players who share the floor can't be fully told apart by lineups, and a light pull hands a good team's margin to everyone on it; a firmer pull leans on what each player does himself.</p>
+      <p><b>This season comes first.</b> NPV is a this-season impact stat: a player who is playing badly this season shows it, whatever his track record. Last season's possessions are also in the regressions, but each counts ${M.prev_weight} of one this season (a time-decay weighting like the one public RAPM models use). Their value is that last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 70% of the data by December and close to 90% by April.</p>
       <p><b>Players who are always on court together.</b> When a player spends most of his minutes alongside one stronger teammate, the data can't tell them apart, and whatever the pair does well together would otherwise be split between them. So the weaker player of the pair is pulled harder toward his own starting point: up to three times as hard for a player who is never on court without that teammate. The pair's extra goes to the stronger player. The pull is toward his own box score, never toward zero, so he keeps the credit he shows on his own.</p>
-      <p>That pull makes the raw estimates cautious: shrinking toward a prior understates how big real differences are. So each part is calibrated on games the model hasn't seen. It is fitted on four-fifths of the games, then checked on how many points the players' ratings predict in the rest against how many actually happened, and the ratings are scaled so those match (this season: O-Eff ×${M.cal["eff.off"]}, D-Eff ×${M.cal["eff.def"]}, O-Poss ×${M.cal["poss.off"]}, D-Poss ×${M.cal["poss.def"]}). The result is in true points per 100 possessions. Nothing is forced to match team net ratings.</p>
+      <p>The ratings are the regression estimates themselves, in points per 100 possessions. They are not stretched, and nothing is fitted to team net ratings.</p>
       <h2>O-Eff and D-Eff</h2>
       <p>Points per chance that ends in a shot or free throws, compared with what an average team scores from a chance that started the same way (so a lineup isn't credited for a fast break a steal handed it).</p>
       <p>For the offence prior, scoring is measured by true shooting, split into two parts. <b>Shot profile</b> is what his mix of shots (at the rim, other twos, threes, free throws) is worth at league-average accuracy. It counts in full from day one. <b>Shooting above expectation</b> is how far his makes beat that, which is mostly luck in small samples, so it counts half at about 800 true-shot attempts and more as attempts pile up. Points created by his assists also count here.</p>
       <h2>O-Poss and D-Poss</h2>
+      <p>These are two regressions added together, one for turnovers (lost, forced, stolen, charges) and one for rebounds, each with its own strength, so a player's ball security and his rebounding are judged separately.</p>
       <p>Chances won or lost through how each chance ends, valued in points:</p>
       <ul>
         <li><b>Turnovers</b> cost the chance that was lost plus the extra the opponent gets from it, so live-ball turnovers (which lead to fast breaks) cost more.</li>
