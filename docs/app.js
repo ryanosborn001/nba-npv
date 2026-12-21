@@ -147,6 +147,39 @@
   const teamOpts = all => [["ALL", all], ...D.teams.slice().sort((a, b) => (a.city + a.name).localeCompare(b.city + b.name)).map(t => [t.tm, t.city + " " + t.name])];
   const possOpts = [[0, "All players"], [250, "250+ possessions"], [500, "500+ possessions"], [1000, "1,000+ possessions"]];
 
+  // ---------------- win projections (shared)
+  const WN = D.wins || null;
+  const projOf = WN ? Object.fromEntries(WN.teams.map(t => [t.tm, t])) : {};
+  const arr = x => x == null ? [] : [].concat(x);
+  const pct = x => x == null ? "–" : x <= 0 ? "–" : x < 0.005 ? "<1%" : x > 0.995 && x < 1 ? ">99%" : Math.round(100 * x) + "%";
+  const rec = (w, l) => `${Math.round(w)}–${Math.round(l)}`;
+  const TIPW = {
+    proj: "Projected final record: today's record plus the average result of 10,000 simulations of the rest of the season.",
+    range: "80% of simulated seasons finished inside this range. The dot is the projection.",
+    top6: "Chance of finishing top 6 in the conference: straight into the playoffs.",
+    playin: "Chance of finishing 7th to 10th: the play-in tournament.",
+    miss: "Chance of finishing 11th or lower.",
+    playoffs: "Chance of reaching the playoffs, including through the play-in.",
+    margin: "Average points margin per game so far.",
+    rating: "Team strength used for the rest of the season, in points per game vs an average team: a blend of the players' NPV (weighted by expected playing time, injuries included) and the team's schedule-adjusted results so far.",
+    wins: "Wins added over a replacement-level player: (rating − replacement) × possessions ÷ 100 ÷ points per win, for offence and defence.",
+    plays: "Share of the game he's expected to be on court when available."
+  };
+  const rangeBar = t => { const x = v => (100 * v / 82).toFixed(1);
+    return `<span class="rbar"><span class="rseg" style="left:${x(t.lo)}%;width:${(100 * (t.hi - t.lo) / 82).toFixed(1)}%"></span><span class="rdot" style="left:${x(t.proj_w)}%"></span></span><span class="rtxt">${t.lo}–${t.hi}</span>`; };
+  function seedModal(tm) {
+    const t = projOf[tm], s = arr(WN.seeds[tm]), max = Math.max(...s, 0.01);
+    const box = document.createElement("div"); box.className = "modal open";
+    box.innerHTML = `<div class="modal-box" role="dialog" aria-label="Seed chances"><div class="modal-head"><h3>${esc(teamName(tm))}: where they finish</h3><button type="button" class="iconbtn" aria-label="Close">✕</button></div>
+      <p class="hint">Chance of each final conference seed across ${WN.sims.toLocaleString()} simulated seasons.</p>
+      <div class="seeds">${s.map((v, i) => `<div class="seedrow${i === 5 || i === 9 ? " cut" : ""}"><span class="sn">${ordinal(i + 1)}</span><span class="sb"><span style="width:${(100 * v / max).toFixed(1)}%"></span></span><span class="sv">${pct(v)}</span></div>`).join("")}</div>
+      <p class="hint" style="margin-top:12px">Best record in the league: ${pct(t.p_best)}</p></div>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.addEventListener("click", e => { if (e.target === box || e.target.closest(".modal-head button")) close(); });
+    document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
+  }
+
   // ---------------- home
   function lrows(list, value, sub) {
     return list.map((p, i) => `<a class="lrow" href="#/player/${p.id}"><span class="rk">${i + 1}</span>${av(p)}
@@ -187,6 +220,10 @@
         ${withSal.length ? dcard("Best value contracts", dlink("#/contracts", "Contracts"), lrows(withSal.slice().sort((a, b) => b.sur - a.sur).slice(0, 5), p => `<span class="pos">+${money(p.sur)}</span>`, p => `${esc(p.tm)} · paid ${money(p.sal)}`)) : ""}
         ${withSal.length ? dcard("Most overpaid", dlink("#/contracts", "Contracts"), lrows(withSal.slice().sort((a, b) => a.sur - b.sur).slice(0, 5), p => `<span class="neg">${money(p.sur)}</span>`, p => `${esc(p.tm)} · paid ${money(p.sal)}`)) : ""}
       </div>
+      ${WN ? `<div class="section-head"><h2>Projected standings</h2><span class="count">${WN.sims.toLocaleString()} simulated seasons</span></div>
+      <div class="dash two" style="margin-top:0">${["East", "West"].map(c => dcard(c, dlink("#/standings", "Full standings"),
+        WN.teams.filter(t => t.conf === c).sort((a, b) => a.conf_rank - b.conf_rank).slice(0, 5).map((t, i) =>
+          `<a class="lrow" href="#/team/${t.tm}"><span class="rk">${i + 1}</span><span class="team-chip" style="--team:${teamOf[t.tm] ? teamOf[t.tm].color : "#999"}"></span><span class="nm">${esc(teamName(t.tm))}<small>now ${t.w}–${t.l} · playoffs ${pct(t.p_playoffs)}</small></span><span class="v">${rec(t.proj_w, t.proj_l)}</span></a>`).join(""))).join("")}</div>` : ""}
       ${moves.length ? `<div class="dash two">
         ${dcard("Biggest risers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(0, 5)))}
         ${dcard("Biggest fallers", `<span>since ${fmtDate(moves[0].since)}</span>`, mvRows(moves.slice(-5).reverse()))}</div>` : ""}`;
@@ -208,7 +245,7 @@
       <p class="lede">Points each player adds per 100 possessions compared with a league-average player, split into the four factors. Click any column to sort.</p>
       <div class="toolbar">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Filter by name" autocomplete="off" value="${esc(L.find)}"></label>
-        ${dd("view", "View", [{ grp: "Per 100 possessions" }, ["rate-avg", "Per 100 · vs average"], ["rate-rep", "Per 100 · vs replacement"], { grp: "Per game" }, ["game-avg", "Per game · vs average"], ["game-rep", "Per game · vs replacement"]], L.mode + "-" + L.base)}
+        ${dd("view", "View", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode)}
         ${dd("team", "", teamOpts("All teams"), L.team)}
         ${dd("minposs", "", possOpts, L.minPoss)}
         <button type="button" class="chip" data-yr="1" aria-pressed="${L.yr === 1}">Rookies</button>
@@ -217,7 +254,7 @@
       </div>
       <div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
       <div id="pmore"></div>`;
-    DDH.view = v => { [L.mode, L.base] = v.split("-"); renderPlayers(); };
+    DDH.view = v => { L.mode = v; L.base = "avg"; renderPlayers(); };
     DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
     DDH.minposs = v => { L.minPoss = +v; L.shown = 50; renderPlayers(); };
     app.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => { const v = +b.dataset.yr; L.yr = L.yr === v ? 0 : v; L.shown = 50; renderPlayers(); });
@@ -684,36 +721,118 @@
   }
 
 
+  // ---------------- standings (projected)
+  const ST = { conf: "East" };
+  function renderStandings() {
+    if (!WN) { app.innerHTML = `<h1>Standings</h1><div class="stub">Projections aren't available today. They come back with the next daily update.</div>`; return; }
+    const T = WN.teams.filter(t => t.conf === ST.conf).sort((a, b) => a.conf_rank - b.conf_rank);
+    const th = (l, tip, r = true) => `<th class="${r ? "r" : ""}"><span class="thl">${l}${tip ? info(tip) : ""}</span></th>`;
+    app.innerHTML = `${banners()}<h1>Standings</h1>
+      <p class="lede">Projected final records, from ${WN.sims.toLocaleString()} simulations of the rest of the season.</p>
+      <div class="toolbar">${seg("sconf", [["East", "East"], ["West", "West"]], ST.conf)}<span class="spacer"></span><span class="count">${WN.games_left} games left · click a team for its breakdown</span></div>
+      <div class="table-wrap"><table class="stand"><thead><tr><th class="r" style="width:40px">#</th><th>Team</th>${th("Record")}${th("Projected", TIPW.proj)}<th><span class="thl">80% range${info(TIPW.range)}</span></th>${th("Top 6", TIPW.top6)}${th("Play-in", TIPW.playin)}${th("Miss", TIPW.miss)}${th("Playoffs", TIPW.playoffs)}${th("Margin", TIPW.margin)}${th("Rating", TIPW.rating)}<th></th></tr></thead><tbody>
+      ${T.map((t, i) => `<tr class="${i === 5 || i === 9 ? "cut" : ""}"><td class="r num faint">${i + 1}</td>
+        <td><a class="team-cell" href="#/team/${t.tm}" style="--team:${teamOf[t.tm] ? teamOf[t.tm].color : "#999"}"><span class="team-chip"></span>${esc(teamName(t.tm))}</a></td>
+        <td class="r num">${t.w}–${t.l}</td><td class="r num signed">${rec(t.proj_w, t.proj_l)}</td><td class="rcell">${rangeBar(t)}</td>
+        <td class="r num">${pct(t.p_top6)}</td><td class="r num">${pct(t.p_playin)}</td><td class="r num faint">${pct(t.p_out)}</td><td class="r num signed">${pct(t.p_playoffs)}</td>
+        <td class="r num ${cls(t.net_pg)}">${sg(t.net_pg)}</td><td class="r num ${cls(t.net)}">${sg(t.net)}</td>
+        <td class="r"><button type="button" class="iconbtn sm" data-seeds="${t.tm}" aria-label="Seed chances for ${esc(teamName(t.tm))}" data-tip="Chance of each seed"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="9" width="3" height="6" rx="1"/><rect x="6.5" y="4" width="3" height="11" rx="1"/><rect x="12" y="1" width="3" height="14" rx="1"/></svg></button></td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="hint section">Lines mark the top 6 (playoffs) and 7th–10th (play-in). Player strength comes from NPV; see <a href="#/about">About</a> for how the projections work.</p>`;
+    app.querySelectorAll("[data-seg='sconf']").forEach(b => b.onclick = () => { ST.conf = b.dataset.v; renderStandings(); });
+    app.querySelectorAll("[data-seeds]").forEach(b => b.onclick = () => seedModal(b.dataset.seeds));
+  }
+
   // ---------------- teams
   function renderTeams() {
     const T = D.teams.slice().sort((a, b) => b.pred - a.pred);
     app.innerHTML = `${banners()}<h1>Teams</h1>
-      <p class="lede">Each team's players' NPV added up: the average, over the team's possessions, of the five players on court. NPV rates individuals, so this is not meant to match a team's net rating.</p>
-      <div class="table-wrap"><table><thead><tr><th style="width:40px" class="r">#</th><th>Team</th><th class="r"><span class="thl">Players' NPV total${info("The possession-weighted sum of the NPV of everyone who has played for the team, per 100 possessions.")}</span></th><th class="r">Offence</th><th class="r">Defence</th><th>Best player</th></tr></thead><tbody>
-      ${T.map((t, i) => { const best = D.players.filter(p => p.tm === t.tm && p.poss >= 500).sort((a, b) => b.npv - a.npv)[0];
+      <p class="lede">Each team's players' NPV added up, and where the team is projected to finish.</p>
+      <div class="table-wrap"><table><thead><tr><th style="width:40px" class="r">#</th><th>Team</th><th class="r"><span class="thl">Players' NPV total${info("The possession-weighted sum of the NPV of everyone who has played for the team, per 100 possessions. NPV rates individuals, so this isn't meant to match the team's net rating.")}</span></th><th class="r">Offence</th><th class="r">Defence</th>${WN ? `<th class="r">Record</th><th class="r"><span class="thl">Projected${info(TIPW.proj)}</span></th><th class="r"><span class="thl">Playoffs${info(TIPW.playoffs)}</span></th>` : ""}<th>Best player</th></tr></thead><tbody>
+      ${T.map((t, i) => { const best = D.players.filter(p => p.tm === t.tm && p.poss >= 500).sort((a, b) => b.npv - a.npv)[0], j = projOf[t.tm];
         return `<tr><td class="r num faint">${i + 1}</td><td><a class="team-cell" href="#/team/${t.tm}" style="--team:${t.color}"><span class="team-chip"></span>${esc(t.city)} ${esc(t.name)}</a></td>
         <td class="r num signed ${cls(t.pred)}">${sg(t.pred)}</td>
         <td class="r num ${cls(t.off)}">${sg(t.off)}</td><td class="r num ${cls(t.def)}">${sg(t.def)}</td>
+        ${WN ? (j ? `<td class="r num">${j.w}–${j.l}</td><td class="r num signed">${rec(j.proj_w, j.proj_l)}</td><td class="r num">${pct(j.p_playoffs)}</td>` : `<td></td><td></td><td></td>`) : ""}
         <td>${best ? `<span class="pcell">${av(best)}<a class="plink" href="#/player/${best.id}">${esc(best.name)}</a><span class="faint small">${sg(best.npv)}</span></span>` : ""}</td></tr>`; }).join("")}
-      </tbody></table></div><p class="hint section">Per 100 possessions, garbage time removed.</p>`;
+      </tbody></table></div><p class="hint section">NPV per 100 possessions, garbage time removed. <a href="#/standings">Full projected standings →</a></p>`;
   }
-  function renderTeam(tm) {
+
+  const TM = { tab: "projection", frame: "full", sort: { projection: ["w", -1], npv: ["poss", -1] } };
+  const TSORT = { projection: { player: p => p.player, share: p => p.share, off: p => p.off, def: p => p.def, wo: p => p.wo, wd: p => p.wd, w: p => p.w },
+    npv: { name: p => p.name, g: p => p.g, poss: p => p.poss, oe: p => p.oe, op: p => p.op, de: p => p.de, dp: p => p.dp, npv: p => p.npv, npv_g: p => p.npv_g } };
+  function tsort(tab, rows) { const [k, d] = TM.sort[tab], f = TSORT[tab][k];
+    return rows.sort((a, b) => { const x = f(a), y = f(b); return (typeof x === "string" ? x.localeCompare(y) : (x ?? -1e9) - (y ?? -1e9)) * d; }); }
+  function tth(tab, k, label, tip, left) { const [ck, d] = TM.sort[tab], on = ck === k;
+    return `<th class="sortable${left ? "" : " r"}" data-tsort="${tab}:${k}"${on ? ` aria-sort="${d < 0 ? "descending" : "ascending"}"` : ""}><span class="thl">${label}${tip ? info(tip) : ""}<span class="arrow">${on && d > 0 ? "▲" : "▼"}</span></span></th>`; }
+  function winsTrend(tm) {
+    const t = WN.trend[tm]; if (!t) return "";
+    const d = arr(t.d), y = arr(t.y), lo = arr(t.lo), hi = arr(t.hi);
+    if (d.length < 2) return `<p class="trend-empty">The projection trend appears after the next daily update.</p>`;
+    const W = 860, H = 200, pl = 40, pr = 20, pt = 14, pb = 28, n = d.length;
+    const mn = Math.floor(Math.min(...lo) - 2), mx = Math.ceil(Math.max(...hi) + 2);
+    const x = i => pl + (W - pl - pr) * i / (n - 1), yy = v => pt + (H - pt - pb) * (mx - v) / (mx - mn);
+    const band = lo.map((v, i) => `${x(i)},${yy(hi[i])}`).join(" ") + " " + lo.map((v, i) => `${x(i)},${yy(v)}`).reverse().join(" ");
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected wins over time">
+      ${[mn, Math.round((mn + mx) / 2), mx].map(v => `<line x1="${pl}" x2="${W - pr}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(--line)"/><text x="${pl - 8}" y="${yy(v) + 4}" font-size="11" fill="var(--ink-3)" text-anchor="end">${v}</text>`).join("")}
+      <polygon points="${band}" fill="currentColor" opacity=".08"/>
+      <path d="${y.map((v, i) => (i ? "L" : "M") + x(i) + " " + yy(v)).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      ${y.map((v, i) => `<circle cx="${x(i)}" cy="${yy(v)}" r="3.5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"><title>${d[i]}: ${v} wins (${lo[i]}–${hi[i]})</title></circle>`).join("")}
+      <text x="${pl}" y="${H - 6}" font-size="11" fill="var(--ink-3)">${fmtDate(d[0])}</text><text x="${W - pr}" y="${H - 6}" font-size="11" fill="var(--ink-3)" text-anchor="end">${fmtDate(d[n - 1])}</text></svg>`;
+  }
+  function teamProjection(tm) {
+    const j = projOf[tm]; if (!j) return `<p class="muted">Projections aren't available today.</p>`;
+    const fr = TM.frame, eq = WN.equation[tm][fr].rep, ft = { todate: "so far", rest: "rest of season", full: "full season" }[fr];
+    const P = arr(WN.players[tm]).map(p => ({ ...p, wo: p["wo_" + fr + "_rep"], wd: p["wd_" + fr + "_rep"] })).map(p => ({ ...p, w: p.wo + p.wd }))
+      .filter(p => p.share > 0 || Math.abs(p.w) >= 0.05); tsort("projection", P);
+    const st = p => p.status === "Available" ? "" : `<span class="stag ${p.status === "Out" ? "out" : ""}" title="${esc(p.injury || "")}">${p.status === "Out" ? "Out" + (p.back ? (p.back === "Season" ? " for season" : " until " + p.back) : "") : "Day-to-day"}</span>`;
+    return `<div class="tiles">
+        <div class="tile"><div class="k">Projected record${info(TIPW.proj)}</div><div class="v">${rec(j.proj_w, j.proj_l)}</div><div class="s">now ${j.w}–${j.l} · 80% range ${j.lo}–${j.hi} wins</div></div>
+        <div class="tile"><div class="k">Projected seed</div><div class="v">${ordinal(j.conf_rank)}</div><div class="s">in the ${j.conf} · <a href="#" data-seeds="${tm}">every seed's chance</a></div></div>
+        <div class="tile"><div class="k">Playoffs${info(TIPW.playoffs)}</div><div class="v">${pct(j.p_playoffs)}</div><div class="s">top 6 ${pct(j.p_top6)} · play-in ${pct(j.p_playin)}</div></div>
+        <div class="tile"><div class="k">Rating${info(TIPW.rating)}</div><div class="v ${cls(j.net)}">${sg(j.net)}</div><div class="s">players' NPV ${sg(j.npv_net)} · results ${sg(j.res_net)}</div></div>
+      </div>
+      <div class="toolbar" style="margin-top:28px"><h2 style="margin:0">Where the wins come from</h2><span class="spacer"></span>${seg("frame", [["todate", "So far"], ["rest", "Rest of season"], ["full", "Full season"]], fr)}</div>
+      <div class="eqn"><div><b>${eq.base.toFixed(1)}</b><span>replacement-level team</span></div><i>+</i><div><b class="${cls(eq.players)}">${sg(eq.players)}</b><span>players' NPV</span></div><i>+</i><div><b class="${cls(eq.other)}">${sg(eq.other)}</b><span>team & other${info("What the team's results show beyond its players' NPV (fit, coaching, depth, luck), plus players no longer on the roster.")}</span></div><i>=</i><div class="tot"><b>${eq.target.toFixed(1)}</b><span>${fr === "todate" ? "wins so far" : fr === "rest" ? "projected wins from here" : "projected wins"}</span></div></div>
+      <div class="table-wrap" style="margin-top:16px"><table><thead><tr>${tth("projection", "player", "Player", "", 1)}${tth("projection", "share", "Plays", TIPW.plays)}${tth("projection", "off", "Offence", TIP.off)}${tth("projection", "def", "Defence", TIP.def)}${tth("projection", "wo", "Off. wins")}${tth("projection", "wd", "Def. wins")}${tth("projection", "w", "Wins added", TIPW.wins)}</tr></thead><tbody>
+      ${P.map(p => `<tr><td><span class="pcell">${av({ id: p.id })}${byId[p.id] ? `<a class="plink" href="#/player/${p.id}">${esc(p.player)}</a>` : `<span>${esc(p.player)}</span>`}${st(p)}${p.rated ? "" : `<span class="yrtag" title="No NPV yet: replacement level">no NPV yet</span>`}</span></td>
+        <td class="r num">${Math.round(100 * p.share)}%</td><td class="r num ${cls(p.off)}">${sg(p.off)}</td><td class="r num ${cls(p.def)}">${sg(p.def)}</td>
+        <td class="r num ${cls(p.wo)}">${sg(p.wo)}</td><td class="r num ${cls(p.wd)}">${sg(p.wd)}</td><td class="r num signed ${cls(p.w)}">${sg(p.w)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="hint section">Wins over a replacement-level player, ${ft}, at ${WN.params.ppw} points per win. Offence and Defence are each player's NPV halves, per 100 possessions.</p>
+      <div class="panel trend section"><h3>Projected wins over time</h3><p class="hint">One point per daily update; the band is the 80% range.</p>${winsTrend(tm)}</div>`;
+  }
+  function teamNpv(tm) {
+    const P = tsort("npv", D.players.filter(p => p.tm === tm));
+    return `<div class="table-wrap"><table><thead><tr>${tth("npv", "name", "Player", "", 1)}${tth("npv", "g", "G")}${tth("npv", "poss", "Poss")}${tth("npv", "oe", "O-Eff", TIP.oe)}${tth("npv", "op", "O-Poss", TIP.op)}${tth("npv", "de", "D-Eff", TIP.de)}${tth("npv", "dp", "D-Poss", TIP.dp)}${tth("npv", "npv", "NPV", TIP.npv)}${tth("npv", "npv_g", "NPV/game")}</tr></thead><tbody>
+      ${P.map(p => `<tr><td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a>${p.yr ? `<span class="yrtag">${p.yr === 1 ? "Rookie" : "Soph"}</span>` : ""}</span></td><td class="r num">${p.g}</td><td class="r num">${p.poss.toLocaleString()}</td>
+        ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(p[k])}">${sg(p[k])}</td>`).join("")}
+        <td class="r num signed ${cls(p.npv)}">${sg(p.npv)}</td><td class="r num ${cls(p.npv_g)}">${sg(p.npv_g, 2)}</td></tr>`).join("")}
+      </tbody></table></div><p class="hint section">Players listed by their current team; possessions include any played for other teams this season.</p>`;
+  }
+  function renderTeam(tm, tab) {
     const t = teamOf[tm];
     if (!t) { renderTeams(); return; }
-    const P = D.players.filter(p => p.tm === tm).sort((a, b) => b.poss - a.poss);
+    TM.tab = tab === "npv" || !WN ? "npv" : "projection";
     const rk = k => 1 + D.teams.filter(x => x[k] > t[k]).length;
-    app.innerHTML = `<div class="crumbs"><a href="#/teams">← All teams</a></div>
+    const draw = () => {
+      document.getElementById("tpane").innerHTML = TM.tab === "npv" ? teamNpv(tm) : teamProjection(tm);
+      app.querySelectorAll("[data-seg='frame']").forEach(b => b.onclick = () => { TM.frame = b.dataset.v; draw(); });
+      app.querySelectorAll("[data-seeds]").forEach(b => b.onclick = e => { e.preventDefault(); seedModal(tm); });
+      app.querySelectorAll("th[data-tsort]").forEach(th => th.onclick = e => { if (e.target.closest(".i")) return;
+        const [tab, k] = th.dataset.tsort.split(":"), cur = TM.sort[tab];
+        TM.sort[tab] = cur[0] === k ? [k, -cur[1]] : [k, ["player", "name"].includes(k) ? 1 : -1]; draw(); });
+    };
+    app.innerHTML = `<div class="crumbs"><a href="#/teams">← All teams</a>${WN ? `<a href="#/standings">Standings</a>` : ""}</div>
       <div class="sub muted">${t.conf}ern Conference</div><h1 style="display:flex;align-items:center;gap:14px"><span class="team-chip" style="--team:${t.color};width:16px;height:16px;border-radius:5px"></span>${esc(t.city)} ${esc(t.name)}</h1>
       <div class="tiles" style="grid-template-columns:repeat(3,1fr)">
         <div class="tile"><div class="k">Players' NPV total</div><div class="v ${cls(t.pred)}">${sg(t.pred)}</div><div class="s">${ordinal(rk("pred"))} of 30 · weighted by possessions</div></div>
         <div class="tile"><div class="k">Offence</div><div class="v ${cls(t.off)}">${sg(t.off)}</div><div class="s">${ordinal(rk("off"))} of 30 · O-Eff + O-Poss</div></div>
         <div class="tile"><div class="k">Defence</div><div class="v ${cls(t.def)}">${sg(t.def)}</div><div class="s">${ordinal(rk("def"))} of 30 · D-Eff + D-Poss</div></div>
       </div>
-      <div class="section" style="margin-top:28px"><div class="table-wrap"><table><thead><tr><th>Player</th><th class="r">G</th><th class="r">Poss</th><th class="r">O-Eff</th><th class="r">O-Poss</th><th class="r">D-Eff</th><th class="r">D-Poss</th><th class="r">NPV</th><th class="r">NPV/game</th></tr></thead><tbody>
-      ${P.map(p => `<tr><td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a>${p.yr ? `<span class="yrtag">${p.yr === 1 ? "Rookie" : "Soph"}</span>` : ""}</span></td><td class="r num">${p.g}</td><td class="r num">${p.poss.toLocaleString()}</td>
-        ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(p[k])}">${sg(p[k])}</td>`).join("")}
-        <td class="r num signed ${cls(p.npv)}">${sg(p.npv)}</td><td class="r num ${cls(p.npv_g)}">${sg(p.npv_g, 2)}</td></tr>`).join("")}
-      </tbody></table></div><p class="hint section">Players listed by their current team; possessions include any played for other teams this season.</p></div>`;
+      ${WN ? `<nav class="tabs" aria-label="Team sections"><a href="#/team/${tm}" aria-current="${TM.tab === "projection" ? "page" : "false"}">Projection</a><a href="#/team/${tm}/npv" aria-current="${TM.tab === "npv" ? "page" : "false"}">Players' NPV</a></nav>` : `<div style="height:28px"></div>`}
+      <div class="tabpane" id="tpane"></div>`;
+    draw();
   }
 
   // ---------------- about
@@ -747,6 +866,17 @@
         <li>A player's own turnovers, steals, rebounds and recovered blocks shape his prior, but he's judged on what his lineups actually do. A ball-handler whose team turns it over no more with him than without him isn't penalised for the turnovers he absorbs, and a rebounder only gets credit for boards his team wouldn't otherwise have got.</li>
       </ul>
       <p>Opponents' free-throw shooting is treated as luck (defenders can't affect it), and half of opponents' three-point shooting is too. A player's own shooting counts as it happened in the on/off results; only the prior discounts hot or cold shooting in small samples. Home court is worth ${sg(M.home)} points per 100 possessions and is removed.</p>
+      ${WN ? `<h2>How the projections work</h2>
+      <p>The Standings and team pages project each team's final record. Every game left on the schedule gets an expected margin for the home team:</p>
+      <p class="formula">margin = ${WN.params.a} × players' NPV difference + ${WN.params.b} × results difference + home court (${sg(WN.params.hca)}) + rest (back-to-back ${sg(WN.params.b2b)})</p>
+      <ul>
+        <li><b>Players' NPV</b>: each player's offence (O-Eff + O-Poss) and defence (D-Eff + D-Poss), weighted by how much he's expected to play that night. Injuries come from ESPN's injury report. Players without an NPV count at replacement level.</li>
+        <li><b>Results</b>: each team's points scored and allowed so far, adjusted for the opponents it has played.</li>
+        <li><b>Win chance</b>: the margin turned into a probability, with a game-to-game spread of ${WN.params.sigma} points.</li>
+        <li>The rest of the season is played out ${WN.sims.toLocaleString()} times, starting from today's records, with NBA tiebreakers and the play-in. Each simulated season also lets every team's true strength differ a little from the estimate, so the ranges stay honest.</li>
+        <li><b>Wins added</b>: (rating − replacement level) × possessions ÷ 100 ÷ ${WN.params.ppw} points per win, for offence and defence. A team's wins add up exactly: a replacement-level team + its players + "team & other" (what results show beyond the players' NPV, plus players who have left).</li>
+      </ul>
+      <p class="note"><b>Not yet backtested.</b> The weights above were fitted on past seasons with a different player rating. NPV is new, so they haven't been refitted or tested on past seasons with NPV yet. Treat the projections as a first version.</p>` : ""}
       <h2>Other details</h2>
       <ul>
         <li><b>Garbage time</b> (a margin over 20 points with 5 minutes or less left in the 4th quarter or overtime) is removed.</li>
@@ -798,12 +928,13 @@
     const [page, arg, arg2] = h.split("/");
     const nav = !page ? "home" : page === "player" ? "players" : page === "team" ? "teams" : page;
     document.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === nav ? "page" : "false"));
-    const key = page === "player" ? "player/" + arg : page === "compare" ? "compare" : page || "home";
+    const key = page === "player" ? "player/" + arg : page === "team" ? "team/" + arg : page === "compare" ? "compare" : page || "home";
     if (page !== "player") shownPlayer = null;
     if (page === "player") renderPlayer(arg, arg2);
     else if (page === "players") renderPlayers(arg);
     else if (page === "compare") renderCompare(arg, arg2);
-    else if (page === "team") renderTeam(arg);
+    else if (page === "team") renderTeam(arg, arg2);
+    else if (page === "standings") renderStandings();
     else if (page === "teams") renderTeams();
     else if (page === "about") renderAbout();
     else if (page === "contracts") renderContracts();
