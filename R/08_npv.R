@@ -1,8 +1,8 @@
 # 08_npv.R: put the four parts together.
 #   NPV (per 100 possessions vs a league-average player) = O-Eff + O-Poss + D-Eff + D-Poss
 #   All four parts come from lineup (on/off) ridge regressions with role-and-box priors (06_eff.R),
-#   strength chosen by cross-validation, then calibrated to true points on held-out games. The event credits (05_poss.R) feed the Poss priors and the
-#   profile breakdown. Per game: rate x possessions per game / 100. Replacement level: average of this
+#   fitted on this season plus last season's chances at a low weight. Nothing is fitted to team net ratings.
+#   The event credits (05_poss.R) feed the Poss priors and the profile breakdown. Per game: rate x possessions per game / 100. Replacement level: average of this
 #   season's sub-400-possession players; "over replacement" per game = (NPV - replacement) x poss per game / 100.
 
 REPL_POSS <- 400
@@ -26,26 +26,36 @@ prev_ratings <- function() {
   out
 }
 
-build_npv <- function(C, E, box, prev = prev_ratings()) {
+# Last season's chances as regression rows (Eff and Poss targets), built once and cached in prev_rows.rds.
+prev_rows <- function() {
+  f <- file.path(CFG$paths$cache_dir, "prev_rows.rds")
+  if (file.exists(f)) return(readRDS(f))
+  src <- file.path(CFG$paths$cache_dir, c("chances_prev.rds", "events_prev.rds"))
+  if (!all(file.exists(src))) return(NULL)
+  Cp <- readRDS(src[1]); Ep <- readRDS(src[2]); crp <- poss_credits(Ep, Cp)
+  out <- list(eff = eff_rows(Cp, Ep, attr(crp, "values")$Esc), poss = poss_rows(Cp, crp))
+  saveRDS(out, f)
+  out
+}
+
+build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows()) {
   cr <- poss_credits(E, C)
   P <- oncourt_poss(C)
   X <- poss_table(cr, P, box)[, !c("o_poss", "d_poss", "o_poss_pg", "d_poss_pg")]
   Esc <- attr(cr, "values")$Esc
-  PM <- poss_model(C, E, cr, box, P, prev = prev$poss)
-  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff)
+  PM <- poss_model(C, E, cr, box, P, prev = prev$poss, PREV = PREV)
+  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff, PREV = PREV)
   R <- merge(merge(X, PM, by = "id", all.x = TRUE), EF, by = "id", all.x = TRUE)
   for (k in c("o_eff", "o_poss", "d_eff", "d_poss")) set(R, which(is.na(R[[k]])), k, 0)
-  # No stretch toward team net ratings: each model is already calibrated to true points on games it hadn't
-  # seen (06_eff.R). The team check is reported as a diagnostic only.
-  T <- team_check(C, R)
   R[, npv := o_eff + o_poss + d_eff + d_poss]
+  T <- team_totals(C, R)
   R[, poss := (fcoalesce(as.numeric(off_poss), 0) + fcoalesce(as.numeric(def_poss), 0)) / 2]
   R[, poss_pg := poss / games]
   for (k in c("o_eff", "o_poss", "d_eff", "d_poss", "npv")) set(R, j = paste0(k, "_pg"), value = R[[k]] * R$poss_pg / 100)
   repl <- R[poss < REPL_POSS & poss > 0, weighted.mean(npv, poss)]
   R[, npv_repl := npv - repl][, npv_repl_pg := npv_repl * poss_pg / 100]
   setorder(R, -npv)
-  attr(R, "meta") <- list(lambda_mult = 1, cal = c(eff = attr(EF, "fit")$cal, poss = attr(PM, "fit")$cal), team_rmse = sqrt(mean(T$gap^2)), team = T, replacement = repl,
+  attr(R, "meta") <- list(team = T, replacement = repl, prev_weight = if (is.null(PREV)) 0 else PREV_W,
                           values = attr(cr, "values"), fit = attr(EF, "fit"), fit_poss = attr(PM, "fit"))
   list(npv = R, credits = cr)
 }

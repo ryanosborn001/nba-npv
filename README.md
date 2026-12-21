@@ -19,7 +19,7 @@ A team's points are **chances × points per chance**. NPV splits a player's impa
 
 Every part is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents.
 
-The dashboard (Players · Teams · About) shows each player's four parts per 100 possessions or per game, compared with average or with replacement level, and each team's players next to its net rating.
+The dashboard (Players · Teams · About) shows each player's four parts per 100 possessions or per game, compared with average or with replacement level, and each team's players' NPV added up.
 
 > Play-by-play, box scores and schedules: ESPN's public data. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
 
@@ -33,29 +33,28 @@ The dashboard (Players · Teams · About) shows each player's four parts per 100
 
 **2. Event credit** (`R/05_poss.R`). Turnovers cost the chance lost plus what the opponent gets from it, so live-ball turnovers cost more. Rebounds are worth a 1.05-point swing, counted only for the part that was unexpected for that type of miss. Steals, blocks the defence recovers and charges are credited the same way.
 
-**3. Lineup regressions** (`R/06_eff.R`). Two ridge regressions on who was on court for both teams: one per shot chance (the Eff parts) and one per chance (the Poss parts), with every player's offence and defence estimated at once, plus home court (+2.0 per 100). Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
+**3. Lineup regressions** (`R/06_eff.R`). Ridge regressions on who was on court for both teams, with every player's offence and defence estimated at once, plus home court: one per shot chance (the Eff parts), and for the Poss parts two separate ones, turnovers and rebounds, each with its own strength (like the factor splits public RAPM models use). Each is fitted on this season's chances plus last season's at 0.15 weight. Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
 
 **4. Priors: where each player is pulled toward.** Each player is shrunk toward his own starting point, not toward zero:
 - **Box-score profile**, learned from this season's on/off data. Scoring is measured by true shooting, split into *shot profile* (what his shot mix is worth at league-average accuracy, full weight) and *shooting above expectation* (mostly luck early, so half weight at about 800 true-shot attempts). Ball security is judged per use against what's normal at his usage.
 - **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
-- **This season comes first.** NPV is a this-season impact stat: a player playing badly this season shows it, whatever his track record. Last season's lineup ratings (from 1,230 games of 2025–26 play-by-play) only nudge players who have barely played, worth at most 30% of the starting point for a player with no minutes yet, and drop out completely by 600 possessions.
-- **A light pull.** The pull toward that starting point is 60% of the cross-validated strength on offence and 50% on defence, so this season's lineup results count for more than the box score.
+- **This season comes first, with time decay.** NPV is a this-season impact stat: a player playing badly this season shows it, whatever his track record. Last season's chances (1,230 games of 2025–26 play-by-play) are in the regressions, but each counts 0.15 of one this season. Their value is that last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 70% of the data in December and close to 90% by April.
+- **A firm pull.** The pull toward that starting point is twice the cross-validated strength. Teammates who share the floor can't be fully separated by lineups, and a light pull hands a good team's margin to everyone on it.
 
 **5. Players always on court together** (`pair_penalty()`). When a player shares most of his minutes with one stronger teammate, the data can't separate them. The weaker player of the pair is pulled harder toward his own prior (up to 3× when never apart), so the pair's together-effect goes to the stronger player and a role player isn't rated on his star's minutes.
 
-**6. Calibration to true points** (`calibrate()`). Shrinkage makes ridge estimates cautious. Each model is fitted on four-fifths of the games, then checked against the games it hasn't seen, and the ratings are scaled so a predicted point is a real point. This season: O-Eff ×1.21, D-Eff ×0.95, O-Poss ×1.35, D-Poss ×1.12. Nothing is fitted to team net ratings.
+**6. No stretching, no team fitting.** The ratings are the regression estimates in points per 100 possessions. They are not scaled up afterwards, and NPV is not fitted to or checked against team net ratings: it rates individuals.
 
 **7. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.0 per 100).
 
 ## How well does it hold up?
 
 - **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
-- **Team check:** players' NPV, weighted by possessions, against each team's real net rating. Typical gap 2.2 points per 100, correlation 0.97. They aren't forced to match, because early-season net ratings carry luck.
-- **Against public RAPM:** compared privately with OpenRAPM for players with 400+ possessions (324 players), correlation 0.85 overall, 0.80 on offence and 0.73 on defence. The comparison is only used to find outliers to review; no OpenRAPM numbers are used in NPV or published.
+- **Against public RAPM, by rank:** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.85 overall (0.81 offence, 0.80 defence), median rank gap 24 places, 0.78 rank agreement within teams. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
 
-- **It's early in the season.** Around 1,500–2,000 possessions per regular, on/off estimates still carry a lot of noise. The priors and calibration keep it sensible, not certain.
+- **It's early in the season.** Around 1,500–2,000 possessions per regular, on/off estimates still carry a lot of noise. The priors and last season's down-weighted chances keep it sensible, not certain.
 - **Pairs that never separate** are resolved by assumption (the stronger player gets the credit), not by data.
 - **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
 - **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
@@ -95,8 +94,8 @@ R/02_parse.R               plays and box scores
 R/03_lineups_chances.R     the ten players on court, chances
 R/04_build_games.R         per-game cache, season tables
 R/05_poss.R                chance values and event credit
-R/06_eff.R                 features, priors, lineup ridge regressions, pair handling, calibration
-R/07_team_check.R          players vs team net rating
+R/06_eff.R                 features, priors, lineup ridge regressions (Eff, turnovers, rebounds), pair handling
+R/07_team_totals.R         each team's players' NPV added up (Teams page)
 R/08_npv.R                 the four parts together, last-season ratings, replacement level
 R/09_checks.R              data checks
 R/10_build_site.R          writes docs/data.js

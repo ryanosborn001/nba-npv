@@ -40,12 +40,11 @@ build_site <- function(R, credits, box, games) {
   teams <- lapply(seq_len(nrow(T)), function(i) {
     t <- T[i]; tt <- TEAMS[tm == t$tm]
     list(tm = t$tm, city = tt$city, name = tt$name, conf = tt$conf, color = tt$color,
-         net = r1(t$net), pred = r1(t$pred), off = r1(t$pred_off), def = r1(t$pred_def))
+         pred = r1(t$pred), off = r1(t$pred_off), def = r1(t$pred_def))
   })
   meta <- list(updated = format(Sys.time(), "%d %b %Y, %H:%M", tz = CFG$timezone), season = CFG$season_label,
                through = format(max(games[completed == TRUE]$date), "%d %b %Y"),
-               games = length(unique(credits$game_id)), replacement = r1(M$replacement), cal = as.list(r1(M$cal)),
-               team_rmse = r1(M$team_rmse), team_cor = r1(cor(T$net, T$pred)),
+               games = length(unique(credits$game_id)), replacement = r1(M$replacement), prev_weight = M$prev_weight,
                values = lapply(M$values$V, r1), swing = r1(M$values$swing), home = r1(M$fit$home),
                warnings = grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE))
   js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams), auto_unbox = TRUE, null = "null", digits = NA), ";\n")

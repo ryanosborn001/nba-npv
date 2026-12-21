@@ -13,7 +13,7 @@ NPV = O-Eff + O-Poss + D-Eff + D-Poss
 | **D-Eff** | Points the opponent scores per chance while he's on court, below average | Lineup regression (adjusted for teammates and opponents) |
 | **D-Poss** | Opponent chances he ends or takes away | Event credit: defensive rebounds (above expected), steals, blocks, charges drawn |
 
-**Why the parts add up cleanly:** a team's points = chances × points per chance. The Eff parts measure points per chance and the Poss parts measure the number of chances, so nothing is counted twice. A team's players should add up to roughly its net rating.
+**Why the parts add up cleanly:** a team's points = chances × points per chance. The Eff parts measure points per chance and the Poss parts measure the number of chances, so nothing is counted twice. NPV rates individuals and is not fitted to team net ratings.
 
 **Two versions:**
 - **Rate:** per 100 possessions, for comparing players fairly.
@@ -59,16 +59,16 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
 ## Adjustments
 
 - **Teammates and opponents:** the Eff parts come from a ridge regression on lineup stints (every player's offence and defence at once).
-  - It's tuned so team totals roughly match net rating, which spreads credit across good teams instead of punishing good bench players on good teams.
-  - It also gives players on bad teams room to prove themselves.
+  - The Poss parts are two regressions, turnovers and rebounds, each with its own strength (six-factor style).
+  - Strength is twice the cross-validated value, so a good team's margin isn't spread across everyone on it.
+  - Players on bad teams still have room to prove themselves.
 - **Priors:** each player starts from a prior built from **this season's box score**, before the lineup data takes over.
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
   - Offence prior: true shooting split into **shot profile** (expected points of his shot mix, full weight) and **shooting above expectation** (half weight at ~800 true-shot attempts), points created by assists, usage and offensive rebounds. Raw points and attempts are not used.
   - O-Poss prior: **ball security against usage** (turnovers per use compared with what's normal at his usage), offensive rebounds, assists.
-- **This season first:** last season's lineup ratings only nudge low-possession players (at most 30% of the prior with no minutes yet, gone by 600 possessions). Regulars are rated on this season alone.
-- **Lighter pull toward the prior:** 60% of the cross-validated strength on offence, 50% on defence, so this season's lineup results count for more.
+- **This season first, with time decay:** last season's chances are in the regressions at 0.15 weight each (about 70% this season for a regular in December, ~90% by April). They help separate current teammates because last season's lineups differed.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
-- **True points:** each part is calibrated on **held-out games** (fit on 4/5 of games, scaled so predicted points on the rest match what happened). Nothing is fitted to team net ratings; the team check is a diagnostic.
+- **No stretching:** ratings are the regression estimates in points per 100. No calibration scaling, nothing fitted to or checked against team net ratings (dropped 21 Dec 2026).
 - **Opponent strength:** built in, because the regression includes the opposing five.
 - **Shooting luck:**
   - Opponents' free-throw % is treated as pure luck (no credit or blame to defenders).
@@ -82,7 +82,7 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
 - **Public dashboard on GitHub Pages**, in a new public repo (`ryanosborn001/nba-npv`), styled like the projections site. Pages:
   - **Leaderboard:** sortable by NPV or any part; rate or per-game; replacement-level toggle; team filter.
   - **Player profile:** click any player for his four parts, the per-game version, a season trend (from daily snapshots), and his main contributions (rebounds, turnovers, steals and so on).
-  - **Team page:** players adding up to the team's NPV next to its net rating.
+  - **Team page:** each team's players' NPV added up (not compared with net rating).
   - **About:** the method in plain words.
 - **Private check (not published):** comparison with OpenRAPM, used only to list outliers for you to review. OpenRAPM numbers never appear on the public site.
 - **Daily update** at 6:10 pm Melbourne time, a few minutes after the projections run.
@@ -95,8 +95,7 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
    - minutes from the rebuilt lineups match the box score;
    - exactly 5 players on court for each team at all times;
    - every chance ends once.
-2. **Team check:** the sum of each team's players (weighted by possessions) against the team's net rating. It doesn't need to be exact, but big gaps get explained.
-3. **OpenRAPM outliers:** the biggest disagreements listed for you to judge.
+2. **OpenRAPM by rank:** rank correlation, rank gaps and within-team rank agreement (private), plus held-out game prediction, to test changes.
 
 ## Build stages
 
@@ -106,7 +105,7 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
 | **1** | Data: download and cache play-by-play, parse events, rebuild lineups and chances, data checks |
 | **2** | Chance values and event credit: O-Poss and D-Poss |
 | **3** | Box prior and lineup regression: O-Eff and D-Eff, with shooting-luck and garbage-time handling; replacement level; per-game version |
-| **4** | Validation: team check and OpenRAPM outlier list for your review |
+| **4** | Validation: OpenRAPM rank comparison and outlier list for your review |
 | **5** | Dashboard: leaderboard, player profiles, team pages, About |
 | **6** | Daily automation and public publishing (after your approval) |
 

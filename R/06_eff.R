@@ -13,21 +13,26 @@
 #              unexpected it was). The player's own event credits (05_poss.R) go into his prior, so his
 #              turnovers and rebounds count only as far as his lineups' results back them up.
 #
+# The Poss part is fitted as two models, turnovers (lost, forced, stolen, charges) and rebounds (offensive won,
+# defensive won or conceded), each with its own strength, and added together.
+# Every model is fitted on this season's chances plus last season's at PREV_W weight.
+#
 # Each model runs in three steps:
 #   1. a light-shrinkage fit with no prior (estimates that aren't flattened toward 0)
 #   2. a prior: those estimates regressed (weighted by chances) on box rates, usage and ESPN position
 #      (guard / forward / centre), so each player is pulled toward what players of his role and
 #      statistical profile are worth, not toward the league average
 #   3. the final fit shrinking toward that prior, with strength chosen by cross-validation over whole games
-#      The prior also blends in last season's lineup ratings, and the weaker player of a heavily
-#      overlapping pair is pulled harder toward his prior (pair_penalty()).
-#   4. calibration on held-out games, so the ratings are in true points per 100 (see calibrate()).
+#      The weaker player of a heavily overlapping pair is pulled harder toward his prior (pair_penalty()).
+#   The ratings are the fitted estimates in points per 100 possessions. They are not stretched or fitted to
+#   team net ratings.
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
 STAGE1_MULT <- 0.25          # step 1 uses a quarter of the cross-validated penalty
-FINAL_MULT <- 0.6            # step 3 strength relative to cross-validated: below 1 leans on this season's lineup results
-FINAL_MULT_DEF <- 0.5        # defence leans further on lineup results: box stats miss defenders who don't fill them
+FINAL_MULT <- 2              # step 3 strength relative to cross-validated. Above 1 on purpose: teammates who share
+FINAL_MULT_DEF <- 2          #   the floor can't be told apart by lineups alone, and a light penalty spreads a good
+                             #   team's margin across all of them. A firmer pull leans on each player's own profile.
 PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season
 PREV_MAX <- 0.3              # most weight last season can have in a prior (player with no minutes yet)
 PREV_OFF <- 600              # possessions this season at which last season drops out of the prior entirely
@@ -36,6 +41,11 @@ PAIR_MAX <- 3                # most extra pull (penalty multiple) for a player a
 SHOT_K <- 800                # true-shot attempts before a player's shooting above expectation counts half
 PRIOR_K <- 1000              # possessions before the box-score prior counts half; the rest is replacement level
 REPL_PRIOR_POSS <- 400       # replacement level = what players under this many possessions are worth
+THREE_LUCK <- 0.5            # share of opponents' 3-point shooting above/below league rate treated as luck (D-Eff)
+PREV_W <- 0.15               # a last-season chance counts 0.15 of one this season in the lineup regressions. Last
+                             # season's lineups had different teammates, which is what lets the model separate
+                             # players who share the floor now; at 0.15 this season is still most of the data
+                             # (about 70% for a regular in December, close to 90% by April).
 
 eff_rows <- function(C, E, Esc) {
   S <- C[garbage == FALSE & end_type %in% c("make", "miss_dreb", "miss_oreb")]
@@ -47,7 +57,7 @@ eff_rows <- function(C, E, Esc) {
   lg_ft <- sum(S$ftm) / sum(S$fta); lg_3 <- sum(S$fg3m) / sum(S$fg3a)
   e <- Esc[S$start_type]; e[is.na(e)] <- mean(S$pts)
   S[, y_off := pts - e]
-  S[, y_def := y_off - (ftm - lg_ft * fta) - 0.5 * 3 * (fg3m - lg_3 * fg3a)]
+  S[, y_def := y_off - (ftm - lg_ft * fta) - THREE_LUCK * 3 * (fg3m - lg_3 * fg3a)]
   S[, home_off := as.numeric(off == home)]
   attr(S, "lg") <- c(ft = lg_ft, three = lg_3)
   S
@@ -56,9 +66,12 @@ eff_rows <- function(C, E, Esc) {
 # per-chance possession value for the offence, from the event credits (offence gains minus defence gains)
 poss_rows <- function(C, cr) {
   S <- C[garbage == FALSE & end_type != "unrecorded"]
-  y <- cr[!is.na(chance), .(y = sum(credit * fifelse(part == "O", 1, -1))), by = .(game_id, chance)]
+  TK <- c("turnover", "steal", "charge_drawn", "forced_turnover")
+  y <- cr[!is.na(chance), .(y = sum(credit * fifelse(part == "O", 1, -1)),
+                            y_tov = sum((kind %in% TK) * credit * fifelse(part == "O", 1, -1))), by = .(game_id, chance)]
   S <- merge(S, y, by = c("game_id", "chance"), all.x = TRUE)
-  S[is.na(y), y := 0]
+  S[is.na(y), `:=`(y = 0, y_tov = 0)]
+  S[, y_reb := y - y_tov]
   S[, home_off := as.numeric(off == home)]
   S
 }
@@ -145,33 +158,14 @@ player_features <- function(box, P, cr, E, C) {
   B[]
 }
 
-cv_lambda <- function(X, y, prior, foldid, pf) {
-  cv.glmnet(X, y, offset = as.vector(X %*% prior), alpha = 0, foldid = foldid, penalty.factor = pf,
+cv_lambda <- function(X, y, prior, foldid, pf, w = rep(1, nrow(X))) {
+  cv.glmnet(X, y, offset = as.vector(X %*% prior), alpha = 0, foldid = foldid, penalty.factor = pf, weights = w,
             standardize = FALSE, intercept = TRUE, nlambda = 40)$lambda.min
 }
-ridge <- function(X, y, prior, pf, lambda) {
-  f <- glmnet(X, y, offset = as.vector(X %*% prior), alpha = 0, lambda = lambda, penalty.factor = pf,
+ridge <- function(X, y, prior, pf, lambda, w = rep(1, nrow(X))) {
+  f <- glmnet(X, y, offset = as.vector(X %*% prior), alpha = 0, lambda = lambda, penalty.factor = pf, weights = w,
               standardize = FALSE, intercept = TRUE)
   prior + as.vector(coef(f))[-1]
-}
-
-# Calibration on games the fit has not seen. Shrinkage makes ridge estimates cautious, so their raw size
-# understates real points. For each fold of whole games: fit on the other games, predict the held-out
-# chances from the five players on each side, and regress what actually happened on the offence and
-# defence predictions. A slope of 1.3 means real outcomes move 1.3 points for every predicted point, so
-# multiplying by 1.3 puts the ratings in true points. Nothing is fitted to team net ratings.
-calibrate <- function(X, y, prior, pf, lambda, foldid, np) {
-  parts <- lapply(sort(unique(foldid)), function(k) {
-    tr <- foldid != k; te <- !tr
-    f <- glmnet(X[tr, ], y[tr], offset = as.vector(X[tr, ] %*% prior), alpha = 0, lambda = lambda,
-                penalty.factor = pf, standardize = FALSE, intercept = TRUE)
-    cf <- as.vector(coef(f)); b <- prior + cf[-1]
-    Xt <- X[te, , drop = FALSE]
-    data.table(po = as.vector(Xt[, 1:np] %*% b[1:np]), pd = as.vector(Xt[, np + 1:np] %*% b[np + 1:np]),
-               r = y[te] - cf[1] - Xt[, 2 * np + 1] * b[2 * np + 1])
-  })
-  co <- coef(lm(r ~ 0 + po + pd, data = rbindlist(parts)))
-  c(off = unname(co["po"]), def = unname(co["pd"]))
 }
 
 # Extra pull toward the prior for a player who shares most of his minutes with a stronger teammate.
@@ -194,20 +188,28 @@ pair_penalty <- function(S, side, players, strength) {
 }
 
 # one lineup model: y_off drives the offence columns, y_def the defence columns (same y for Poss)
-lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL) {
+# Sp / yp_*: last season's rows (weighted PREV_W); when given, last season's ratings are not also blended into the prior
+lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL) {
+  ncur <- nrow(S)
+  if (!is.null(Sp) && PREV_W > 0) {
+    cols <- c("game_id", paste0("o", 1:5), paste0("d", 1:5), "home_off")
+    S <- rbind(S[, ..cols], Sp[, ..cols]); y_off <- c(y_off, yp_off); y_def <- c(y_def, yp_def); prev <- NULL
+  }
+  wts <- c(rep(1, ncur), rep(PREV_W, nrow(S) - ncur)); cur <- seq_len(nrow(S)) <= ncur
   players <- sort(unique(na.omit(c(as.vector(as.matrix(S[, paste0("o", 1:5), with = FALSE])),
                                    as.vector(as.matrix(S[, paste0("d", 1:5), with = FALSE]))))))
   np <- length(players); X <- design(S, players)
   games <- unique(S$game_id); set.seed(2027)
   foldid <- setNames(sample(rep(1:5, length.out = length(games))), games)[S$game_id]
+  Sc <- S[cur]
   pf <- c(rep(1, 2 * np), 0); zero <- rep(0, 2 * np + 1)
-  n_off <- tabulate(match(as.vector(as.matrix(S[, paste0("o", 1:5), with = FALSE])), players), np)
-  n_def <- tabulate(match(as.vector(as.matrix(S[, paste0("d", 1:5), with = FALSE])), players), np)
+  n_off <- tabulate(match(as.vector(as.matrix(Sc[, paste0("o", 1:5), with = FALSE])), players), np)
+  n_def <- tabulate(match(as.vector(as.matrix(Sc[, paste0("d", 1:5), with = FALSE])), players), np)
 
   # 1. light-shrinkage fit, no prior
-  lam0 <- cv_lambda(X, y_off, zero, foldid, pf)
-  b_off <- ridge(X, y_off, zero, pf, lam0 * STAGE1_MULT)
-  b_def <- if (same_y) b_off else ridge(X, y_def, zero, pf, lam0 * STAGE1_MULT)
+  lam0 <- cv_lambda(X, y_off, zero, foldid, pf, wts)
+  b_off <- ridge(X, y_off, zero, pf, lam0 * STAGE1_MULT, wts)
+  b_def <- if (same_y) b_off else ridge(X, y_def, zero, pf, lam0 * STAGE1_MULT, wts)
   est <- data.table(id = players, o0 = b_off[1:np], d0 = -b_def[np + 1:np], n_off = n_off, n_def = n_def)
 
   # 2. prior from role and box profile
@@ -237,27 +239,24 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   }
   prior <- c(pr$po, -pr$pd, 0)
   # the weaker half of a heavily overlapping pair is pulled harder toward his prior
-  pen_o <- pair_penalty(S, "o", players, pr$po); pen_d <- pair_penalty(S, "d", players, pr$pd)
+  pen_o <- pair_penalty(Sc, "o", players, pr$po); pen_d <- pair_penalty(Sc, "d", players, pr$pd)
   pf <- c(pen_o$pf, pen_d$pf, 0)
 
   # 3. final fit toward the prior, cross-validated strength
-  lam <- cv_lambda(X, y_off, prior, foldid, pf) * FINAL_MULT
-  lam_d <- if (same_y) lam else cv_lambda(X, y_def, prior, foldid, pf) * FINAL_MULT_DEF
-  b_off <- ridge(X, y_off, prior, pf, lam)
-  b_def <- if (same_y) b_off else ridge(X, y_def, prior, pf, lam_d)
+  lam <- cv_lambda(X, y_off, prior, foldid, pf, wts) * FINAL_MULT
+  lam_d <- if (same_y) lam else cv_lambda(X, y_def, prior, foldid, pf, wts) * FINAL_MULT_DEF
+  b_off <- ridge(X, y_off, prior, pf, lam, wts)
+  b_def <- if (same_y) b_off else ridge(X, y_def, prior, pf, lam_d, wts)
 
-  # 4. calibrate to true points on held-out games
-  c_o <- calibrate(X, y_off, prior, pf, lam, foldid, np)
-  c_d <- if (same_y) c_o else calibrate(X, y_def, prior, pf, lam_d, foldid, np)
-  cal <- c(off = c_o[["off"]], def = c_d[["def"]])
-  out <- data.table(id = players, o = 100 * scale * cal[["off"]] * b_off[1:np], d = -100 * scale * cal[["def"]] * b_def[np + 1:np],
-                    o_prior = 100 * scale * cal[["off"]] * pr$po, d_prior = 100 * scale * cal[["def"]] * pr$pd,
+  # ratings are the ridge estimates themselves, per 100 possessions: no stretching toward team results
+  out <- data.table(id = players, o = 100 * scale * b_off[1:np], d = -100 * scale * b_def[np + 1:np],
+                    o_prior = 100 * scale * pr$po, d_prior = 100 * scale * pr$pd,
                     o_raw = b_off[1:np], d_raw = -b_def[np + 1:np], n_off = n_off, n_def = n_def,
                     prev_w = v, pair_o = pen_o$share, pair_d = pen_d$share, pf_o = pen_o$pf, pf_d = pen_d$pf)
-  attr(out, "fit") <- list(label = label, cal = cal, lambda = lam, lambda_def = lam_d, lambda0 = lam0,
+  attr(out, "fit") <- list(label = label, lambda = lam, lambda_def = lam_d, lambda0 = lam0,
                            home = 100 * scale * b_off[2 * np + 1],
                            repl_prior = 100 * scale * c(off = repl_o, def = repl_d), coef_off = coef(fo), coef_def = coef(fd),
-                           r2_off = summary(fo)$r.squared, r2_def = summary(fd)$r.squared, n_rows = nrow(S))
+                           r2_off = summary(fo)$r.squared, r2_def = summary(fd)$r.squared, n_rows = ncur)
   out
 }
 
@@ -279,11 +278,13 @@ DEF_BOX  <- d0 ~ dreb + stl + blk + pf + oreb + trust + pos_g + pos_c
 OFF_POSS <- o0 ~ ball_sec + usg + O_off_rebound + ast + pos_g + pos_c
 DEF_POSS <- d0 ~ D_steal + D_def_rebound + D_block_recovered + dreb + stl + blk + pf + trust + pos_g + pos_c
 
-eff_table <- function(C, E, box, P, Esc, cr, prev = NULL) {
+eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL) {
   F <- player_features(box, P, cr, E, C)
   S <- eff_rows(C, E, Esc)
   sc_per_poss <- nrow(S) / sum(C$garbage == FALSE & C$start_type != "oreb")
-  m <- lineup_model(S, S$y_off, S$y_def, F, OFF_BOX, DEF_BOX, sc_per_poss, "eff", prev = prev)
+  Sp <- if (!is.null(PREV)) PREV$eff else NULL
+  m <- lineup_model(S, S$y_off, S$y_def, F, OFF_BOX, DEF_BOX, sc_per_poss, "eff", prev = prev,
+                    Sp = Sp, yp_off = Sp$y_off, yp_def = Sp$y_def)
   fit <- attr(m, "fit"); fit$lg <- attr(S, "lg"); fit$sc_per_poss <- sc_per_poss
   out <- centre(m, P)[, .(id, o_eff = o, d_eff = d, o_prior, d_prior, eff_o_raw = o_raw, eff_d_raw = d_raw,
                           eff_n = (n_off + n_def) / 2, prev_w_eff = prev_w, pair_o, pair_d)]
@@ -291,11 +292,20 @@ eff_table <- function(C, E, box, P, Esc, cr, prev = NULL) {
   out
 }
 
-poss_model <- function(C, E, cr, box, P, prev = NULL) {
+poss_model <- function(C, E, cr, box, P, prev = NULL, PREV = NULL) {
   F <- player_features(box, P, cr, E, C)
   S <- poss_rows(C, cr)
   ch_per_poss <- nrow(S) / sum(S$start_type != "oreb")
-  m <- lineup_model(S, S$y, S$y, F, OFF_POSS, DEF_POSS, ch_per_poss, "poss", same_y = TRUE, prev = prev)
+  Sp <- if (!is.null(PREV)) PREV$poss else NULL
+  {
+    mt <- lineup_model(S, S$y_tov, S$y_tov, F, OFF_POSS, DEF_POSS, ch_per_poss, "tov", same_y = TRUE, prev = NULL,
+                       Sp = Sp, yp_off = Sp$y_tov, yp_def = Sp$y_tov)
+    mr <- lineup_model(S, S$y_reb, S$y_reb, F, OFF_POSS, DEF_POSS, ch_per_poss, "reb", same_y = TRUE, prev = NULL,
+                       Sp = Sp, yp_off = Sp$y_reb, yp_def = Sp$y_reb)
+    m <- copy(mt); k <- c("o", "d", "o_prior", "d_prior", "o_raw", "d_raw")
+    for (j in k) set(m, j = j, value = mt[[j]] + mr[[j]][match(mt$id, mr$id)])
+    attr(m, "fit") <- attr(mt, "fit"); attr(m, "fit")$fit_reb <- attr(mr, "fit")
+  }
   fit <- attr(m, "fit")
   out <- centre(m, P)[, .(id, o_poss = o, d_poss = d, op_prior = o_prior, dp_prior = d_prior,
                           poss_o_raw = o_raw, poss_d_raw = d_raw, poss_n = (n_off + n_def) / 2)]

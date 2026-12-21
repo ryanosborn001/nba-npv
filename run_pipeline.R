@@ -3,7 +3,7 @@
 # games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_check", "08_npv", "09_checks", "10_build_site", "11_publish"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -34,10 +34,8 @@ log_msg(sprintf("Chance values: after steal %.2f, after turnover %.2f, after mak
                 M$values$V[["after_steal"]], M$values$V[["after_tov"]], M$values$V[["after_make"]], M$values$V[["dreb"]], M$values$V[["oreb"]], M$values$swing))
 log_msg(sprintf("Eff model: %d shot chances | home court %+.1f per 100 | prior R2 off %.2f def %.2f",
                 M$fit$n_rows, M$fit$home, M$fit$r2_off, M$fit$r2_def))
-log_msg(sprintf("Calibration on held-out games: O-Eff x%.2f, D-Eff x%.2f, O-Poss x%.2f, D-Poss x%.2f", M$cal[["eff.off"]], M$cal[["eff.def"]], M$cal[["poss.off"]], M$cal[["poss.def"]]))
 log_msg(sprintf("Poss model: %d chances | prior R2 off %.2f def %.2f", M$fit_poss$n_rows, M$fit_poss$r2_off, M$fit_poss$r2_def))
-log_msg(sprintf("Team check: players vs net rating, gap %.1f per 100 (RMSE), correlation %.2f | replacement level %+.1f",
-                M$team_rmse, cor(M$team$net, M$team$pred), M$replacement))
+log_msg(sprintf("Replacement level %+.1f | last season's chances weighted %.2f", M$replacement, M$prev_weight))
 build_site(R, N$credits, S$box, games)
 publish_site()
 top <- R[poss >= 800][1:5]
