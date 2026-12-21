@@ -8,18 +8,18 @@ A player impact metric built from every play of the NBA season: **how many point
 NPV = O-Eff + O-Poss + D-Eff + D-Poss
 ```
 
-A team's points are **chances × points per chance**. NPV splits a player's impact the same way, at both ends of the floor, so the four parts add up without double counting:
+A team's points are **chances × points per chance**. NPV splits a player's impact the same way, at both ends of the floor, so the four factors add up without double counting:
 
-| Part | What it measures |
+| Factor | What it measures |
 |---|---|
 | **O-Eff** | How many more points his team scores per chance with him on court |
 | **O-Poss** | How many more chances his team gets: ball security for his usage, offensive rebounds |
 | **D-Eff** | How many fewer points the opponent scores per chance with him on court |
 | **D-Poss** | How many chances he takes away: steals, defensive rebounds above expected, recovered blocks, charges |
 
-Every part is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents.
+Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents.
 
-The dashboard (Players · Teams · About) shows each player's four parts per 100 possessions or per game, compared with average or with replacement level, and each team's players' NPV added up.
+The dashboard (Players · Teams · About) shows each player's four factors per 100 possessions or per game, compared with average or with replacement level, and each team's players' NPV added up. Each player's profile opens with his offence and defence totals and their league ranks, with gold, silver and bronze for the top three in each total and each factor.
 
 > Play-by-play, box scores and schedules: ESPN's public data. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
 
@@ -96,7 +96,7 @@ R/04_build_games.R         per-game cache, season tables
 R/05_poss.R                chance values and event credit
 R/06_eff.R                 features, priors, lineup ridge regressions (Eff, turnovers, rebounds), pair handling
 R/07_team_totals.R         each team's players' NPV added up (Teams page)
-R/08_npv.R                 the four parts together, last-season ratings, replacement level
+R/08_npv.R                 the four factors together, last-season ratings, replacement level
 R/09_checks.R              data checks
 R/10_build_site.R          writes docs/data.js
 R/11_publish.R             commit and push of docs/
