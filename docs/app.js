@@ -5,6 +5,20 @@
   const app = document.getElementById("app");
   D.players.forEach(p => { p.off = p.oe + p.op; p.def = p.de + p.dp; p.off_g = p.oe_g + p.op_g; p.def_g = p.de_g + p.dp_g; });
   const byId = Object.fromEntries(D.players.map(p => [p.id, p]));
+
+  // Christmas season (1 Dec to 6 Jan): holly and a string of lights on the top bar
+  (function festive() {
+    const d = new Date(), m = d.getMonth(), day = d.getDate();
+    if (!(m === 11 || (m === 0 && day <= 6))) return;
+    document.body.classList.add("festive");
+    const box = document.querySelector(".xmas-lights");
+    const draw = () => {
+      const n = Math.ceil(window.innerWidth / 24);
+      box.innerHTML = Array.from({ length: n }, (_, i) =>
+        `<i class="c${i % 4}" style="left:${i * 24 + 12}px;animation-delay:${((i * 0.37) % 2.6).toFixed(2)}s"></i>`).join("");
+    };
+    draw(); window.addEventListener("resize", draw);
+  })();
   const teamOf = Object.fromEntries(D.teams.map(t => [t.tm, t]));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sg = (v, d = 1) => { if (v == null || isNaN(v)) return "–"; const r = +Number(v).toFixed(d); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(d); };
