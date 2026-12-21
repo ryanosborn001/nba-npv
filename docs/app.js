@@ -63,7 +63,7 @@
       <div class="equation"><b>NPV</b><span class="op">=</span>
         <span><span class="swatch sw-oe"></span>O-Eff</span><span class="op">+</span><span><span class="swatch sw-op"></span>O-Poss</span>
         <span class="op">+</span><span><span class="swatch sw-de"></span>D-Eff</span><span class="op">+</span><span><span class="swatch sw-dp"></span>D-Poss</span>
-        <span class="muted small">· <a href="#/about">what each part means</a></span></div>
+        <span class="muted small">· <a href="#/about">what each factor means</a></span></div>
       <div class="controls">
         ${seg("mode", [["rate", "Per 100 poss."], ["game", "Per game"]], L.mode)}
         ${seg("base", [["avg", "vs average"], ["rep", "vs replacement"]], L.base)}
@@ -145,11 +145,11 @@
         ${b.g ? `<div class="box-line"><span><b>${b.pts}</b> pts</span><span><b>${b.reb}</b> reb</span><span><b>${b.ast}</b> ast</span><span><b>${b.stl}</b> stl</span><span><b>${b.blk}</b> blk</span><span><b>${b.tov}</b> tov</span><span><b>${b.min}</b> min</span><span class="small">per game, ESPN box score</span></div>` : ""}
       </div>
       <div class="two-col section">
-        <div class="panel"><h3>The four parts, per 100 possessions</h3>
+        <div class="panel"><h3>The four factors, per 100 possessions</h3>
           <p class="hint">Points compared with a league-average player. Positive is good on both ends.</p>
           ${partBars(PARTS.map(([key, l]) => ({ label: l, v: p[key], cls: key })).concat([{ label: "<b>NPV</b>", v: p.npv, cls: "tot", total: true }]), null, 1)}
         </div>
-        <div class="panel"><h3>The four parts, per game</h3>
+        <div class="panel"><h3>The four factors, per game</h3>
           <p class="hint">The rate scaled by the ${p.ppg.toFixed(0)} possessions he plays a game: his real impact in his minutes.</p>
           ${partBars(PARTS.map(([key, l]) => ({ label: l, v: p[key + "_g"], cls: key })).concat([{ label: "<b>NPV</b>", v: p.npv_g, cls: "tot", total: true }]), null, 2)}
         </div>
@@ -198,18 +198,18 @@
     const V = Object.fromEntries(Object.entries(M.values).map(([k, v]) => [k, Number(v).toFixed(2)]));
     app.innerHTML = `<div class="prose"><h1>How NPV works</h1>
       <p class="lede">NPV (Net Possession Value) measures how many points a player adds compared with a league-average player, from every play of the ${M.season} season (${M.games} games, through ${M.through}).</p>
-      <h2>The four parts</h2>
+      <h2>The four factors</h2>
       <p>A team's points come from two things: how many scoring chances it gets, and how many points it scores from each one. NPV splits a player's impact the same way, on both ends of the floor:</p>
       <ul>${PARTS.map(([, l, d]) => `<li><b>${l}:</b> ${d}</li>`).join("")}</ul>
-      <p>All four are in points per 100 possessions, compared with average (0). Any part can be positive or negative. <b>Per game</b> multiplies the rate by the possessions he actually plays, so you see his real impact in his minutes.</p>
+      <p>All four are in points per 100 possessions, compared with average (0). Any factor can be positive or negative. <b>Per game</b> multiplies the rate by the possessions he actually plays, so you see his real impact in his minutes.</p>
       <h2>Chances</h2>
       <p>A chance starts on any change of possession or an offensive rebound, and ends on a made shot, a defensive rebound, a turnover or the end of a quarter. What a chance is worth depends on how it starts: this season, after a steal ${V.after_steal} points, after an offensive rebound ${V.oreb}, after a defensive rebound ${V.dreb}, after a made basket ${V.after_make}, after a dead-ball turnover ${V.after_tov}.</p>
       <h2>How a player is judged</h2>
-      <p>All four parts work the same way. For every chance, NPV records who was on court for both teams. A ridge regression then compares what happens with each player on the floor against what happens without him, separating his effect from his teammates' and opponents'. Players on bad teams can still prove their worth, good bench players on good teams aren't punished, and a player who shares most of his minutes with a star doesn't get the star's credit.</p>
+      <p>All four factors work the same way. For every chance, NPV records who was on court for both teams. A ridge regression then compares what happens with each player on the floor against what happens without him, separating his effect from his teammates' and opponents'. Players on bad teams can still prove their worth, good bench players on good teams aren't punished, and a player who shares most of his minutes with a star doesn't get the star's credit.</p>
       <p>Each player starts from a prior: what players of his position (guard, forward or centre) with his box-score profile are usually worth, learned from this season's on/off data. That prior has to earn trust too. With few possessions a player is assumed to be replacement level; the box-score prior counts about half by 1,000 possessions and about 80% by 2,000. On top of that, the more he plays, the more his own on/off results count. How hard players are pulled toward their prior starts from cross-validation (the strength that best predicts games the model hasn't seen) and is then set twice as firm. Players who share the floor can't be fully told apart by lineups, and a light pull hands a good team's margin to everyone on it; a firmer pull leans on what each player does himself.</p>
       <p><b>This season comes first.</b> NPV is a this-season impact stat: a player who is playing badly this season shows it, whatever his track record. Last season's possessions are also in the regressions, but each counts ${M.prev_weight} of one this season (a time-decay weighting like the one public RAPM models use). Their value is that last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 70% of the data by December and close to 90% by April.</p>
       <p><b>Players who are always on court together.</b> When a player spends most of his minutes alongside one stronger teammate, the data can't tell them apart, and whatever the pair does well together would otherwise be split between them. So the weaker player of the pair is pulled harder toward his own starting point: up to three times as hard for a player who is never on court without that teammate. The pair's extra goes to the stronger player. The pull is toward his own box score, never toward zero, so he keeps the credit he shows on his own.</p>
-      <p>The ratings are the regression estimates themselves, in points per 100 possessions. They are not stretched, and nothing is fitted to team net ratings.</p>
+      <p><b>Spread.</b> The firmer pull keeps the order of players honest but squeezes everyone toward their starting point, so real differences look smaller than they are. Each side of each model is refitted at the plain cross-validated strength, the one that best predicts games the model hasn't seen, and regulars' ratings are widened to that fit's spread with a single multiplier around the average. The order of players within a factor doesn't change, the ratings stay in points per 100 possessions, and nothing is fitted to team net ratings.</p>
       <h2>O-Eff and D-Eff</h2>
       <p>Points per chance that ends in a shot or free throws, compared with what an average team scores from a chance that started the same way (so a lineup isn't credited for a fast break a steal handed it).</p>
       <p>For the offence prior, scoring is measured by true shooting, split into two parts. <b>Shot profile</b> is what his mix of shots (at the rim, other twos, threes, free throws) is worth at league-average accuracy. It counts in full from day one. <b>Shooting above expectation</b> is how far his makes beat that, which is mostly luck in small samples, so it counts half at about 800 true-shot attempts and more as attempts pile up. Points created by his assists also count here.</p>
