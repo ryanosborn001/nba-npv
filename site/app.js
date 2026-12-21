@@ -3,6 +3,7 @@
   "use strict";
   const D = window.NPV, M = D.meta;
   const app = document.getElementById("app");
+  D.players.forEach(p => { p.off = p.oe + p.op; p.def = p.de + p.dp; p.off_g = p.oe_g + p.op_g; p.def_g = p.de_g + p.dp_g; });
   const byId = Object.fromEntries(D.players.map(p => [p.id, p]));
   const teamOf = Object.fromEntries(D.teams.map(t => [t.tm, t]));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -103,6 +104,33 @@
     return 1 + pool.filter(x => x[k] > p[k]).length + "/" + pool.length;
   }
 
+  // plain-words grade from where he ranks among players with 500+ possessions
+  function grade(p, k) {
+    if (p.poss < 500) return "Small sample";
+    const pool = D.players.filter(x => x.poss >= 500), pct = pool.filter(x => x[k] < p[k]).length / pool.length;
+    return pct >= 0.95 ? "Elite" : pct >= 0.8 ? "Very good" : pct >= 0.6 ? "Above average" : pct >= 0.4 ? "Average" : pct >= 0.2 ? "Below average" : "Poor";
+  }
+  // league rank (players with 500+ possessions) and its medal style: gold, silver, bronze, top 10
+  function rankNum(p, k) {
+    if (p.poss < 500) return null;
+    return 1 + D.players.filter(x => x.poss >= 500 && x[k] > p[k]).length;
+  }
+  const medal = r => !r ? "" : r === 1 ? "m-gold" : r === 2 ? "m-silver" : r === 3 ? "m-bronze" : r <= 10 ? "m-top10" : "";
+  const ordinal = r => r + (r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] || "th");
+  const rankTxt = r => !r ? "Under 500 poss." : r === 1 ? "1st in the league" : r <= 10 ? ordinal(r) + " in the league" : ordinal(r) + " of " + D.players.filter(x => x.poss >= 500).length;
+  function factorBox(p, k, label) {
+    const r = rankNum(p, k);
+    return `<div class="fbox ${medal(r)}"><div class="fk">${label}</div><div class="fv ${cls(p[k])}">${sg(p[k])}</div><div class="fr">${rankTxt(r)}</div></div>`;
+  }
+  function sideCard(p, side) {
+    const o = side === "off", k = o ? "off" : "def", r = rankNum(p, k);
+    const f = o ? [["oe", "O-Eff"], ["op", "O-Poss"]] : [["de", "D-Eff"], ["dp", "D-Poss"]];
+    return `<div class="side-card ${medal(r)}"><div class="side-head"><span class="side-name">${o ? "Offence" : "Defence"}</span><span class="side-grade">${grade(p, k)}</span></div>
+      <div class="side-v ${cls(p[k])}">${sg(p[k])}<span class="side-unit"> per 100 poss.</span></div>
+      <div class="side-s"><b>${rankTxt(r)}</b> · ${sg(p[k + "_g"], 2)} a game</div>
+      <div class="fboxes">${f.map(([kk, l]) => factorBox(p, kk, l)).join("")}</div></div>`;
+  }
+
   function trendSvg(t) {
     if (!t || t.v.length < 2) return `<p class="trend-empty">The season trend appears once there are two or more days of results.</p>`;
     const W = 520, H = 140, pad = 26, n = t.v.length;
@@ -142,6 +170,7 @@
           <div class="tile"><div class="k">Over replacement, per game</div><div class="v ${cls(p.rep_g)}">${sg(p.rep_g, 2)}</div><div class="s">vs a replacement-level player</div></div>
           <div class="tile"><div class="k">Possessions</div><div class="v">${p.poss.toLocaleString()}</div><div class="s">on court, garbage time removed</div></div>
         </div>
+        <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
         ${b.g ? `<div class="box-line"><span><b>${b.pts}</b> pts</span><span><b>${b.reb}</b> reb</span><span><b>${b.ast}</b> ast</span><span><b>${b.stl}</b> stl</span><span><b>${b.blk}</b> blk</span><span><b>${b.tov}</b> tov</span><span><b>${b.min}</b> min</span><span class="small">per game, ESPN box score</span></div>` : ""}
       </div>
       <div class="two-col section">
@@ -155,8 +184,8 @@
         </div>
       </div>
       <div class="two-col section">
-        <div class="panel"><h3>His own plays behind the Poss parts</h3>
-          <p class="hint">Points per 100 possessions from plays credited to him (or shared by the five on court). These are his starting point; the Poss parts then check them against how his lineups actually did.</p>
+        <div class="panel"><h3>His own plays behind the Poss factors</h3>
+          <p class="hint">Points per 100 possessions from plays credited to him (or shared by the five on court). These are his starting point; the Poss factors then check them against how his lineups actually did.</p>
           <table class="brk"><tbody>${brkRows.map(([side, l, v]) => `<tr><td class="muted small">${side}</td><td>${l}</td><td class="r num ${cls(v)}">${sg(v, 2)}</td></tr>`).join("")}</tbody></table>
         </div>
         <div class="panel trend"><h3>Season trend</h3><p class="hint">NPV per 100 possessions, one point per daily update.</p>${trendSvg(p.trend)}</div>
