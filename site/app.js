@@ -31,7 +31,8 @@
   ];
 
   // ---------------- state
-  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, shown: 50 };
+  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, find: "", shown: 50 };
+  const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   function val(p, k) {
     if (k === "npv") {
@@ -49,7 +50,7 @@
 
   // ---------------- leaderboard
   function renderPlayers() {
-    let rows = D.players.filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr));
+    let rows = D.players.filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.find || fold(p.name).includes(fold(L.find))));
     rows.sort((a, b) => {
       const x = val(a, L.sort), y = val(b, L.sort);
       if (typeof x === "string") return L.dir * x.localeCompare(y);
@@ -83,6 +84,8 @@
       <div class="controls">
         ${seg("mode", [["rate", "Per 100 poss."], ["game", "Per game"]], L.mode)}
         ${seg("base", [["avg", "vs average"], ["rep", "vs replacement"]], L.base)}
+        <label class="sr-only" for="pfind">Filter players by name</label>
+        <input class="select pfind" id="pfind" type="search" placeholder="Filter by name" autocomplete="off" value="${esc(L.find)}">
         <label class="sr-only" for="tmsel">Team</label>
         <select class="select" id="tmsel">${teams.map(([v, l]) => `<option value="${v}" ${v === L.team ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
         <label class="sr-only" for="minposs">Minimum possessions</label>
@@ -97,6 +100,9 @@
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } renderPlayers();
     });
     app.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => { L[b.dataset.seg] = b.dataset.v; renderPlayers(); });
+    const pf = document.getElementById("pfind");
+    pf.oninput = e => { L.find = e.target.value; L.shown = 50; const pos = e.target.selectionStart; renderPlayers();
+      const n = document.getElementById("pfind"); n.focus(); n.setSelectionRange(pos, pos); };
     document.getElementById("tmsel").onchange = e => { L.team = e.target.value; L.shown = 50; renderPlayers(); };
     document.getElementById("minposs").onchange = e => { L.minPoss = +e.target.value; L.shown = 50; renderPlayers(); };
     app.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => { const v = +b.dataset.yr; L.yr = L.yr === v ? 0 : v; L.shown = 50; renderPlayers(); });
@@ -178,7 +184,195 @@
         <div class="ctile"><div class="k">${p.sur >= 0 ? "Outperforming his salary by" : "Underperforming his salary by"}</div><div class="v ${p.sur >= 0 ? "pos" : "neg"}">${money(Math.abs(p.sur))}</div><div class="s">value minus salary</div></div>
       </div>
       ${fut ? `<div class="future"><span class="k">Rest of the contract</span>${fut}</div>` : `<div class="future"><span class="k">Rest of the contract</span><span class="muted">Ends after this season</span></div>`}
-      <p class="hint">Value = minimum salary + wins over replacement × ${money(C.dollars_per_win)} a win. Wins = points over replacement a game × 82 ÷ ${C.points_per_win.toFixed(1)} points a win. No limits either way: value can top any contract, or fall below zero when he costs his team wins. Based on this season only.</p></div>`;
+      </div>`;
+  }
+
+  // ---------------- contracts: value of each player's season against his salary
+  const CS = { y: "val", team: "ALL", minPoss: 500, focus: null, view: null };
+  function renderContracts() {
+    const C = M.contract;
+    if (!C) { app.innerHTML = `<div class="stub">Contract data isn't available yet.</div>`; return; }
+    const teams = [["ALL", "All teams"], ...D.teams.slice().sort((a, b) => a.tm.localeCompare(b.tm)).map(t => [t.tm, t.city + " " + t.name])];
+    app.innerHTML = `
+      <h1>Contracts</h1>
+      <p class="lede">What each player's season is worth against what he's paid this season. Above the line he's outperforming his salary; below it he's underperforming.</p>
+      <div class="controls">
+        ${seg("cy", [["val", "Value of his season"], ["npv", "NPV per 100"]], CS.y)}
+        <label class="sr-only" for="ctm">Team</label>
+        <select class="select" id="ctm">${teams.map(([v, l]) => `<option value="${v}" ${v === CS.team ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <label class="sr-only" for="cmin">Minimum possessions</label>
+        <select class="select" id="cmin">${[0, 250, 500, 1000].map(v => `<option value="${v}" ${v === CS.minPoss ? "selected" : ""}>${v ? v + "+ possessions" : "All players"}</option>`).join("")}</select>
+        <div class="cfind-wrap"><label class="sr-only" for="cfind">Find a player on the chart</label>
+          <input class="select cfind" id="cfind" type="search" placeholder="Find a player on the chart" autocomplete="off">
+          <div class="cfind-list" id="cfind-list"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="zoombtns"><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zreset" title="Show everyone">Reset</button></div>
+        <svg id="cchart" role="img" aria-label="Players' season value against salary"></svg>
+        <div class="ctip" id="ctip"></div>
+        <div class="chart-help"><span class="chart-key"><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--ink-2)" stroke-width="1.5"/></svg>${CS.y === "val" ? "Break-even: value equals salary" : "League average (0)"}</span>
+          <span class="chart-key"><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#e0b040" stroke-width="2" stroke-dasharray="6 5"/></svg>Typical player at that salary (median)</span>
+          <span>Scroll or pinch to zoom · drag to move · more names appear as you zoom in · click a dot for his profile</span></div>
+      </div>
+      <div class="two-col section" id="clists"></div>
+      <p class="hint section">Value of his season = the minimum salary plus what his wins over replacement (projected to 82 games from his NPV and minutes) are worth at what the league pays per win (${money(C.dollars_per_win)}). No limits either way. Salaries are this season's.</p>`;
+    app.querySelectorAll("[data-seg='cy']").forEach(b => b.onclick = () => { CS.y = b.dataset.v; CS.view = null; renderContracts(); });
+    document.getElementById("ctm").onchange = e => { CS.team = e.target.value; CS.view = null; renderContracts(); };
+    document.getElementById("cmin").onchange = e => { CS.minPoss = +e.target.value; CS.view = null; renderContracts(); };
+    contractChart();
+  }
+
+  function contractChart() {
+    const svg = document.getElementById("cchart"), tip = document.getElementById("ctip");
+    const all = D.players.filter(p => p.sal != null && p.val != null);
+    const pts = all.filter(p => p.poss >= CS.minPoss && (CS.team === "ALL" || p.tm === CS.team));
+    const Y = p => CS.y === "val" ? p.val / 1e6 : p.npv, X = p => p.sal / 1e6;
+    const yUnit = CS.y === "val" ? "Value of his season ($M)" : "NPV per 100 possessions";
+
+    // lists below the chart
+    const row = p => `<tr data-find="${p.id}"><td><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a></td><td class="muted">${p.tm}</td>
+      <td class="r num">${money(p.sal)}</td><td class="r num">${money(p.val)}</td><td class="r num ${p.sur >= 0 ? "pos" : "neg"}">${p.sur >= 0 ? "+" : ""}${money(p.sur)}</td></tr>`;
+    const head = `<thead><tr><th>Player</th><th>Team</th><th class="r">Salary</th><th class="r">Value</th><th class="r">Surplus</th></tr></thead>`;
+    const by = pts.slice().sort((a, b) => b.sur - a.sur);
+    document.getElementById("clists").innerHTML = `
+      <div class="panel"><h3>Best contracts</h3><p class="hint">Most value above salary. Click a row to find him on the chart.</p><div class="table-wrap flat"><table class="ctable">${head}<tbody>${by.slice(0, 15).map(row).join("")}</tbody></table></div></div>
+      <div class="panel"><h3>Worst contracts</h3><p class="hint">Furthest below salary. Click a row to find him on the chart.</p><div class="table-wrap flat"><table class="ctable">${head}<tbody>${by.slice(-15).reverse().map(row).join("")}</tbody></table></div></div>`;
+    document.querySelectorAll("[data-find]").forEach(tr => tr.onclick = e => { if (e.target.closest("a")) return; focusOn(tr.dataset.find); window.scrollTo({ top: 0, behavior: "smooth" }); });
+
+    // full extent and the starting view
+    const xs = pts.map(X), ys = pts.map(Y);
+    const pad = (lo, hi, f) => { const d = (hi - lo) || 1; return [lo - d * f, hi + d * f]; };
+    const [fx0, fx1] = pad(Math.min(0, ...xs), Math.max(...xs, 1), 0.04), [fy0, fy1] = pad(Math.min(...ys, 0), Math.max(...ys, 1), 0.06);
+    const full = { x0: Math.max(fx0, -1), x1: fx1, y0: fy0, y1: fy1 };
+    let V = CS.view || { ...full };
+
+    // reference lines: break-even (value = salary) and the typical player at each salary (running median)
+    const sorted = pts.slice().sort((a, b) => X(a) - X(b));
+    const med = [];
+    for (let i = 0; i < sorted.length; i += Math.max(1, Math.floor(sorted.length / 40))) {
+      const w = sorted.filter(p => Math.abs(X(p) - X(sorted[i])) <= Math.max(2, X(sorted[i]) * 0.25)).map(Y).sort((a, b) => a - b);
+      if (w.length >= 8) med.push([X(sorted[i]), w[Math.floor(w.length / 2)]]);
+    }
+
+    const ticks = (lo, hi, n) => { const st = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / st;
+      const step = st * (e >= 5 ? 10 : e >= 2 ? 5 : e >= 1 ? 2 : 1); const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(+v.toFixed(6)); return out; };
+    let W = 0, H = 0; const m = { l: 62, r: 18, t: 16, b: 46 };
+    const sx = v => m.l + (v - V.x0) / (V.x1 - V.x0) * (W - m.l - m.r);
+    const sy = v => H - m.b - (v - V.y0) / (V.y1 - V.y0) * (H - m.t - m.b);
+    const ix = px => V.x0 + (px - m.l) / (W - m.l - m.r) * (V.x1 - V.x0);
+    const iy = py => V.y0 + (H - m.b - py) / (H - m.t - m.b) * (V.y1 - V.y0);
+    const fmtY = v => CS.y === "val" ? "$" + v + "M" : (v > 0 ? "+" : "") + v;
+
+    function draw() {
+      const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const xt = ticks(V.x0, V.x1, Math.max(4, W / 110)), yt = ticks(V.y0, V.y1, Math.max(4, H / 70));
+      let g = `<defs><clipPath id="cclip"><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs>`;
+      g += xt.map(v => `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H - m.b}"/><text class="tick" x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">$${v}M</text>`).join("");
+      g += yt.map(v => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text class="tick" x="${m.l - 8}" y="${sy(v) + 4}" text-anchor="end">${fmtY(v)}</text>`).join("");
+      g += `<text class="axis" x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle">Salary this season ($M)</text>`;
+      g += `<text class="axis" transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">${yUnit}</text>`;
+      g += `<g clip-path="url(#cclip)">`;
+      if (CS.y === "val") {
+        // shade above and below break-even
+        const a = Math.min(V.x0, V.y0) - 1, b = Math.max(V.x1, V.y1) + 1;
+        g += `<path class="zone-up" d="M${sx(a)},${sy(a)} L${sx(b)},${sy(b)} L${sx(a)},${sy(b)} Z"/>`;
+        g += `<path class="zone-down" d="M${sx(a)},${sy(a)} L${sx(b)},${sy(b)} L${sx(b)},${sy(a)} Z"/>`;
+        g += `<line class="even" x1="${sx(a)}" y1="${sy(a)}" x2="${sx(b)}" y2="${sy(b)}"/>`;
+      } else g += `<line class="even" x1="${m.l}" x2="${W - m.r}" y1="${sy(0)}" y2="${sy(0)}"/>`;
+      if (med.length > 1) g += `<path class="medline" d="${med.map(([x, y], i) => (i ? "L" : "M") + sx(x).toFixed(1) + "," + sy(y).toFixed(1)).join(" ")}"/>`;
+      // points
+      const vis = pts.filter(p => { const x = sx(X(p)), y = sy(Y(p)); return x >= m.l - 5 && x <= W - m.r + 5 && y >= m.t - 5 && y <= H - m.b + 5; });
+      const zoom = (full.x1 - full.x0) / (V.x1 - V.x0);
+      const rad = Math.min(7, 3.6 + Math.log2(zoom) * 0.8);
+      g += vis.map(p => { const s = p.sur, k = Math.min(1, Math.abs(s) / 40e6);
+        const c = CS.y === "val" ? (s >= 0 ? `rgba(70,190,110,${0.45 + 0.55 * k})` : `rgba(230,85,80,${0.45 + 0.55 * k})`) : (s >= 0 ? "rgba(70,190,110,.85)" : "rgba(230,85,80,.85)");
+        return `<circle class="dot${p.id === CS.focus ? " focus" : ""}" data-id="${p.id}" cx="${sx(X(p)).toFixed(1)}" cy="${sy(Y(p)).toFixed(1)}" r="${p.id === CS.focus ? rad + 3 : rad}" fill="${c}"/>`; }).join("");
+      // labels: most notable first, skip any that would overlap one already placed
+      const order = vis.slice().sort((a, b) => (b.id === CS.focus) - (a.id === CS.focus) || Math.abs(b.sur) - Math.abs(a.sur) || b.sal - a.sal);
+      const placed = [], cw = 6.4;
+      const hit = (b) => placed.some(q => b.x < q.x + q.w && b.x + b.w > q.x && b.y < q.y + q.h && b.y + b.h > q.y);
+      let labels = "";
+      for (const p of order) {
+        const x = sx(X(p)), y = sy(Y(p)), w = p.name.length * cw + 4, h = 13;
+        const tries = [[x + rad + 3, y - h / 2, "start"], [x - rad - 3 - w, y - h / 2, "end"], [x - w / 2, y - rad - h - 1, "middle"], [x - w / 2, y + rad + 1, "middle"]];
+        for (const [bx, by, anchor] of tries) {
+          const box = { x: bx, y: by, w, h };
+          if (bx < m.l || bx + w > W - m.r || by < m.t || by + h > H - m.b || hit(box)) continue;
+          placed.push(box);
+          const tx = anchor === "start" ? bx : anchor === "end" ? bx + w : bx + w / 2;
+          labels += `<text class="dlabel${p.id === CS.focus ? " focus" : ""}" x="${tx}" y="${by + 10}" text-anchor="${anchor}">${esc(p.name)}</text>`;
+          break;
+        }
+        if (placed.length > 160) break;
+      }
+      g += labels + `</g>`;
+      svg.innerHTML = g;
+      CS.view = V;
+    }
+
+    // tooltip and click
+    const near = (ev) => { const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+      let best = null, bd = 14 * 14; for (const p of pts) { const dx = sx(X(p)) - px, dy = sy(Y(p)) - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } } return best; };
+    const showTip = (p, ev) => {
+      if (!p) { tip.style.display = "none"; return; }
+      tip.innerHTML = `<b>${esc(p.name)}</b> <span class="muted">${p.tm}</span><br>Salary ${money(p.sal)} · Value ${money(p.val)}<br><span class="${p.sur >= 0 ? "pos" : "neg"}">${p.sur >= 0 ? "Outperforming by " : "Underperforming by "}${money(Math.abs(p.sur))}</span><br>NPV ${sg(p.npv)} per 100 · ${p.poss.toLocaleString()} poss.`;
+      const r = svg.getBoundingClientRect(); tip.style.display = "block";
+      tip.style.left = Math.min(r.width - 230, ev.clientX - r.left + 14) + "px"; tip.style.top = (ev.clientY - r.top + 14) + "px";
+    };
+
+    // zoom and pan (mouse wheel, drag, pinch, buttons)
+    const zoomAt = (f, px, py) => {
+      const cx = ix(px), cy = iy(py);
+      let nx0 = cx - (cx - V.x0) * f, nx1 = cx + (V.x1 - cx) * f, ny0 = cy - (cy - V.y0) * f, ny1 = cy + (V.y1 - cy) * f;
+      if (nx1 - nx0 > full.x1 - full.x0) { nx0 = full.x0; nx1 = full.x1; ny0 = full.y0; ny1 = full.y1; }
+      if ((nx1 - nx0) < 0.6) return;
+      V = { x0: nx0, x1: nx1, y0: ny0, y1: ny1 }; draw();
+    };
+    svg.addEventListener("wheel", ev => { ev.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(Math.exp(ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+    const ptrs = new Map(); let drag = null, moved = false;
+    svg.addEventListener("pointerdown", ev => { svg.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId, ev); moved = false;
+      drag = { x: ev.clientX, y: ev.clientY, V: { ...V }, d: ptrs.size === 2 ? dist() : 0 }; });
+    const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+    svg.addEventListener("pointermove", ev => {
+      if (!drag) { showTip(near(ev), ev); return; }
+      ptrs.set(ev.pointerId, ev);
+      if (ptrs.size === 2) { const d = dist(); if (drag.d) { const r = svg.getBoundingClientRect(), [a, b] = [...ptrs.values()];
+        zoomAt(drag.d / d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top); } drag.d = d; moved = true; return; }
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      const kx = (drag.V.x1 - drag.V.x0) / (W - m.l - m.r), ky = (drag.V.y1 - drag.V.y0) / (H - m.t - m.b);
+      V = { x0: drag.V.x0 - dx * kx, x1: drag.V.x1 - dx * kx, y0: drag.V.y0 + dy * ky, y1: drag.V.y1 + dy * ky };
+      tip.style.display = "none"; draw();
+    });
+    const up = ev => { ptrs.delete(ev.pointerId); if (!ptrs.size) { if (!moved) { const p = near(ev); if (p) location.hash = "#/player/" + p.id; } drag = null; } else drag = { x: [...ptrs.values()][0].clientX, y: [...ptrs.values()][0].clientY, V: { ...V }, d: 0 }; };
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+    svg.addEventListener("pointerleave", () => { if (!drag) tip.style.display = "none"; });
+    svg.addEventListener("dblclick", ev => { const r = svg.getBoundingClientRect(); zoomAt(0.5, ev.clientX - r.left, ev.clientY - r.top); });
+    document.getElementById("zin").onclick = () => zoomAt(0.6, (m.l + W - m.r) / 2, (m.t + H - m.b) / 2);
+    document.getElementById("zout").onclick = () => zoomAt(1 / 0.6, (m.l + W - m.r) / 2, (m.t + H - m.b) / 2);
+    document.getElementById("zreset").onclick = () => { CS.focus = null; V = { ...full }; draw(); };
+
+    // find a player: zoom to him and highlight
+    function focusOn(id) {
+      const p = pts.find(x => x.id === id) || all.find(x => x.id === id);
+      if (!p) return;
+      if (!pts.includes(p)) { CS.minPoss = 0; CS.team = "ALL"; CS.view = null; CS.focus = id; renderContracts(); focusOn(id); return; }
+      CS.focus = id;
+      const wx = (full.x1 - full.x0) / 5, wy = (full.y1 - full.y0) / 5;
+      V = { x0: X(p) - wx / 2, x1: X(p) + wx / 2, y0: Y(p) - wy / 2, y1: Y(p) + wy / 2 }; draw();
+    }
+    const fi = document.getElementById("cfind"), fl = document.getElementById("cfind-list");
+    fi.oninput = () => {
+      const t = fold(fi.value.trim());
+      if (t.length < 2) { fl.style.display = "none"; return; }
+      const hits = all.filter(p => fold(p.name).includes(t)).slice(0, 8);
+      fl.innerHTML = hits.map(p => `<button data-id="${p.id}">${esc(p.name)} <span class="muted">${p.tm}</span></button>`).join("") || `<div class="muted small" style="padding:6px 10px">No player with a listed salary</div>`;
+      fl.style.display = "block";
+      fl.querySelectorAll("button").forEach(b => b.onclick = () => { fl.style.display = "none"; fi.value = ""; focusOn(b.dataset.id); });
+    };
+    fi.onkeydown = e => { if (e.key === "Enter") { const b = fl.querySelector("button"); if (b) b.click(); } if (e.key === "Escape") { fl.style.display = "none"; fi.value = ""; } };
+    window.onresize = () => { if (document.getElementById("cchart")) draw(); };
+    draw();
   }
 
   // ---------------- what is behind each factor
@@ -253,7 +447,7 @@
           <div class="tile"><div class="k">Possessions</div><div class="v">${p.poss.toLocaleString()}</div><div class="s">on court, garbage time removed</div></div>
         </div>
         <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
-        ${b.g ? `<div class="box-line"><span><b>${b.pts}</b> pts</span><span><b>${b.reb}</b> reb</span><span><b>${b.ast}</b> ast</span><span><b>${b.stl}</b> stl</span><span><b>${b.blk}</b> blk</span><span><b>${b.tov}</b> tov</span><span><b>${b.min}</b> min</span><span class="small">per game, ESPN box score</span></div>` : ""}
+        ${b.g ? `<div class="box-line"><span><b>${b.pts}</b> pts</span><span><b>${b.reb}</b> reb</span><span><b>${b.ast}</b> ast</span><span><b>${b.stl}</b> stl</span><span><b>${b.blk}</b> blk</span><span><b>${b.tov}</b> tov</span><span><b>${b.min}</b> min</span><span class="small">per game</span></div>` : ""}
       </div>
       ${contractPanel(p)}
       <div class="two-col section">
@@ -369,6 +563,7 @@
     else if (page === "team") renderTeam(arg);
     else if (page === "teams") renderTeams();
     else if (page === "about") renderAbout();
+    else if (page === "contracts") renderContracts();
     else renderPlayers();
     res.style.display = "none"; q.value = "";
     window.scrollTo(0, 0);
