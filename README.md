@@ -27,7 +27,7 @@ The dashboard (Players · Teams · Contracts · About):
 - **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
 - **Teams:** each team's players' NPV added up.
 
-> Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
+> Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
 ---
 
@@ -60,6 +60,8 @@ The dashboard (Players · Teams · Contracts · About):
 **8. Contract value** (`R/13_contract.R`). Value of his season = minimum salary + wins over replacement × dollars per win, with wins projected to 82 games (points over replacement a game × 82 ÷ points per win, fitted from this season's teams) and dollars per win = what the league pays above the minimum ÷ the wins it buys. Surplus = value − this season's salary, with no limits either way. Salaries come from Basketball-Reference's contracts table, downloaded by hand into `inputs/` (not committed; `scripts/contracts_from_bref.py` converts it), with ESPN's API for anyone missing. Experience (rookies, sophomores) comes from ESPN's API (`R/12_player_info.R`).
 
 **9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.0 per 100).
+
+**10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and have not yet been refitted or backtested with NPV.
 
 ## How well does it hold up?
 
@@ -96,7 +98,7 @@ One command runs schedule → play-by-play (new games only, cached) → parse �
 zsh scripts/install_schedule.sh
 ```
 
-This installs a `launchd` job that runs `scripts/run_daily.sh` every evening, a few minutes after the win projections. If the Mac is asleep then, it runs on wake. Remove it with `zsh scripts/install_schedule.sh --remove`.
+This installs a `launchd` job that runs `scripts/run_daily.sh` every evening at 18:10 (Melbourne). If the Mac is asleep then, it runs on wake. Remove it with `zsh scripts/install_schedule.sh --remove`.
 
 ## Project layout
 
@@ -117,6 +119,8 @@ R/11_publish.R             commit and push of docs/
 R/12_player_info.R         ESPN experience and contract details (cached weekly)
 R/13_contract.R            contract value and surplus
 R/14_oncourt.R             on-court effects on each factor's team stats (profiles)
+R/15_wins.R                win projections (runs the model in wins/ with NPV ratings)
+wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
 docs/                      the built site served by GitHub Pages
