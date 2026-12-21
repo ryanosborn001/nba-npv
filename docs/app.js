@@ -110,12 +110,12 @@
     const pool = D.players.filter(x => x.poss >= 500), pct = pool.filter(x => x[k] < p[k]).length / pool.length;
     return pct >= 0.95 ? "Elite" : pct >= 0.8 ? "Very good" : pct >= 0.6 ? "Above average" : pct >= 0.4 ? "Average" : pct >= 0.2 ? "Below average" : "Poor";
   }
-  // league rank (players with 500+ possessions) and its medal style: gold, silver, bronze, top 10
+  // league rank (players with 500+ possessions) and its medal style: gold, silver, bronze
   function rankNum(p, k) {
     if (p.poss < 500) return null;
     return 1 + D.players.filter(x => x.poss >= 500 && x[k] > p[k]).length;
   }
-  const medal = r => !r ? "" : r === 1 ? "m-gold" : r === 2 ? "m-silver" : r === 3 ? "m-bronze" : r <= 10 ? "m-top10" : "";
+  const medal = r => r === 1 ? "m-gold" : r === 2 ? "m-silver" : r === 3 ? "m-bronze" : "";
   const ordinal = r => r + (r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] || "th");
   const rankTxt = r => !r ? "Under 500 poss." : r === 1 ? "1st in the league" : r <= 10 ? ordinal(r) + " in the league" : ordinal(r) + " of " + D.players.filter(x => x.poss >= 500).length;
   function factorBox(p, k, label) {
