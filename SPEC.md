@@ -65,8 +65,8 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
   - Offence prior: true shooting split into **shot profile** (expected points of his shot mix, full weight) and **shooting above expectation** (half weight at ~800 true-shot attempts), points created by assists, usage and offensive rebounds. Raw points and attempts are not used.
   - O-Poss prior: **ball security against usage** (turnovers per use compared with what's normal at his usage), offensive rebounds, assists.
-  - Defence leans more on the lineup data (lighter pull toward the prior), since box scores miss non-stat defenders.
-- **Last season:** the prior blends in last season's lineup ratings (a possession last season counts half; it fades in with this season's minutes, half weight at 300 possessions, then fades out as this season's possessions grow).
+- **This season first:** last season's lineup ratings only nudge low-possession players (at most 30% of the prior with no minutes yet, gone by 600 possessions). Regulars are rated on this season alone.
+- **Lighter pull toward the prior:** 60% of the cross-validated strength on offence, 50% on defence, so this season's lineup results count for more.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
 - **True points:** each part is calibrated on **held-out games** (fit on 4/5 of games, scaled so predicted points on the rest match what happened). Nothing is fitted to team net ratings; the team check is a diagnostic.
 - **Opponent strength:** built in, because the regression includes the opposing five.

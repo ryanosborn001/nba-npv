@@ -38,19 +38,20 @@ The dashboard (Players · Teams · About) shows each player's four parts per 100
 **4. Priors: where each player is pulled toward.** Each player is shrunk toward his own starting point, not toward zero:
 - **Box-score profile**, learned from this season's on/off data. Scoring is measured by true shooting, split into *shot profile* (what his shot mix is worth at league-average accuracy, full weight) and *shooting above expectation* (mostly luck early, so half weight at about 800 true-shot attempts). Ball security is judged per use against what's normal at his usage.
 - **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
-- **Last season's lineup ratings** (from 1,230 games of 2025–26 play-by-play), each possession worth half of one this season. They switch on with this season's minutes (half weight at 300 possessions), so a star back from injury isn't rated on last season alone, and fade as this season's minutes pile up.
+- **This season comes first.** NPV is a this-season impact stat: a player playing badly this season shows it, whatever his track record. Last season's lineup ratings (from 1,230 games of 2025–26 play-by-play) only nudge players who have barely played, worth at most 30% of the starting point for a player with no minutes yet, and drop out completely by 600 possessions.
+- **A light pull.** The pull toward that starting point is 60% of the cross-validated strength on offence and 50% on defence, so this season's lineup results count for more than the box score.
 
 **5. Players always on court together** (`pair_penalty()`). When a player shares most of his minutes with one stronger teammate, the data can't separate them. The weaker player of the pair is pulled harder toward his own prior (up to 3× when never apart), so the pair's together-effect goes to the stronger player and a role player isn't rated on his star's minutes.
 
-**6. Calibration to true points** (`calibrate()`). Shrinkage makes ridge estimates cautious. Each model is fitted on four-fifths of the games, then checked against the games it hasn't seen, and the ratings are scaled so a predicted point is a real point. This season: O-Eff ×1.46, D-Eff ×1.33, O-Poss ×1.45, D-Poss ×1.49. Nothing is fitted to team net ratings.
+**6. Calibration to true points** (`calibrate()`). Shrinkage makes ridge estimates cautious. Each model is fitted on four-fifths of the games, then checked against the games it hasn't seen, and the ratings are scaled so a predicted point is a real point. This season: O-Eff ×1.21, D-Eff ×0.95, O-Poss ×1.35, D-Poss ×1.12. Nothing is fitted to team net ratings.
 
-**7. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.5 per 100).
+**7. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.0 per 100).
 
 ## How well does it hold up?
 
 - **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
-- **Team check:** players' NPV, weighted by possessions, against each team's real net rating. Typical gap 2.3 points per 100, correlation 0.93. They aren't forced to match, because early-season net ratings carry luck.
-- **Against public RAPM:** compared privately with OpenRAPM for players with 400+ possessions (324 players), correlation 0.85 overall, 0.83 on offence and 0.78 on defence. The comparison is only used to find outliers to review; no OpenRAPM numbers are used in NPV or published.
+- **Team check:** players' NPV, weighted by possessions, against each team's real net rating. Typical gap 2.2 points per 100, correlation 0.97. They aren't forced to match, because early-season net ratings carry luck.
+- **Against public RAPM:** compared privately with OpenRAPM for players with 400+ possessions (324 players), correlation 0.85 overall, 0.80 on offence and 0.73 on defence. The comparison is only used to find outliers to review; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
 
@@ -58,7 +59,7 @@ The dashboard (Players · Teams · About) shows each player's four parts per 100
 - **Pairs that never separate** are resolved by assumption (the stronger player gets the credit), not by data.
 - **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
 - **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
-- **Last season's ratings** are built the same way from one season, without the seasons before.
+- **Rated on this season alone**, regulars carry early-season noise, and pairs who are rarely apart (a role player and his star) are harder to separate than they would be with more seasons.
 
 ## Running it
 

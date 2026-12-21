@@ -26,11 +26,11 @@
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
 STAGE1_MULT <- 0.25          # step 1 uses a quarter of the cross-validated penalty
-FINAL_MULT <- 1              # step 3 strength relative to cross-validated (1 = as cross-validated)
-FINAL_MULT_DEF <- 0.8        # defence leans a little more on the lineup data: box stats miss defenders who don't fill them
-PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season in the prior
-PREV_K <- 1000               # last season's weight in the prior = d / (d + PREV_K + this season's possessions), d = discounted poss
-PREV_RAMP <- 300             # this season's possessions at which last season gets half its weight
+FINAL_MULT <- 0.6            # step 3 strength relative to cross-validated: below 1 leans on this season's lineup results
+FINAL_MULT_DEF <- 0.5        # defence leans further on lineup results: box stats miss defenders who don't fill them
+PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season
+PREV_MAX <- 0.3              # most weight last season can have in a prior (player with no minutes yet)
+PREV_OFF <- 600              # possessions this season at which last season drops out of the prior entirely
 PAIR_FLOOR <- 0.3            # share of a player's possessions with one stronger teammate before extra pull starts
 PAIR_MAX <- 3                # most extra pull (penalty multiple) for a player always on court with a stronger teammate
 SHOT_K <- 800                # true-shot attempts before a player's shooting above expectation counts half
@@ -228,9 +228,10 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   if (!is.null(prev)) {
     m <- match(players, prev$id); has <- !is.na(m)
     dpp <- PREV_DISCOUNT * fcoalesce(prev$n[m], 0)
-    # fades in with this season's minutes: a player who has barely played stays near replacement level
-    # (~14% of full weight at 120 possessions, half at PREV_RAMP, ~97% at 1,700)
-    v <- dpp / (dpp + PREV_K + pp) * pp^2 / (pp^2 + PREV_RAMP^2)
+    # this season comes first: last season only nudges players who have barely played this season.
+    # At most PREV_MAX of the prior (for a player with a full last season and no minutes yet), falling to
+    # 0 by PREV_OFF possessions this season, so a regular is rated on this season alone.
+    v <- PREV_MAX * pmin(1, dpp / 1000) * pmax(0, 1 - pp / PREV_OFF)^2
     pr[has, `:=`(po = (1 - v[has]) * po + v[has] * prev$o_raw[m[has]],
                  pd = (1 - v[has]) * pd + v[has] * prev$d_raw[m[has]])]
   }
