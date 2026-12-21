@@ -31,14 +31,14 @@
   ];
 
   // ---------------- state
-  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, shown: 50 };
+  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, shown: 50 };
 
   function val(p, k) {
     if (k === "npv") {
       if (L.base === "rep") return L.mode === "rate" ? p.rep : p.rep_g;
       return L.mode === "rate" ? p.npv : p.npv_g;
     }
-    if (["oe", "op", "de", "dp"].includes(k)) return L.mode === "rate" ? p[k] : p[k + "_g"];
+    if (["oe", "op", "de", "dp", "off", "def"].includes(k)) return L.mode === "rate" ? p[k] : p[k + "_g"];
     return p[k];
   }
 
@@ -49,7 +49,7 @@
 
   // ---------------- leaderboard
   function renderPlayers() {
-    let rows = D.players.filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team));
+    let rows = D.players.filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr));
     rows.sort((a, b) => {
       const x = val(a, L.sort), y = val(b, L.sort);
       if (typeof x === "string") return L.dir * x.localeCompare(y);
@@ -57,7 +57,7 @@
     });
     const unit = L.mode === "rate" ? "per 100 possessions" : "per game";
     const cols = [["rank", "#", false], ["name", "Player", true], ["tm", "Team", true], ["g", "G", true], ["ppg", "Poss/G", true],
-      ["oe", "O-Eff", true], ["op", "O-Poss", true], ["de", "D-Eff", true], ["dp", "D-Poss", true],
+      ["oe", "O-Eff", true], ["op", "O-Poss", true], ["de", "D-Eff", true], ["dp", "D-Poss", true], ["off", "Offence", true], ["def", "Defence", true],
       ["npv", L.base === "rep" ? "NPV vs repl." : "NPV", true]];
     const head = cols.map(([k, l, s]) => {
       const aria = L.sort === k ? ` aria-sort="${L.dir < 0 ? "descending" : "ascending"}"` : "";
@@ -70,6 +70,7 @@
       <td><a class="tmtag" href="#/team/${p.tm}">${p.tm}</a></td>
       <td class="r num">${p.g}</td><td class="r num">${p.ppg.toFixed(0)}</td>
       ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(val(p, k))}">${sg(val(p, k), L.mode === "rate" ? 1 : 2)}</td>`).join("")}
+      ${["off", "def"].map(k => `<td class="r num side-col-cell ${cls(val(p, k))}">${sg(val(p, k), L.mode === "rate" ? 1 : 2)}</td>`).join("")}
       <td class="r num signed ${cls(val(p, "npv"))}">${sg(val(p, "npv"), L.mode === "rate" ? 1 : 2)}</td></tr>`).join("");
     const teams = [["ALL", "All teams"], ...D.teams.slice().sort((a, b) => a.tm.localeCompare(b.tm)).map(t => [t.tm, t.city + " " + t.name])];
     app.innerHTML = `${banners()}
@@ -86,9 +87,11 @@
         <select class="select" id="tmsel">${teams.map(([v, l]) => `<option value="${v}" ${v === L.team ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
         <label class="sr-only" for="minposs">Minimum possessions</label>
         <select class="select" id="minposs">${[0, 250, 500, 1000].map(v => `<option value="${v}" ${v === L.minPoss ? "selected" : ""}>${v ? v + "+ possessions" : "All players"}</option>`).join("")}</select>
+        <div class="yrs" role="group" aria-label="Rookies or sophomores only">${[[1, "Rookies"], [2, "Sophs"]].map(([v, l]) =>
+          `<button data-yr="${v}" aria-pressed="${L.yr === v}" title="${v === 1 ? "First-year players only" : "Second-year players only"}">${l}</button>`).join("")}</div>
         <span class="spacer"></span><span class="muted small">${rows.length} players</span>
       </div>
-      <div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      <div class="table-wrap"><table class="players-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
       ${rows.length > L.shown ? `<button class="more" id="more">Show more</button>` : ""}`;
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } renderPlayers();
@@ -96,6 +99,7 @@
     app.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => { L[b.dataset.seg] = b.dataset.v; renderPlayers(); });
     document.getElementById("tmsel").onchange = e => { L.team = e.target.value; L.shown = 50; renderPlayers(); };
     document.getElementById("minposs").onchange = e => { L.minPoss = +e.target.value; L.shown = 50; renderPlayers(); };
+    app.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => { const v = +b.dataset.yr; L.yr = L.yr === v ? 0 : v; L.shown = 50; renderPlayers(); });
     const more = document.getElementById("more"); if (more) more.onclick = () => { L.shown += 50; renderPlayers(); };
   }
 
@@ -159,6 +163,67 @@
       <text x="${W - pad}" y="${H - 6}" font-size="11" fill="var(--ink-2)" text-anchor="end">${t.d[n - 1]}</text></svg>`;
   }
 
+  // ---------------- contract value
+  const money = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
+  function contractPanel(p) {
+    const C = D.meta.contract;
+    if (!C) return "";
+    const yl = p.yl ? `${p.yl} season${p.yl > 1 ? "s" : ""} left including this one` : "";
+    const fut = p.fut ? p.fut.split(";").map(x => { const [s, v, o] = x.split(":"); return `<span class="fy"><span class="muted">${s}</span> ${money(+v)}${o ? ` <span class="opt" title="${o === "P" ? "Player option" : "Team option"}">${o === "P" ? "player option" : "team option"}</span>` : ""}</span>`; }).join("") : "";
+    if (p.sal == null) return `<div class="panel section contract"><h3>Contract</h3><p class="hint">This season's salary isn't listed yet. Projected value of his season: <b>${money(p.val)}</b> (${sg(p.war, 1)} wins over replacement).</p></div>`;
+    return `<div class="panel section contract"><h3>Contract value, 2026–27</h3>
+      <div class="ctiles">
+        <div class="ctile"><div class="k">Salary this season</div><div class="v">${money(p.sal)}</div><div class="s">${yl || "&nbsp;"}</div></div>
+        <div class="ctile"><div class="k">Value of his season</div><div class="v">${money(p.val)}</div><div class="s">${sg(p.war, 1)} wins over replacement, projected to 82 games</div></div>
+        <div class="ctile"><div class="k">${p.sur >= 0 ? "Outperforming his salary by" : "Underperforming his salary by"}</div><div class="v ${p.sur >= 0 ? "pos" : "neg"}">${money(Math.abs(p.sur))}</div><div class="s">value minus salary</div></div>
+      </div>
+      ${fut ? `<div class="future"><span class="k">Rest of the contract</span>${fut}</div>` : `<div class="future"><span class="k">Rest of the contract</span><span class="muted">Ends after this season</span></div>`}
+      <p class="hint">Value = minimum salary + wins over replacement × ${money(C.dollars_per_win)} a win. Wins = points over replacement a game × 82 ÷ ${C.points_per_win.toFixed(1)} points a win. No limits either way: value can top any contract, or fall below zero when he costs his team wins. Based on this season only.</p></div>`;
+  }
+
+  // ---------------- what is behind each factor
+  // on-court effects: [stat key, side (0 = his team, 1 = opponent), label, higher is better?]
+  const BEHIND = {
+    oe: { title: "O-Eff", on: [["xq", 0, "Shot quality (exp. points per 100 shots)", 1], ["fg2", 0, "2P%", 1], ["rimpct", 0, "Rim FG%", 1],
+                               ["rimrate", 0, "Rim attempt rate", 1], ["threerate", 0, "3-point attempt rate (style, not good or bad)", null], ["ftr", 0, "Free-throw trips per 100 chances", 1]],
+          own: [["profile", "Quality of his shots (pts per 100 poss.)", 1], ["fg2_x", "2P makes above his zones' expectation", 1], ["fg3_x", "3P makes above his zones' expectation", 1],
+                ["ft_x", "Free throws above league %", 1], ["ftr", "Free-throw trips drawn per 100 poss.", 1], ["ast_pts", "Points from his assists per 100 poss.", 1]] },
+    op: { title: "O-Poss", on: [["tov", 0, "Turnover rate", 0], ["live", 0, "Stolen (live-ball) turnover rate", 0], ["oreb", 0, "Offensive rebound %", 1]],
+          own: [["oreb_pct", "His offensive rebound %", 1], ["ball_sec", "Ball security for his usage", 1], ["live_tov", "His stolen turnovers per 100 poss.", 0], ["off_foul", "His offensive fouls per 100 poss.", 0]] },
+    de: { title: "D-Eff", on: [["xq", 1, "Opp. shot quality (exp. points per 100 shots)", 0], ["fg2", 1, "Opp. 2P%", 0], ["rimpct", 1, "Opp. rim FG%", 0],
+                               ["rimrate", 1, "Opp. rim attempt rate", 0], ["ftr", 1, "Opp. free-throw trips per 100 chances", 0]],
+          own: [["blk_pct", "His block % (per opp. 2-point try)", 1], ["sfoul", "Shooting fouls he commits per 100 poss.", 0]] },
+    dp: { title: "D-Poss", on: [["tov", 1, "Opp. turnover rate", 1], ["live", 1, "Opp. stolen turnover rate", 1], ["oreb", 1, "Opp. offensive rebound %", 0]],
+          own: [["dreb_pct", "His defensive rebound %", 1], ["stl", "His steals per 100 poss.", 1]] } };
+  const pool500 = () => D.players.filter(x => x.poss >= 500);
+  function rankBy(p, get, hi) {
+    if (p.poss < 500) return null;
+    const v = get(p); if (v == null) return null;
+    const pool = pool500().map(get).filter(x => x != null);
+    return 1 + pool.filter(x => hi ? x > v : x < v).length;
+  }
+  function behindRow(label, v, r, hi, unit) {
+    const good = v == null || hi == null ? "" : (hi ? v > 0.005 : v < -0.005) ? "pos" : (hi ? v < -0.005 : v > 0.005) ? "neg" : "";
+    return `<tr><td>${label}</td><td class="r num ${good}">${v == null ? "–" : sg(v, unit)}</td><td class="r muted small">${r ? ordinal(r) : ""}</td></tr>`;
+  }
+  function behindPanel(p) {
+    if (!p.oc && !p.own) return "";
+    const box = key => {
+      const b = BEHIND[key];
+      const on = b.on.map(([k, side, l, hi]) => behindRow(l, p.oc && p.oc[k] ? p.oc[k][side] : null,
+        hi == null ? null : rankBy(p, x => x.oc && x.oc[k] ? x.oc[k][side] : null, hi), hi, 2)).join("");
+      const own = b.own.map(([k, l, hi]) => {
+        const v = p.own ? p.own[k] : null;
+        return `<tr><td>${l}</td><td class="r num">${v == null ? "–" : v.toFixed(2)}</td><td class="r muted small">${(() => { const r = rankBy(p, x => x.own ? x.own[k] : null, hi); return r ? ordinal(r) : ""; })()}</td></tr>`; }).join("");
+      return `<div class="bbox"><div class="bhead"><span>${b.title}</span><span class="${cls(p[key])}">${sg(p[key])}</span></div>
+        <table class="brk"><tbody><tr class="bsub"><td colspan="3">On court, adjusted for teammates and opponents</td></tr>${on}
+        <tr class="bsub"><td colspan="3">His own numbers</td></tr>${own}</tbody></table></div>`;
+    };
+    return `<div class="panel section behind"><h3>What's behind each factor</h3>
+      <p class="hint">On court: how much the stat moves with him on the floor, adjusted for teammates and opponents (percentage points, or per 100). Green helps his team. His own numbers are rates of the chances he had and feed each factor's starting estimate. Ranks among players with 500+ possessions.</p>
+      <div class="bgrid">${["oe", "op", "de", "dp"].map(box).join("")}</div></div>`;
+  }
+
   // ---------------- player profile
   function renderPlayer(id) {
     const p = byId[id];
@@ -176,8 +241,11 @@
       <div class="crumbs"><a href="#/players">← All players</a><a href="#/team/${p.tm}">${esc(t.city || "")} ${esc(t.name || p.tm)}</a></div>
       <div class="hero" style="--team:${t.color || "#999"}">
         <div class="sub">${esc(t.city || "")} ${esc(t.name || p.tm)} · ${p.g} games · ${p.ppg.toFixed(0)} possessions a game</div>
-        <h1 style="margin:2px 0 0">${esc(p.name)}</h1>
-        <div class="rankline">${rankOf(p, "npv") ? "NPV rank " + rankOf(p, "npv") + " among players with 500+ possessions" : "Fewer than 500 possessions so far: treat with care"}</div>
+        <div class="idrow">
+          <div class="headshot"><img src="https://a.espncdn.com/i/headshots/nba/players/full/${p.id}.png" alt="${esc(p.name)}" loading="lazy" onerror="this.parentNode.classList.add('none');this.remove()"></div>
+          <div><h1 style="margin:2px 0 0">${esc(p.name)}</h1>
+          <div class="rankline">${rankOf(p, "npv") ? "NPV rank " + rankOf(p, "npv") + " among players with 500+ possessions" : "Fewer than 500 possessions so far: treat with care"}${p.yr ? ` · <span class="yrtag">${p.yr === 1 ? "Rookie" : "Sophomore"}</span>` : ""}</div></div>
+        </div>
         <div class="tiles">
           <div class="tile"><div class="k">NPV per 100 possessions</div><div class="v ${cls(p.npv)}">${sg(p.npv)}</div><div class="s">vs a league-average player</div></div>
           <div class="tile"><div class="k">NPV per game</div><div class="v ${cls(p.npv_g)}">${sg(p.npv_g, 2)}</div><div class="s">points a game vs average</div></div>
@@ -187,6 +255,7 @@
         <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
         ${b.g ? `<div class="box-line"><span><b>${b.pts}</b> pts</span><span><b>${b.reb}</b> reb</span><span><b>${b.ast}</b> ast</span><span><b>${b.stl}</b> stl</span><span><b>${b.blk}</b> blk</span><span><b>${b.tov}</b> tov</span><span><b>${b.min}</b> min</span><span class="small">per game, ESPN box score</span></div>` : ""}
       </div>
+      ${contractPanel(p)}
       <div class="two-col section">
         <div class="panel"><h3>The four factors, per 100 possessions</h3>
           <p class="hint">Points compared with a league-average player. Positive is good on both ends.</p>
@@ -197,13 +266,8 @@
           ${partBars(PARTS.map(([key, l]) => ({ label: l, v: p[key + "_g"], cls: key })).concat([{ label: "<b>NPV</b>", v: p.npv_g, cls: "tot", total: true }]), null, 2)}
         </div>
       </div>
-      <div class="two-col section">
-        <div class="panel"><h3>His own plays behind the Poss factors</h3>
-          <p class="hint">Points per 100 possessions from plays credited to him (or shared by the five on court). These are his starting point; the Poss factors then check them against how his lineups actually did.</p>
-          <table class="brk"><tbody>${brkRows.map(([side, l, v]) => `<tr><td class="muted small">${side}</td><td>${l}</td><td class="r num ${cls(v)}">${sg(v, 2)}</td></tr>`).join("")}</tbody></table>
-        </div>
-        <div class="panel trend"><h3>Season trend</h3><p class="hint">NPV per 100 possessions, one point per daily update.</p>${trendSvg(p.trend)}</div>
-      </div>`;
+      ${behindPanel(p)}
+      <div class="section"><div class="panel trend"><h3>Season trend</h3><p class="hint">NPV per 100 possessions, one point per daily update.</p>${trendSvg(p.trend)}</div></div>`;
   }
 
   // ---------------- teams
@@ -249,13 +313,14 @@
       <p>A chance starts on any change of possession or an offensive rebound, and ends on a made shot, a defensive rebound, a turnover or the end of a quarter. What a chance is worth depends on how it starts: this season, after a steal ${V.after_steal} points, after an offensive rebound ${V.oreb}, after a defensive rebound ${V.dreb}, after a made basket ${V.after_make}, after a dead-ball turnover ${V.after_tov}.</p>
       <h2>How a player is judged</h2>
       <p>All four factors work the same way. For every chance, NPV records who was on court for both teams. A ridge regression then compares what happens with each player on the floor against what happens without him, separating his effect from his teammates' and opponents'. Players on bad teams can still prove their worth, good bench players on good teams aren't punished, and a player who shares most of his minutes with a star doesn't get the star's credit.</p>
-      <p>Each player starts from a prior: what players of his position (guard, forward or centre) with his box-score profile are usually worth, learned from this season's on/off data. That prior has to earn trust too. With few possessions a player is assumed to be replacement level; the box-score prior counts about half by 1,000 possessions and about 80% by 2,000. On top of that, the more he plays, the more his own on/off results count. How hard players are pulled toward their prior starts from cross-validation (the strength that best predicts games the model hasn't seen) and is then set twice as firm. Players who share the floor can't be fully told apart by lineups, and a light pull hands a good team's margin to everyone on it; a firmer pull leans on what each player does himself.</p>
+      <p>Each player starts from a prior: what players of his position (guard, forward or centre) with his statistical profile are usually worth, learned from this season's on/off data. Each factor's prior uses only the stats that belong to that factor, measured as rates of the chances he had rather than totals: shooting and foul-drawing for O-Eff, offensive rebound % and turnovers for O-Poss, block % and shooting fouls for D-Eff, defensive rebound % and steals for D-Poss. That prior has to earn trust too. With few possessions a player is assumed to be replacement level; the box-score prior counts about half by 1,000 possessions and about 80% by 2,000. On top of that, the more he plays, the more his own on/off results count. How hard players are pulled toward their prior starts from cross-validation (the strength that best predicts games the model hasn't seen) and is then set twice as firm. Players who share the floor can't be fully told apart by lineups, and a light pull hands a good team's margin to everyone on it; a firmer pull leans on what each player does himself.</p>
       <p><b>This season comes first.</b> NPV is a this-season impact stat: a player who is playing badly this season shows it, whatever his track record. Last season's possessions are also in the regressions, but each counts ${M.prev_weight} of one this season (a time-decay weighting like the one public RAPM models use). Their value is that last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 70% of the data by December and close to 90% by April.</p>
       <p><b>Players who are always on court together.</b> When a player spends most of his minutes alongside one stronger teammate, the data can't tell them apart, and whatever the pair does well together would otherwise be split between them. So the weaker player of the pair is pulled harder toward his own starting point: up to three times as hard for a player who is never on court without that teammate. The pair's extra goes to the stronger player. The pull is toward his own box score, never toward zero, so he keeps the credit he shows on his own.</p>
       <p><b>Spread.</b> The firmer pull keeps the order of players honest but squeezes everyone toward their starting point, so real differences look smaller than they are. Each side of each model is refitted at the plain cross-validated strength, the one that best predicts games the model hasn't seen, and regulars' ratings are widened to that fit's spread with a single multiplier around the average. The order of players within a factor doesn't change, the ratings stay in points per 100 possessions, and nothing is fitted to team net ratings.</p>
       <h2>O-Eff and D-Eff</h2>
       <p>Points per chance that ends in a shot or free throws, compared with what an average team scores from a chance that started the same way (so a lineup isn't credited for a fast break a steal handed it).</p>
-      <p>For the offence prior, scoring is measured by true shooting, split into two parts. <b>Shot profile</b> is what his mix of shots (at the rim, other twos, threes, free throws) is worth at league-average accuracy. It counts in full from day one. <b>Shooting above expectation</b> is how far his makes beat that, which is mostly luck in small samples, so it counts half at about 800 true-shot attempts and more as attempts pile up. Points created by his assists also count here.</p>
+      <p>For the offence prior, every shot is placed in a zone from its distance and court position (restricted area, rest of the paint, short and long midrange, corner and above-the-break threes). <b>Shot quality</b> is what his mix of zones is worth at league-average accuracy. His <b>2-point and 3-point makes above</b> what those zones expect, his <b>free-throw accuracy</b> and how often he <b>gets to the line</b> each count as far as his attempts make them believable (threes need the most attempts). Points created by his assists also count here.</p>
+      <p><b>What's behind each factor</b> on a player's page shows his adjusted on-court effect on the team stats inside each factor (his team's 2P%, rim attempts, turnovers; the opponents' rim FG%, shot quality, rebounding), each from its own lineup regression. They explain the factors and aren't added into NPV. Three-point percentage isn't listed: this season's lineup data can't yet separate any player's effect on it from luck, on either end.</p>
       <h2>O-Poss and D-Poss</h2>
       <p>These are two regressions added together, one for turnovers (lost, forced, stolen, charges) and one for rebounds, each with its own strength, so a player's ball security and his rebounding are judged separately.</p>
       <p>Chances won or lost through how each chance ends, valued in points:</p>

@@ -57,7 +57,10 @@ build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows()) {
   setorder(R, -npv)
   attr(R, "meta") <- list(team = T, replacement = repl, prev_weight = if (is.null(PREV)) 0 else PREV_W,
                           values = attr(cr, "values"), fit = attr(EF, "fit"), fit_poss = attr(PM, "fit"))
-  list(npv = R, credits = cr)
+  F <- player_features(box, P, cr, E, C)
+  own <- F[, .(id, profile, fg2_x, fg3_x, ft_x, ftr, ast_pts, oreb_pct, live_tov, off_foul, ball_sec,
+               blk_pct, sfoul, dreb_pct, stl)]
+  list(npv = R, credits = cr, own = own)
 }
 
 save_snapshot <- function(R, date = today_us()) {
