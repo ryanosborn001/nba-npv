@@ -61,3 +61,4 @@ tbody tr:hover td { background: #1f2226; }
 footer a { color: var(--ink); }
 th { background: #1d2024; }
 .mobile-nav a[aria-current="page"] { background: var(--wash); }
+.yrs button[aria-pressed="true"] { color: #0f1012; }

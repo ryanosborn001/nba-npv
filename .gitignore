@@ -11,3 +11,7 @@ private/
 # OS / editor
 .DS_Store
 .claude/
+# local copies of saved versions (git tags hold the code)
+versions/
+# contracts downloaded by hand from Basketball-Reference (not ours to republish)
+inputs/

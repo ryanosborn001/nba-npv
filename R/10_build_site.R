@@ -2,7 +2,7 @@
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
 # docs/data.js with every number the pages show.
 
-build_site <- function(R, credits, box, games) {
+build_site <- function(R, credits, box, games, CV = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -37,6 +37,14 @@ build_site <- function(R, credits, box, games) {
                 oe_g = r1(r$o_eff_pg), op_g = r1(r$o_poss_pg), de_g = r1(r$d_eff_pg), dp_g = r1(r$d_poss_pg), npv_g = r1(r$npv_pg),
                 rep = r1(r$npv_repl), rep_g = r1(r$npv_repl_pg))
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
+    if (!is.null(CV)) { kc <- CV[id == r$id]
+      if (nrow(kc)) {
+        out$yr <- if (isTRUE(kc$exp <= 1)) 1L else if (isTRUE(kc$exp == 2)) 2L else NULL
+        if (!is.na(kc$salary)) { out$sal <- round(kc$salary); out$sur <- round(kc$surplus) }
+        if (!is.na(kc$years_left)) out$yl <- kc$years_left
+        if (!is.null(kc$future) && !is.na(kc$future) && nzchar(kc$future)) out$fut <- kc$future
+        out$val <- round(kc$value); out$war <- r1(kc$war)
+      } }
     k <- brk[[r$id]]; if (!is.null(k)) out$brk <- setNames(as.list(k$v), k$k)
     if (!is.null(trend)) { t <- trend[id == r$id]; if (nrow(t) > 1) out$trend <- list(d = t$date, v = t$npv) }
     out
@@ -51,6 +59,7 @@ build_site <- function(R, credits, box, games) {
                through = format(max(games[completed == TRUE]$date), "%d %b %Y"),
                games = length(unique(credits$game_id)), replacement = r1(M$replacement), prev_weight = M$prev_weight,
                values = lapply(M$values$V, r1), swing = r1(M$values$swing), home = r1(M$fit$home),
+               contract = if (!is.null(CV)) lapply(attr(CV, "meta"), function(x) round(x, 2)),
                warnings = grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE))
   js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams), auto_unbox = TRUE, null = "null", digits = NA), ";\n")
   writeLines(js, file.path(site, "data.js"))

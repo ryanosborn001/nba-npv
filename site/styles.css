@@ -372,3 +372,30 @@ tr.clickable { cursor: pointer; }
 .xmas-lights i.c3 { background: #5aa9ff; box-shadow: 0 0 6px #5aa9ff; }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .xmas-lights i { animation: none; } }
+
+/* Rookie / sophomore filter: small toggles beside the possessions filter */
+.yrs { display: inline-flex; gap: 4px; }
+.yrs button { font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2); cursor: pointer; }
+.yrs button:hover { color: var(--ink); }
+.yrs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+td.side-col-cell { font-weight: 600; }
+/* headshot beside the name */
+.idrow { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+.headshot { width: 96px; height: 70px; flex: none; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--team) 35%, var(--surface)); border: 1px solid var(--line); display: flex; align-items: flex-end; justify-content: center; }
+.headshot img { width: 100%; height: auto; display: block; }
+.headshot.none { display: none; }
+.yrtag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink); }
+/* contract */
+.contract { margin-top: 16px; }
+.ctiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 8px; }
+.ctile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.ctile .k { font-size: 12px; color: var(--ink-2); }
+.ctile .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.ctile .s { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+@media (max-width: 640px) { .ctiles { grid-template-columns: 1fr; } .headshot { width: 76px; height: 56px; } }
+.future { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; font-size: 13px; margin: 4px 0 6px; }
+.future .k { font-size: 12px; color: var(--ink-2); margin-right: 4px; }
+.future .opt { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 6px; }
+/* the players table has 12 columns: keep it within the page */
+.players-table th, .players-table td { padding-left: 8px; padding-right: 8px; }
+.players-table th:first-child, .players-table td:first-child { padding-left: 14px; }
