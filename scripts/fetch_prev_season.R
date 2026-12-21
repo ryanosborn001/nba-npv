@@ -1,0 +1,11 @@
+# One-off: download and parse last season (used in this season's priors). Rscript scripts/fetch_prev_season.R
+setwd(file.path(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))), ".."))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games")) source(file.path("R", paste0(f, ".R")))
+g <- fetch_games(CFG$season - 1); cat("games:", nrow(g), "completed:", sum(g$completed), "\n")
+saveRDS(g, file.path(CFG$paths$cache_dir, "games_prev.rds"))
+invisible(fetch_pbp(g))
+S <- build_games(g)
+saveRDS(S$chances, file.path(CFG$paths$cache_dir, "chances_prev.rds"))
+saveRDS(S$events, file.path(CFG$paths$cache_dir, "events_prev.rds"))
+saveRDS(S$box, file.path(CFG$paths$cache_dir, "box_prev.rds"))
+cat("DONE chances", nrow(S$chances), "warnings", length(RUN$warnings), "\n"); print(head(RUN$warnings, 10))

@@ -1,0 +1,46 @@
+# run_pipeline.R: NPV (Net Possession Value), one command from download to site.
+#   Rscript run_pipeline.R
+# games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
+
+setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_check", "08_npv", "09_checks", "10_build_site", "11_publish"))
+  source(file.path("R", paste0(f, ".R")))
+
+log_msg("=== NPV: pipeline start ===")
+games <- fetch_games(); save_rds(games, "games")
+invisible(fetch_pbp(games))
+S <- build_games(games)
+
+# minutes check across all player-games (rebuilt lineups vs box score)
+L <- as.matrix(S$events[, c(paste0("a", 1:5), paste0("b", 1:5)), with = FALSE])
+dt <- S$events[, .(dt = pmax(0, shift(t, -1, fill = NA) - t)), by = game_id]$dt
+dt[is.na(dt)] <- 0
+mins <- data.table(game_id = rep(S$events$game_id, 10), id = as.vector(L), secs = rep(dt, 10))[
+  !is.na(id), .(secs = sum(secs)), by = .(game_id, id)]
+mm <- merge(S$box[!is.na(min), .(game_id, id, min)], mins, by = c("game_id", "id"), all.x = TRUE)
+mm[is.na(secs), secs := 0]
+S$min_within1 <- mean(abs(mm$secs / 60 - mm$min) <= 1)
+S$player_minutes <- mm
+
+run_checks_stage1(S)
+save_rds(S$events, "events"); save_rds(S$chances, "chances"); save_rds(S$box, "box")
+C <- S$chances
+log_msg(sprintf("Chances: %d (%d after garbage time removed) | %.3f points per chance | %.1f%% start from an offensive rebound",
+                nrow(C), sum(!C$garbage), mean(C$pts), 100 * mean(C$start_type == "oreb")))
+N <- build_npv(C, S$events, S$box)
+R <- N$npv; M <- attr(R, "meta")
+save_rds(R, "npv"); save_rds(N$credits, "credits"); save_snapshot(R)
+log_msg(sprintf("Chance values: after steal %.2f, after turnover %.2f, after make %.2f, after def. rebound %.2f, after off. rebound %.2f | rebound swing %.2f",
+                M$values$V[["after_steal"]], M$values$V[["after_tov"]], M$values$V[["after_make"]], M$values$V[["dreb"]], M$values$V[["oreb"]], M$values$swing))
+log_msg(sprintf("Eff model: %d shot chances | home court %+.1f per 100 | prior R2 off %.2f def %.2f",
+                M$fit$n_rows, M$fit$home, M$fit$r2_off, M$fit$r2_def))
+log_msg(sprintf("Calibration on held-out games: O-Eff x%.2f, D-Eff x%.2f, O-Poss x%.2f, D-Poss x%.2f", M$cal[["eff.off"]], M$cal[["eff.def"]], M$cal[["poss.off"]], M$cal[["poss.def"]]))
+log_msg(sprintf("Poss model: %d chances | prior R2 off %.2f def %.2f", M$fit_poss$n_rows, M$fit_poss$r2_off, M$fit_poss$r2_def))
+log_msg(sprintf("Team check: players vs net rating, gap %.1f per 100 (RMSE), correlation %.2f | replacement level %+.1f",
+                M$team_rmse, cor(M$team$net, M$team$pred), M$replacement))
+build_site(R, N$credits, S$box, games)
+publish_site()
+top <- R[poss >= 800][1:5]
+log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))
+log_msg(sprintf("=== done in %.0f s; %d data warning(s) ===",
+                as.numeric(difftime(Sys.time(), RUN$started, units = "secs")), length(RUN$warnings)))

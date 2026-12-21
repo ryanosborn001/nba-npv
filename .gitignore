@@ -1,0 +1,13 @@
+# raw pulls, caches and logs (rebuilt from ESPN)
+data/
+logs/
+# private comparison (OpenRAPM values must never be published)
+private/
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+# OS / editor
+.DS_Store
+.claude/

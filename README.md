@@ -1,0 +1,114 @@
+# NPV: Net Possession Value (2026–27 NBA)
+
+A player impact metric built from every play of the NBA season: **how many points a player adds per 100 possessions compared with a league-average player**, rebuilt every evening.
+
+**Live dashboard: [ryanosborn001.github.io/nba-npv](https://ryanosborn001.github.io/nba-npv/)**
+
+```
+NPV = O-Eff + O-Poss + D-Eff + D-Poss
+```
+
+A team's points are **chances × points per chance**. NPV splits a player's impact the same way, at both ends of the floor, so the four parts add up without double counting:
+
+| Part | What it measures |
+|---|---|
+| **O-Eff** | How many more points his team scores per chance with him on court |
+| **O-Poss** | How many more chances his team gets: ball security for his usage, offensive rebounds |
+| **D-Eff** | How many fewer points the opponent scores per chance with him on court |
+| **D-Poss** | How many chances he takes away: steals, defensive rebounds above expected, recovered blocks, charges |
+
+Every part is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents.
+
+The dashboard (Players · Teams · About) shows each player's four parts per 100 possessions or per game, compared with average or with replacement level, and each team's players next to its net rating.
+
+> Play-by-play, box scores and schedules: ESPN's public data. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
+
+---
+
+## How it works
+
+**1. Rebuild every chance** (`R/02_parse.R`, `R/03_lineups_chances.R`). Each game's play-by-play is parsed, the ten players on court are rebuilt from substitutions, and the game is cut into chances. A chance starts on a change of possession or an offensive rebound and ends on a make, a defensive rebound, a turnover or the end of a period.
+- A chance is valued by how it started. This season: after a steal 1.13 points, after an offensive rebound 1.02, after a defensive rebound 1.00, after a made basket 0.95.
+- Garbage time (margin over 20 with 5 minutes or less left in the 4th or overtime) is removed.
+
+**2. Event credit** (`R/05_poss.R`). Turnovers cost the chance lost plus what the opponent gets from it, so live-ball turnovers cost more. Rebounds are worth a 1.05-point swing, counted only for the part that was unexpected for that type of miss. Steals, blocks the defence recovers and charges are credited the same way.
+
+**3. Lineup regressions** (`R/06_eff.R`). Two ridge regressions on who was on court for both teams: one per shot chance (the Eff parts) and one per chance (the Poss parts), with every player's offence and defence estimated at once, plus home court (+2.0 per 100). Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
+
+**4. Priors: where each player is pulled toward.** Each player is shrunk toward his own starting point, not toward zero:
+- **Box-score profile**, learned from this season's on/off data. Scoring is measured by true shooting, split into *shot profile* (what his shot mix is worth at league-average accuracy, full weight) and *shooting above expectation* (mostly luck early, so half weight at about 800 true-shot attempts). Ball security is judged per use against what's normal at his usage.
+- **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
+- **Last season's lineup ratings** (from 1,230 games of 2025–26 play-by-play), each possession worth half of one this season. They switch on with this season's minutes (half weight at 300 possessions), so a star back from injury isn't rated on last season alone, and fade as this season's minutes pile up.
+
+**5. Players always on court together** (`pair_penalty()`). When a player shares most of his minutes with one stronger teammate, the data can't separate them. The weaker player of the pair is pulled harder toward his own prior (up to 3× when never apart), so the pair's together-effect goes to the stronger player and a role player isn't rated on his star's minutes.
+
+**6. Calibration to true points** (`calibrate()`). Shrinkage makes ridge estimates cautious. Each model is fitted on four-fifths of the games, then checked against the games it hasn't seen, and the ratings are scaled so a predicted point is a real point. This season: O-Eff ×1.46, D-Eff ×1.33, O-Poss ×1.45, D-Poss ×1.49. Nothing is fitted to team net ratings.
+
+**7. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), each against average or against replacement level (this season's sub-400-possession players, −1.5 per 100).
+
+## How well does it hold up?
+
+- **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
+- **Team check:** players' NPV, weighted by possessions, against each team's real net rating. Typical gap 2.3 points per 100, correlation 0.93. They aren't forced to match, because early-season net ratings carry luck.
+- **Against public RAPM:** compared privately with OpenRAPM for players with 400+ possessions (324 players), correlation 0.85 overall, 0.83 on offence and 0.78 on defence. The comparison is only used to find outliers to review; no OpenRAPM numbers are used in NPV or published.
+
+### Where it's weak
+
+- **It's early in the season.** Around 1,500–2,000 possessions per regular, on/off estimates still carry a lot of noise. The priors and calibration keep it sensible, not certain.
+- **Pairs that never separate** are resolved by assumption (the stronger player gets the credit), not by data.
+- **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
+- **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
+- **Last season's ratings** are built the same way from one season, without the seasons before.
+
+## Running it
+
+Requirements: R (4.5+) with data.table, glmnet, Matrix, httr2, jsonlite and yaml.
+
+```bash
+Rscript scripts/fetch_prev_season.R
+```
+
+One-off: downloads and parses last season (about 15 minutes), used in this season's priors.
+
+```bash
+Rscript run_pipeline.R
+```
+
+One command runs schedule → play-by-play (new games only, cached) → parse → checks → event credit → lineup models → NPV → dashboard → publish. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
+
+### Daily schedule (6:10 pm Melbourne time)
+
+```bash
+zsh scripts/install_schedule.sh
+```
+
+This installs a `launchd` job that runs `scripts/run_daily.sh` every evening, a few minutes after the win projections. If the Mac is asleep then, it runs on wake. Remove it with `zsh scripts/install_schedule.sh --remove`.
+
+## Project layout
+
+```
+run_pipeline.R             the one command
+config.yml                 season, garbage-time rule, paths, publish switch
+R/01_fetch_pbp.R           ESPN schedules and game summaries (cached, one download per game)
+R/02_parse.R               plays and box scores
+R/03_lineups_chances.R     the ten players on court, chances
+R/04_build_games.R         per-game cache, season tables
+R/05_poss.R                chance values and event credit
+R/06_eff.R                 features, priors, lineup ridge regressions, pair handling, calibration
+R/07_team_check.R          players vs team net rating
+R/08_npv.R                 the four parts together, last-season ratings, replacement level
+R/09_checks.R              data checks
+R/10_build_site.R          writes docs/data.js
+R/11_publish.R             commit and push of docs/
+site/                      the dashboard source (index.html, app.js, styles)
+docs/                      the built site served by GitHub Pages
+scripts/, launchd/         last-season download, daily run and schedule
+SPEC.md                    the full design spec
+```
+
+## Credits
+
+- NBA play-by-play, box scores and schedules: ESPN's public data.
+- No team logos or trademarks are used.
+
+Code: MIT licence (see `LICENSE`). The NBA data remains subject to its owners' terms.

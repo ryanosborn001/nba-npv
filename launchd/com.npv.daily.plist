@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Daily NPV update at 18:10 local time (Melbourne). If the Mac is asleep then, launchd runs it on wake.
+     Template: scripts/install_schedule.sh fills in __PROJECT__ and installs it. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.npv.daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__PROJECT__/scripts/run_daily.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>10</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/com.npv.daily.out</string>
+  <key>StandardErrorPath</key><string>/tmp/com.npv.daily.err</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

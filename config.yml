@@ -1,0 +1,13 @@
+# NPV: Net Possession Value (see SPEC.md)
+default:
+  season: 2027                 # ESPN season label for 2026-27
+  season_label: "2026-27"
+  timezone: "Australia/Melbourne"
+  garbage_margin: 20           # garbage time: margin above this...
+  garbage_secs_left: 300       # ...with this many seconds or fewer left in the 4th / OT
+  paths:
+    raw_dir: "data/raw"
+    cache_dir: "data/cache"
+    log_dir: "logs"
+    site_dir: "docs"
+  publish: true                # push docs/ to GitHub Pages after each daily run

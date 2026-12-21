@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NPV: Net Possession Value 2026–27</title>
+  <meta name="description" content="NPV (Net Possession Value): an NBA player impact metric built from 2026–27 play-by-play, updated daily.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="npv.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/players">NPV <span>Net Possession Value · 2026–27</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/players" data-route="players">Players</a>
+        <a href="#/teams" data-route="teams">Teams</a>
+        <a href="#/about" data-route="about">About</a>
+      </nav>
+      <div class="search" role="search">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+        <label class="sr-only" for="q">Search players or teams</label>
+        <input id="q" type="search" placeholder="Search players or teams" autocomplete="off">
+        <div class="search-results" id="results" role="listbox"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer>
+    Play-by-play, box scores and schedules: ESPN public data. <span id="foot-updated"></span>
+  </footer>
+
+  <nav class="mobile-nav" aria-label="Main (mobile)">
+    <a href="#/players" data-route="players">Players</a>
+    <a href="#/teams" data-route="teams">Teams</a>
+    <a href="#/about" data-route="about">About</a>
+  </nav>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
