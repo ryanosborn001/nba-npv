@@ -6,6 +6,11 @@ build_site <- function(R, credits, box, games) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
+  # version-stamp the page's files so browsers fetch the new ones after every update instead of a cached copy
+  v <- format(Sys.time(), "%Y%m%d%H%M%S")
+  idx <- readLines(file.path(site, "index.html"))
+  idx <- gsub('(href|src)="(styles\\.css|npv\\.css|data\\.js|app\\.js)"', sprintf('\\1="\\2?v=%s"', v), idx)
+  writeLines(idx, file.path(site, "index.html"))
   M <- attr(R, "meta")
   r1 <- function(x) round(x, 2)
 
