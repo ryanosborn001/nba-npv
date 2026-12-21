@@ -12,16 +12,22 @@ A team's points are **chances × points per chance**. NPV splits a player's impa
 
 | Factor | What it measures |
 |---|---|
-| **O-Eff** | How many more points his team scores per chance with him on court |
-| **O-Poss** | How many more chances his team gets: ball security for his usage, offensive rebounds |
-| **D-Eff** | How many fewer points the opponent scores per chance with him on court |
-| **D-Poss** | How many chances he takes away: steals, defensive rebounds above expected, recovered blocks, charges |
+| **O-Eff** | How many more points his team scores per scoring opportunity with him on court |
+| **O-Poss** | How many more scoring opportunities his team gets per possession: ball security, offensive rebounds |
+| **D-Eff** | How many fewer points the opponent scores per scoring opportunity with him on court |
+| **D-Poss** | How many fewer scoring opportunities the opponent gets: steals, forced turnovers, defensive rebounds |
 
-Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents.
+All four are in points per 100 possessions, so they add up to NPV.
 
-The dashboard (Players · Teams · About) shows each player's four factors per 100 possessions or per game, compared with average or with replacement level, and each team's players' NPV added up. Each player's profile opens with his offence and defence totals and their league ranks, with gold, silver and bronze for the top three in each total and each factor.
+Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats never enter as a weighted formula: each factor's starting estimate uses only the stats that belong to it, as rates (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
-> Play-by-play, box scores and schedules: ESPN's public data. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
+The dashboard (Players · Teams · Contracts · About):
+- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, against average or replacement level, with name, team, possession and rookie/sophomore filters.
+- **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), and his contract.
+- **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
+- **Teams:** each team's players' NPV added up.
+
+> Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team. Companion to [NBA win projections](https://github.com/ryanosborn001/nba-win-projections).
 
 ---
 
