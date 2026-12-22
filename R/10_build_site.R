@@ -2,7 +2,7 @@
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
 # docs/data.js with every number the pages show.
 
-build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -63,7 +63,14 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                values = lapply(M$values$V, r1), swing = r1(M$values$swing), home = r1(M$fit$home),
                contract = if (!is.null(CV)) lapply(attr(CV, "meta"), function(x) round(x, 2)),
                warnings = grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE))
-  js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN)), auto_unbox = TRUE, null = "null", na = "null", digits = NA), ";\n")
+  # recent-game windows: per player [games, possessions, poss per game, O-Eff, O-Poss, D-Eff, D-Poss, NPV]
+  recent <- if (length(RC)) lapply(RC, function(X) {
+    X <- X[games > 0]
+    list(since = format(attr(X, "since")), games = attr(X, "n_games"),
+         p = setNames(lapply(seq_len(nrow(X)), function(i) c(X$games[i], round(X$poss[i]), r1(X$poss_pg[i]),
+               r1(X$o_eff[i]), r1(X$o_poss[i]), r1(X$d_eff[i]), r1(X$d_poss[i]), r1(X$npv[i]))), X$id))
+  })
+  js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent), auto_unbox = TRUE, null = "null", na = "null", digits = NA), ";\n")
   writeLines(js, file.path(site, "data.js"))
   log_msg(sprintf("Dashboard: wrote %s/ (%d players, %d teams)", site, length(players), length(teams)))
 }

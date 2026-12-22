@@ -38,13 +38,14 @@ prev_rows <- function() {
   out
 }
 
-build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows()) {
+# F: player features for the box-score priors; given for recent-game windows (whole-season profile)
+build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows(), F = NULL, fix = NULL) {
   cr <- poss_credits(E, C)
   P <- oncourt_poss(C)
   X <- poss_table(cr, P, box)[, !c("o_poss", "d_poss", "o_poss_pg", "d_poss_pg")]
   Esc <- attr(cr, "values")$Esc
-  PM <- poss_model(C, E, cr, box, P, prev = prev$poss, PREV = PREV)
-  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff, PREV = PREV)
+  PM <- poss_model(C, E, cr, box, P, prev = prev$poss, PREV = PREV, F = F, fix = fix$poss)
+  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff, PREV = PREV, F = F, fix = fix$eff)
   R <- merge(merge(X, PM, by = "id", all.x = TRUE), EF, by = "id", all.x = TRUE)
   for (k in c("o_eff", "o_poss", "d_eff", "d_poss")) set(R, which(is.na(R[[k]])), k, 0)
   R[, npv := o_eff + o_poss + d_eff + d_poss]
@@ -57,7 +58,7 @@ build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows()) {
   setorder(R, -npv)
   attr(R, "meta") <- list(team = T, replacement = repl, prev_weight = if (is.null(PREV)) 0 else PREV_W,
                           values = attr(cr, "values"), fit = attr(EF, "fit"), fit_poss = attr(PM, "fit"))
-  F <- player_features(box, P, cr, E, C)
+  F <- player_features(box, P, cr, E, C)   # this sample's own profile, for the site
   own <- F[, .(id, profile, fg2_x, fg3_x, ft_x, ftr, ast_pts, oreb_pct, live_tov, off_foul, ball_sec,
                blk_pct, sfoul, dreb_pct, stl)]
   list(npv = R, credits = cr, own = own)

@@ -271,7 +271,9 @@ spread_factor <- function(X, y, prior, pf, lam_cv, wts, b, n, idx) {
   list(b = m + k * (b - m), k = k)
 }
 
-lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL) {
+# fix: for recent-game windows, each player's season rating (raw units: id, o, d) replaces the box prior;
+#   the window's lineups then move him from there at the plain cross-validated strength, with no spread step.
+lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL, fix = NULL) {
   ncur <- nrow(S)
   if (!is.null(Sp) && PREV_W > 0) {
     cols <- c("game_id", paste0("o", 1:5), paste0("d", 1:5), "home_off")
@@ -319,14 +321,19 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
     pr[has, `:=`(po = (1 - v[has]) * po + v[has] * prev$o_raw[m[has]],
                  pd = (1 - v[has]) * pd + v[has] * prev$d_raw[m[has]])]
   }
+  if (!is.null(fix)) {
+    m <- match(players, fix$id); has <- !is.na(m)
+    pr[has, `:=`(po = fix$o[m[has]], pd = fix$d[m[has]])]
+  }
   prior <- c(pr$po, -pr$pd, 0)
   # the weaker half of a heavily overlapping pair is pulled harder toward his prior
   pen_o <- pair_penalty(Sc, "o", players, pr$po); pen_d <- pair_penalty(Sc, "d", players, pr$pd)
   pf <- c(pen_o$pf, pen_d$pf, 0)
 
   # 3. final fit toward the prior, cross-validated strength
-  lam <- cv_lambda(X, y_off, prior, foldid, pf, wts) * FINAL_MULT
-  lam_d <- if (same_y) lam else cv_lambda(X, y_def, prior, foldid, pf, wts) * FINAL_MULT_DEF
+  fm <- if (is.null(fix)) FINAL_MULT else RECENT_MULT; fmd <- if (is.null(fix)) FINAL_MULT_DEF else RECENT_MULT
+  lam <- cv_lambda(X, y_off, prior, foldid, pf, wts) * fm
+  lam_d <- if (same_y) lam else cv_lambda(X, y_def, prior, foldid, pf, wts) * fmd
   b_off <- ridge(X, y_off, prior, pf, lam, wts)
   b_def <- if (same_y) b_off else ridge(X, y_def, prior, pf, lam_d, wts)
 
@@ -334,8 +341,9 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   #    prior. Refit at the plain cross-validated strength (the one that best predicts unseen games) and
   #    widen each side so regulars' ratings have that fit's spread. One multiplier per side, around the
   #    average: the order of players within a part doesn't change. Nothing is fitted to team results.
-  so <- spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[1:np], n_off, 1:np)
-  sd_ <- if (same_y) spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[np + 1:np], n_def, np + 1:np)
+  so <- if (!is.null(fix)) list(b = b_off[1:np], k = 1) else spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[1:np], n_off, 1:np)
+  sd_ <- if (!is.null(fix)) list(b = b_def[np + 1:np], k = 1)
+         else if (same_y) spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[np + 1:np], n_def, np + 1:np)
          else spread_factor(X, y_def, prior, pf, lam_d / FINAL_MULT_DEF, wts, b_def[np + 1:np], n_def, np + 1:np)
   b_off[1:np] <- so$b; b_def[np + 1:np] <- sd_$b
   out <- data.table(id = players, o = 100 * scale * b_off[1:np], d = -100 * scale * b_def[np + 1:np],
@@ -374,13 +382,13 @@ DEF_BOX_V1  <- d0 ~ dreb + stl + blk + pf + oreb + trust + pos_g + pos_c
 OFF_POSS_V1 <- o0 ~ ball_sec + usg + O_off_rebound + ast + pos_g + pos_c
 DEF_POSS_V1 <- d0 ~ D_steal + D_def_rebound + D_block_recovered + dreb + stl + blk + pf + trust + pos_g + pos_c
 
-eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL) {
-  F <- player_features(box, P, cr, E, C)
+eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL, F = NULL, fix = NULL) {
+  if (is.null(F)) F <- player_features(box, P, cr, E, C)
   S <- eff_rows(C, E, Esc)
   sc_per_poss <- nrow(S) / sum(C$garbage == FALSE & C$start_type != "oreb")
   Sp <- if (!is.null(PREV)) PREV$eff else NULL
   m <- lineup_model(S, S$y_off, S$y_def, F, OFF_BOX, DEF_BOX, sc_per_poss, "eff", prev = prev,
-                    Sp = Sp, yp_off = Sp$y_off, yp_def = Sp$y_def)
+                    Sp = Sp, yp_off = Sp$y_off, yp_def = Sp$y_def, fix = fix)
   fit <- attr(m, "fit"); fit$lg <- attr(S, "lg"); fit$sc_per_poss <- sc_per_poss
   out <- centre(m, P)[, .(id, o_eff = o, d_eff = d, o_prior, d_prior, eff_o_raw = o_raw, eff_d_raw = d_raw,
                           eff_n = (n_off + n_def) / 2, prev_w_eff = prev_w, pair_o, pair_d)]
@@ -388,16 +396,18 @@ eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL) {
   out
 }
 
-poss_model <- function(C, E, cr, box, P, prev = NULL, PREV = NULL) {
-  F <- player_features(box, P, cr, E, C)
+poss_model <- function(C, E, cr, box, P, prev = NULL, PREV = NULL, F = NULL, fix = NULL) {
+  # the season's Poss rating is the sum of the turnover and rebound models; a window starts each at half
+  half <- if (is.null(fix)) NULL else fix[, .(id, o = o / 2, d = d / 2)]
+  if (is.null(F)) F <- player_features(box, P, cr, E, C)
   S <- poss_rows(C, cr)
   ch_per_poss <- nrow(S) / sum(S$start_type != "oreb")
   Sp <- if (!is.null(PREV)) PREV$poss else NULL
   {
     mt <- lineup_model(S, S$y_tov, S$y_tov, F, OFF_POSS, DEF_POSS, ch_per_poss, "tov", same_y = TRUE, prev = NULL,
-                       Sp = Sp, yp_off = Sp$y_tov, yp_def = Sp$y_tov)
+                       Sp = Sp, yp_off = Sp$y_tov, yp_def = Sp$y_tov, fix = half)
     mr <- lineup_model(S, S$y_reb, S$y_reb, F, OFF_POSS, DEF_POSS, ch_per_poss, "reb", same_y = TRUE, prev = NULL,
-                       Sp = Sp, yp_off = Sp$y_reb, yp_def = Sp$y_reb)
+                       Sp = Sp, yp_off = Sp$y_reb, yp_def = Sp$y_reb, fix = half)
     m <- copy(mt); k <- c("o", "d", "o_prior", "d_prior", "o_raw", "d_raw")
     for (j in k) set(m, j = j, value = mt[[j]] + mr[[j]][match(mt$id, mr$id)])
     attr(m, "fit") <- attr(mt, "fit"); attr(m, "fit")$fit_reb <- attr(mr, "fit")

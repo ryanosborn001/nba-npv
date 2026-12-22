@@ -23,7 +23,7 @@ Every factor is judged **on/off and lineup-adjusted** (in the style of regularis
 
 The dashboard (Home · Players · Compare · Contracts · Standings · Teams · About), with light and dark modes and player search (`/` or ⌘K):
 - **Home:** the league leaders (top 10, best offence and defence, best and worst contracts), the projected top 5 in each conference, and the biggest risers and fallers since the current model began (shown once players have moved).
-- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, with name, team, possession and rookie/sophomore filters.
+- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, for the full season or the last 10, 15 or 20 games, with name, team, possession and rookie/sophomore filters.
 - **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), his contract and his NPV over the season.
 - **Compare:** two players side by side, factor by factor, with who's ahead and by how much.
 - **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
@@ -63,6 +63,8 @@ The dashboard (Home · Players · Compare · Contracts · Standings · Teams · 
 **8. Contract value** (`R/13_contract.R`). Value of his season = minimum salary + wins over replacement × dollars per win, with wins projected to 82 games (points over replacement a game × 82 ÷ points per win, fitted from this season's teams) and dollars per win = what the league pays above the minimum ÷ the wins it buys. Surplus = value − this season's salary, with no limits either way. Salaries come from Basketball-Reference's contracts table, downloaded by hand into `inputs/` (not committed; `scripts/contracts_from_bref.py` converts it), with ESPN's API for anyone missing. Experience (rookies, sophomores) comes from ESPN's API (`R/12_player_info.R`).
 
 **9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), against a league-average player. Replacement level (this season's sub-400-possession players, about −1.3 per 100) is used for contract value and wins added.
+
+**Recent games** (`R/16_recent.R`). The Players page can show the last 10, 15 or 20 games: every game since the date by which the median team has played that many. The four models are refitted on those games only, with each player's season rating as his prior and a light penalty (a quarter of the cross-validated strength), so a regular's rating moves by up to about 2 points over 10 games. It shows who is running hot or cold against his season level, not a fresh rating from scratch.
 
 **10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and have not yet been refitted or backtested with NPV.
 
@@ -124,6 +126,7 @@ R/12_player_info.R         ESPN experience and contract details (cached weekly)
 R/13_contract.R            contract value and surplus
 R/14_oncourt.R             on-court effects on each factor's team stats (profiles)
 R/15_wins.R                win projections (runs the model in wins/ with NPV ratings)
+R/16_recent.R              last 10 / 15 / 20 games ratings for the Players page
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
