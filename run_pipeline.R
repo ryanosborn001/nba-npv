@@ -40,9 +40,8 @@ K <- contract_values(R, player_info(R$id), S$events, games); KM <- attr(K, "meta
 log_msg(sprintf("Contracts: %.0f%% of players have a salary | %.1f points per win | $%.1fM per win over replacement",
                 100 * KM$coverage, KM$points_per_win, KM$dollars_per_win / 1e6))
 OC <- oncourt_stats(S$events, C)
-RC <- recent_npv(games, C, S$events, S$box, R)
 WN <- run_wins(R, KM$points_per_win)
-build_site(R, N$credits, S$box, games, K, N$own, OC, WN, RC)
+build_site(R, N$credits, S$box, games, K, N$own, OC, WN)
 publish_site()
 top <- R[poss >= 800][1:5]
 log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))

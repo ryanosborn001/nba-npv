@@ -230,66 +230,50 @@
   }
 
   // ---------------- players
-  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, pos: [], find: "", shown: 50, win: "season" };
+  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", yr: 0, pos: [], find: "", shown: 50 };
+  const MIN_POSS = 250;   // the table only lists players with this many possessions
   const POS = [["G", "Guards"], ["F", "Forwards"], ["C", "Centres"]];
-  const RECENT = D.recent || {};
-  const winOpts = [["season", "Full season"], ...["20", "15", "10"].filter(n => RECENT[n]).map(n => [n, `Last ${n} games`])];
-  // a player's row for the chosen window: season rows as they are, or his recent-games ratings (season filters still apply)
-  function winRows() {
-    if (L.win === "season" || !RECENT[L.win]) return D.players;
-    const W = RECENT[L.win].p;
-    return D.players.filter(p => W[p.id]).map(p => {
-      const [g, wposs, ppg, oe, op, de, dp, npv] = W[p.id], q = { ...p, g, wposs, ppg, oe, op, de, dp, npv, off: oe + op, def: de + dp, chg: npv - p.npv };
-      ["oe", "op", "de", "dp", "npv", "off", "def", "chg"].forEach(k => q[k + "_g"] = q[k] * ppg / 100);
-      return q;
-    });
-  }
   function val(p, k) {
     if (k === "npv") { if (L.base === "rep") return L.mode === "rate" ? p.rep : p.rep_g; return L.mode === "rate" ? p.npv : p.npv_g; }
-    if (["oe", "op", "de", "dp", "off", "def", "chg"].includes(k)) return L.mode === "rate" ? p[k] : p[k + "_g"];
+    if (["oe", "op", "de", "dp", "off", "def"].includes(k)) return L.mode === "rate" ? p[k] : p[k + "_g"];
     return p[k];
   }
   function renderPlayers(preset) {
     if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = 0; }
-    if (preset === "rookies") { L.yr = 1; L.minPoss = 0; L.sort = "npv"; L.dir = -1; }
+    if (preset === "rookies") { L.yr = 1; L.sort = "npv"; L.dir = -1; }
     if (preset) { L.pos = []; history.replaceState(null, "", "#/players"); }
     app.innerHTML = `${banners()}
-      <h1>Players</h1>
+      <div class="page-head"><h1>Players</h1><span class="count" id="pcount"></span></div>
       <p class="lede">Points each player adds per 100 possessions compared with a league-average player, split into the four factors. Click any column to sort.</p>
-      <div class="toolbar">
-        <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Filter by name" autocomplete="off" value="${esc(L.find)}"></label>
-        ${dd("view", "View", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode)}
-        ${winOpts.length > 1 ? dd("win", "Games", winOpts, L.win) : ""}
-        ${dd("team", "", teamOpts("All teams"), L.team)}
-        ${dd("minposs", "", possOpts, L.minPoss)}
-        <span class="chips" role="group" aria-label="Positions">${POS.map(([k, l]) => `<button type="button" class="chip" data-pos="${k}" aria-pressed="${L.pos.includes(k)}">${l}</button>`).join("")}</span>
-        <button type="button" class="chip" data-yr="1" aria-pressed="${L.yr === 1}">Rookies</button>
-        <button type="button" class="chip" data-yr="2" aria-pressed="${L.yr === 2}">Sophomores</button>
-        <span class="spacer"></span><span class="count" id="pcount"></span>
+      <div class="toolbar ptools">
+        <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
+        <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
+        <div class="dds">${dd("team", "", teamOpts("All teams"), L.team)}
+        ${dd("yr", "", [[0, "Any experience"], [1, "Rookies"], [2, "Sophomores"]], L.yr)}
+        ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
-      ${L.win !== "season" && RECENT[L.win] ? `<p class="note winnote">Last ${L.win} games: every game since ${fmtDate(RECENT[L.win].since)} (${RECENT[L.win].games} games). Each player starts from his season rating and moves with how his lineups did in these games, so short hot and cold spells show but stay modest. The possessions filter still uses the whole season.</p>` : ""}
-      <div class="table-wrap"><table class="players-table${L.win !== "season" && RECENT[L.win] ? " win" : ""}"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
+      <div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
       <div id="pmore"></div>`;
     DDH.view = v => { L.mode = v; L.base = "avg"; renderPlayers(); };
-    DDH.win = v => { L.win = v; L.shown = 50; if (v === "season" && L.sort === "chg") L.sort = "npv"; renderPlayers(); };
     DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
-    DDH.minposs = v => { L.minPoss = +v; L.shown = 50; renderPlayers(); };
-    // any mix of positions; none or all three picked shows everyone
-    app.querySelectorAll("[data-pos]").forEach(b => b.onclick = () => { const k = b.dataset.pos; L.pos = L.pos.includes(k) ? L.pos.filter(x => x !== k) : [...L.pos, k]; b.setAttribute("aria-pressed", L.pos.includes(k)); L.shown = 50; fillPlayers(); });
-    app.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => { const v = +b.dataset.yr; L.yr = L.yr === v ? 0 : v; L.shown = 50; renderPlayers(); });
+    DDH.yr = v => { L.yr = +v; L.shown = 50; renderPlayers(); };
+    // any mix of positions; none picked (or all three) is "All"
+    const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
+    posBtns.forEach(b => b.onclick = () => { const k = b.dataset.pos;
+      L.pos = !k ? [] : L.pos.includes(k) ? L.pos.filter(x => x !== k) : [...L.pos, k]; if (L.pos.length === POS.length) L.pos = [];
+      L.shown = 50; paintPos(); fillPlayers(); });
+    paintPos();
     document.getElementById("pfind").oninput = e => { L.find = e.target.value; L.shown = 50; fillPlayers(); };
     fillPlayers();
   }
   function fillPlayers() {
-    const win = L.win !== "season" && RECENT[L.win];
-    const rows = winRows().filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)) && (!L.find || fold(p.name).includes(fold(L.find))));
+    const rows = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)) && (!L.find || fold(p.name).includes(fold(L.find))));
     rows.sort((a, b) => { const x = val(a, L.sort), y = val(b, L.sort);
       if (typeof x === "string") return L.dir * x.localeCompare(y); return L.dir * ((x ?? -1e9) - (y ?? -1e9)); });
     const dg = L.mode === "rate" ? 1 : 2, gm = L.mode === "game" ? " Per game: " + TIP.pergame : "";
     const cols = [["rank", "#"], ["name", "Player"], ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg],
       ["oe", "O-Eff", TIP.oe + gm], ["op", "O-Poss", TIP.op + gm], ["de", "D-Eff", TIP.de + gm], ["dp", "D-Poss", TIP.dp + gm],
       ["off", "Offence", TIP.off], ["def", "Defence", TIP.def], ["npv", L.base === "rep" ? "NPV vs repl." : "NPV", (L.base === "rep" ? TIP.rep : TIP.npv) + gm]];
-    if (win) cols.push(["chg", "vs season", `Change from his full-season NPV${L.mode === "game" ? " (per game)" : ""}: above zero means he has been better over the last ${L.win} games than his season rating.`]);
     document.getElementById("phead").innerHTML = `<tr>${cols.map(([k, l, t]) => {
       if (k === "rank") return `<th class="r" style="width:40px">#</th>`;
       const r = ["name", "tm"].includes(k) ? "" : " r", sc = ["off", "def"].includes(k) ? " side-col-cell" : "";
@@ -303,9 +287,9 @@
       <td class="r num">${p.g}</td><td class="r num">${p.ppg.toFixed(0)}</td>
       ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(val(p, k))}">${sg(val(p, k), dg)}</td>`).join("")}
       ${["off", "def"].map(k => `<td class="r num side-col-cell ${cls(val(p, k))}">${sg(val(p, k), dg)}</td>`).join("")}
-      <td class="r num signed ${cls(val(p, "npv"))}">${sg(val(p, "npv"), dg)}</td>${win ? `<td class="r num ${cls(val(p, "chg"))}">${sg(val(p, "chg"), dg)}</td>` : ""}</tr>`).join("") ||
-      `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match these filters.</td></tr>`;
-    document.getElementById("pcount").textContent = rows.length + " players";
+      <td class="r num signed ${cls(val(p, "npv"))}">${sg(val(p, "npv"), dg)}</td></tr>`).join("") ||
+      `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows players with ${MIN_POSS}+ possessions; use the search at the top of the page to find anyone else.</td></tr>`;
+    document.getElementById("pcount").textContent = `${rows.length} player${rows.length === 1 ? "" : "s"} · ${MIN_POSS}+ possessions`;
     document.getElementById("pmore").innerHTML = rows.length > L.shown ? `<button type="button" class="btn ghost more" id="more">Show ${Math.min(50, rows.length - L.shown)} more</button>` : "";
     const more = document.getElementById("more"); if (more) more.onclick = () => { L.shown += 50; fillPlayers(); };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
