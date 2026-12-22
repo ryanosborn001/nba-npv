@@ -421,7 +421,7 @@
         <div><div class="sub"><a href="#/team/${p.tm}">${esc(teamName(p.tm))}</a> · ${p.g} games · ${p.ppg.toFixed(0)} possessions a game</div>
           <h1>${esc(p.name)}</h1>
           <div class="rankline">${r ? `NPV rank ${r} of ${N500} among players with 500+ possessions` : "Fewer than 500 possessions so far: treat with care"}</div></div>
-        <div class="acts">${other ? `<a class="btn ghost sm" href="#/compare/${p.id}/${other.id}">Compare</a>` : ""}</div>
+        <div class="acts"><a class="btn ghost sm" href="#/onoff/${p.tm}/${p.id}">On/Off</a>${other ? `<a class="btn ghost sm" href="#/compare/${p.id}/${other.id}">Compare</a>` : ""}</div>
       </div>
       <div class="tiles">
         <div class="tile ${medal(r)}"><div class="k">NPV per 100 possessions${info(TIP.npv)}</div><div class="v ${cls(p.npv)}">${sg(p.npv)}</div><div class="s">${rankTxt(r)}</div></div>
@@ -542,6 +542,73 @@
       list.onmousedown = e => { const btn = e.target.closest("[data-id]"); if (btn) { e.preventDefault(); pick(btn.dataset.id); } };
       inp.onblur = () => setTimeout(() => list.classList.remove("open"), 120);
     });
+  }
+
+  // ---------------- on/off: a team's results with two teammates on or off the floor (onoff_calc.js adds up onoff/<team>.js)
+  const VQ = ((document.currentScript && document.currentScript.src.match(/\?.*$/)) || [""])[0];
+  const OO_SMALL = 200;   // possessions: below this a row is greyed and marked
+  const OO_TIP = {
+    min: "Minutes of game time in this combination, garbage time removed. Games a player missed count as off.",
+    off: "Points the team scores per 100 possessions. Underneath: compared with the league average, then the team's 3-point percentage.",
+    def: "Points the team allows per 100 possessions. Underneath: how many fewer it allows than the league average (plus is good), then the opponents' 3-point percentage.",
+    net: "Points scored minus points allowed, per 100 possessions. The four factors add up to it.",
+    oe: "O-Eff: how many more points the team scores per scoring opportunity than an average team, per 100 possessions.",
+    op: "O-Poss: how many more scoring opportunities the team gets than an average team (fewer turnovers, more offensive rebounds), in points per 100 possessions.",
+    de: "D-Eff: how many fewer points opponents score per scoring opportunity than against an average team, per 100 possessions.",
+    dp: "D-Poss: how many fewer scoring opportunities opponents get than against an average team (forced turnovers, defensive rebounds), in points per 100 possessions."
+  };
+  const OO_F = [["oEff", "O-Eff", "oe"], ["oPoss", "O-Poss", "op"], ["dEff", "D-Eff", "de"], ["dPoss", "D-Poss", "dp"]];
+  const ooLoads = {};
+  const ooScript = src => ooLoads[src] || (ooLoads[src] = new Promise((ok, no) => {
+    const el = document.createElement("script"); el.src = src + VQ; el.onload = ok; el.onerror = () => { delete ooLoads[src]; el.remove(); no(new Error(src)); }; document.head.appendChild(el); }));
+  const ooLoad = tm => Promise.all([ooScript("onoff_calc.js"), ooScript("onoff/index.js")]).then(() => ooScript(`onoff/${tm}.js`));
+  const surname = n => { const w = n.split(" "); return w.length > 2 && /^(jr\.?|sr\.?|i{2,3}|iv|v)$/i.test(w[w.length - 1]) ? w.slice(-2).join(" ") : w.slice(1).join(" ") || n; };
+
+  function ooSummary(tm, a, b, st) {
+    const T = esc((teamOf[tm] || {}).name || tm), A = `<b>${esc(a.short)}</b>`, B = `<b>${esc(b.short)}</b>`;
+    const where = { both: `both on the floor`, onlyA: `${A} on and ${B} off`, onlyB: `${B} on and ${A} off`, neither: `both off` };
+    const L = Object.keys(where).map(k => ({ k, s: st[k] })).filter(x => x.s.net != null && Math.min(x.s.possO, x.s.possD) >= OO_SMALL);
+    if (L.length < 2) return `There aren't enough possessions yet to say much about ${A} and ${B} together.`;
+    L.sort((x, y) => y.s.net - x.s.net);
+    const hi = L[0], lo = L[L.length - 1];
+    const t = `${L.length < 4 ? "Leaving out small samples, the" : "The"} ${T} are best with ${where[hi.k]} (${sg(hi.s.net)} per 100 possessions) and worst with ${where[lo.k]} (${sg(lo.s.net)}).`;
+    return t;
+  }
+
+  function renderOnOff(tm, ia, ib) {
+    const star = pool500().slice().sort((x, y) => y.npv - x.npv)[0];
+    if (!teamOf[tm]) { tm = star ? star.tm : D.teams[0].tm; ib = null; ia = star ? star.id : null; }
+    const here = () => /^#\/onoff(\/|$)/.test(location.hash);
+    if (!document.getElementById("oo")) app.innerHTML = `<h1>On/Off</h1><div id="oo"><div class="stub">Loading…</div></div>`;
+    ooLoad(tm).then(() => {
+      if (!here()) return;
+      const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
+      const get = id => all.find(p => p.id === String(id));
+      const a = get(ia) || all[0], b = get(ib) && String(ib) !== a.id ? get(ib) : all.find(p => p.id !== a.id);
+      const url = `#/onoff/${tm}/${a.id}/${b.id}`;
+      if (location.hash !== url) history.replaceState(null, "", url);
+      if (a.short === b.short) { a.short = a.name; b.short = b.name; }
+      const R = ONOFF_CALC.pair(tm, a.id, b.id), st = R.states, lg = R.league.rtg;
+      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
+      const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
+      const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
+      const rows = [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]].map(([k, x, y]) => {
+        const s = st[k], none = s.net == null, small = Math.min(s.possO, s.possD) < OO_SMALL, tag = small ? (s.min ? "small sample" : "no minutes yet") : "";
+        return `<tr class="${small ? "small" : ""}"><td class="l"><div class="oo-pair">${face(a, x)}${face(b, y)}</div></td>${cell(Math.round(s.min).toLocaleString(), "", null, none ? "" : "3P%:")
+          + cell(none ? "–" : s.ortg.toFixed(1), "", none ? null : s.ortg - lg, none ? "" : p1(s.team.fg3))
+          + cell(none ? "–" : s.drtg.toFixed(1), "", none ? null : lg - s.drtg, none ? "" : p1(s.opp.fg3)) + cell(sg(s.net), cls(s.net), null, tag, "net")
+          + OO_F.map(([f, n]) => `<td class="f" data-l="${n}"><b class="${cls(s[f])}">${sg(s[f])}</b></td>`).join("")}</tr>`; }).join("");
+      const th = (l, k, c = "") => `<th class="${c}">${l}${info(OO_TIP[k])}</th>`;
+      const opts = o => all.filter(p => p.id !== o.id).map(p => [p.id, p.name]);
+      app.innerHTML = `<div id="oo"><div class="oo-head"><h1>On/Off</h1>
+        <div class="oo-pickers">${dd("ooteam", "", teamOpts("").slice(1), tm)}${dd("ooa", "", opts(b), a.id)}${dd("oob", "", opts(a), b.id, "oo-b")}</div></div>
+        <div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}</tbody></table>
+        <div class="oo-foot"><p>${ooSummary(tm, a, b, st)}</p><p class="dim">NPV · ${esc(M.season.replace("-", "–"))} · Garbage time removed, not adjusted for other players · Coloured numbers are against the league average (net: against opponents); plus is good</p></div></div>
+        <button type="button" class="btn ghost sm" id="oocopy">Copy link</button></div>`;
+      const go = (t, x, y) => { location.hash = `#/onoff/${t}${x ? `/${x}/${y}` : ""}`; };
+      DDH.ooteam = v => go(v); DDH.ooa = v => go(tm, v, b.id); DDH.oob = v => go(tm, a.id, v);
+      document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1600); };
+    }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
   }
 
   // ---------------- contracts: value of each player's season against his salary
@@ -933,14 +1000,15 @@
   let lastPage = null;
   function route() {
     const h = location.hash.replace(/^#\/?/, "");
-    const [page, arg, arg2] = h.split("/");
+    const [page, arg, arg2, arg3] = h.split("/");
     const nav = !page ? "home" : page === "player" ? "players" : page === "team" ? "teams" : page;
     document.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === nav ? "page" : "false"));
-    const key = page === "player" ? "player/" + arg : page === "team" ? "team/" + arg : page === "compare" ? "compare" : page || "home";
+    const key = page === "player" ? "player/" + arg : page === "team" ? "team/" + arg : page === "compare" ? "compare" : page === "onoff" ? "onoff" : page || "home";
     if (page !== "player") shownPlayer = null;
     if (page === "player") renderPlayer(arg, arg2);
     else if (page === "players") renderPlayers(arg);
     else if (page === "compare") renderCompare(arg, arg2);
+    else if (page === "onoff") renderOnOff(arg, arg2, arg3);
     else if (page === "team") renderTeam(arg, arg2);
     else if (page === "standings") renderStandings();
     else if (page === "teams") renderTeams();
@@ -950,7 +1018,7 @@
     closePal(); setMenu(false); hideTip();
     if (key !== lastPage) { window.scrollTo(0, 0); app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); }
     lastPage = key;
-    document.title = { home: "NPV: Net Possession Value 2026–27" }[key] || (page === "player" && byId[arg] ? byId[arg].name + " · NPV" : (nav.charAt(0).toUpperCase() + nav.slice(1)) + " · NPV");
+    document.title = { home: "NPV: Net Possession Value 2026–27" }[key] || (page === "player" && byId[arg] ? byId[arg].name + " · NPV" : (nav === "onoff" ? "On/Off" : nav.charAt(0).toUpperCase() + nav.slice(1)) + " · NPV");
   }
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
   window.addEventListener("hashchange", route);

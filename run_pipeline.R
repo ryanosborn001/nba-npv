@@ -3,7 +3,7 @@
 # games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -42,6 +42,8 @@ log_msg(sprintf("Contracts: %.0f%% of players have a salary | %.1f points per wi
 OC <- oncourt_stats(S$events, C)
 WN <- run_wins(R, KM$points_per_win)
 build_site(R, N$credits, S$box, games, K, N$own, OC, WN)
+# a failure here leaves yesterday's On/Off files in place and never blocks the rest of the site
+tryCatch(build_onoff(S$chances, S$events, S$box), error = function(e) warn_data(paste("On/off data not updated:", conditionMessage(e))))
 publish_site()
 top <- R[poss >= 800][1:5]
 log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))

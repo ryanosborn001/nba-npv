@@ -493,3 +493,58 @@ table.stand td, table.stand th { padding-left: 10px; padding-right: 10px; }
 .rbar { width: 72px; }
 .iconbtn.sm { width: 28px; height: 28px; color: var(--ink-2); }
 .team-cell { white-space: nowrap; }
+
+/* ---------- on/off: one card that fits on a screen ---------- */
+#oo { max-width: 940px; margin: 0 auto; }
+.oo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; margin: -14px 0 12px; }
+.oo-head h1 { font-size: 30px; margin: 0; }
+.oo-pickers { display: flex; flex-wrap: wrap; gap: 8px; }
+.oo-card2 { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+table.oo { table-layout: fixed; }
+table.oo th, table.oo td { text-align: center; padding: 7px 4px; position: static; }
+table.oo th { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+table.oo .l { width: 25%; }
+table.oo th.l .team-chip { display: inline-block; vertical-align: -1px; margin-right: 7px; }
+table.oo th:nth-child(6), table.oo td:nth-child(6), table.oo th:nth-child(2), table.oo td:nth-child(2) { border-left: 1px solid var(--line); }
+table.oo td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+table.oo td b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+table.oo td.f b { padding-bottom: 30px; }
+table.oo td small { display: block; min-height: 15px; font-size: 11.5px; line-height: 15px; font-weight: 500; }
+table.oo td small.tp { font-size: 11px; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+.oo-pair { display: flex; justify-content: center; gap: 8px; }
+.oo-face { width: 100px; text-align: center; }
+.oo-face .pic { position: relative; display: block; width: 58px; height: 58px; margin: 0 auto 2px; border-radius: 50%; border: 2px solid var(--ink); }
+.oo-face .in { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--team) 16%, var(--soft)); }
+.oo-face .in img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.15) translateY(7%); }
+.oo-face.off .pic { border-color: transparent; }
+.oo-face.off .in { filter: grayscale(1); opacity: .3; }
+.oo-face .pic i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 11.5px; font-weight: 700; letter-spacing: .03em; color: var(--ink-2); }
+.oo-face .n { display: block; font-size: 12px; line-height: 1.2; }
+.oo-face.off .n { color: var(--ink-3); }
+table.oo tr.small td:not(.l) b, table.oo tr.small td:not(.l) small:not(.tp) { opacity: .4; }
+.oo-foot { padding: 10px 16px 11px; }
+.oo-foot p { margin: 0; font-size: 14px; line-height: 1.45; }
+.oo-foot .dim { margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+#oocopy { margin-top: 10px; }
+@media (max-width: 900px) { table.oo th .i { display: none; } }
+@media (max-width: 720px) {
+  .oo-head { margin: -10px 0 8px; } .oo-head h1 { font-size: 24px; }
+  .oo-pickers { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
+  .oo-pickers .dd:first-child { grid-column: 1 / -1; }
+  .oo-pickers .dd-btn { width: 100%; justify-content: space-between; } .oo-pickers .cur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .oo-pickers .dd-menu { min-width: 100%; max-width: calc(100vw - 32px); } .oo-pickers .oo-b .dd-menu { left: auto; right: 0; }
+  table.oo, table.oo thead, table.oo tbody { display: block; }
+  table.oo tr { display: grid; grid-template-columns: 116px repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid var(--line); }
+  table.oo th, table.oo td { border: 0 !important; padding: 5px 0; width: auto !important; }
+  table.oo th { font-size: 12px; } table.oo th .i, table.oo th.f { display: none; }
+  table.oo td.l { grid-row: 1 / 3; }
+  table.oo td:not(.l):not(.f) { padding-bottom: 0; align-self: start; }
+  table.oo td.f { padding: 2px 0 5px; } table.oo td.f b { padding-bottom: 0; }
+  table.oo td.f::before { content: attr(data-l); display: block; font-size: 10px; line-height: 12px; color: var(--ink-3); }
+  table.oo td b { font-size: 13.5px; line-height: 18px; }
+  table.oo td small { font-size: 11px; line-height: 14px; min-height: 14px; }
+  table.oo td small.tp { font-size: 10.5px; line-height: 12px; min-height: 12px; }
+  table.oo td.net small.tp { font-size: 9.5px; letter-spacing: -0.02em; }
+  .oo-pair { gap: 2px; } .oo-face { width: 56px; } .oo-face .pic { width: 44px; height: 44px; } .oo-face .n { font-size: 10px; overflow-wrap: anywhere; }
+  .oo-foot { padding: 8px 12px 9px; } .oo-foot p { font-size: 12.5px; } .oo-foot .dim { font-size: 10.5px; }
+}

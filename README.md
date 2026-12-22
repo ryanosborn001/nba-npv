@@ -21,11 +21,12 @@ All four are in points per 100 possessions, so they add up to NPV.
 
 Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats never enter as a weighted formula: each factor's starting estimate uses only the stats that belong to it, as rates (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
-The dashboard (Home · Players · Compare · Contracts · Standings · Teams · About), with light and dark modes and player search (`/` or ⌘K):
+The dashboard (Home · Players · Compare · On/Off · Contracts · Standings · Teams · About), with light and dark modes and player search (`/` or ⌘K):
 - **Home:** the league leaders (top 10, best offence and defence, best and worst contracts), the projected top 5 in each conference, and the biggest risers and fallers since the current model began (shown once players have moved).
 - **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, for the full season or the last 10, 15 or 20 games, with name, team, possession and rookie/sophomore filters.
 - **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), his contract and his NPV over the season.
 - **Compare:** two players side by side, factor by factor, with who's ahead and by how much.
+- **On/Off:** pick two teammates and see the team's results with both on the floor, only one, or neither: minutes, offence, defence, net and the four factors against the league average. Actual results, not adjusted.
 - **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
 - **Standings:** every team's projected final record from 10,000 simulated seasons, with its 80% range, top-6, play-in and playoff odds, and the chance of each seed.
 - **Teams:** each team's players' NPV added up with its projected record. Each team page shows its projection, where its wins come from (a replacement-level team + its players' wins added + team & other = projected wins, so far, rest of season or full season), its projection over time, and its players, sortable by any factor.
@@ -129,6 +130,7 @@ R/13_contract.R            contract value and surplus
 R/14_oncourt.R             on-court effects on each factor's team stats (profiles)
 R/15_wins.R                win projections (runs the model in wins/ with NPV ratings)
 R/16_recent.R              last 10 / 15 / 20 games ratings for the Players page
+R/17_onoff.R               lineup results per team for the On/Off page
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
