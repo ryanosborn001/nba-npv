@@ -24,16 +24,17 @@
 #      statistical profile are worth, not toward the league average
 #   3. the final fit shrinking toward that prior, with strength chosen by cross-validation over whole games
 #      The weaker player of a heavily overlapping pair is pulled harder toward his prior (pair_penalty()).
-#   4. spread: each side is widened to the spread of a fit at the plain cross-validated strength (see
-#      spread_factor()), so differences between players aren't squeezed by the firmer pull. The ratings
-#      stay in points per 100 possessions and are not fitted to team net ratings.
+#   4. spread: only matters if FINAL_MULT is above 1, when each side is widened back to the spread of the plain
+#      cross-validated fit (spread_factor()). At 1 it changes nothing. Ratings are not fitted to team net ratings.
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
-STAGE1_MULT <- 0.25          # step 1 uses a quarter of the cross-validated penalty
-FINAL_MULT <- 2              # step 3 strength relative to cross-validated. Above 1 on purpose: teammates who share
-FINAL_MULT_DEF <- 2          #   the floor can't be told apart by lineups alone, and a light penalty spreads a good
-                             #   team's margin across all of them. A firmer pull leans on each player's own profile.
+# STAGE1_MULT, FINAL_MULT, PRIOR_MULT and PREV_W were set by backtest (22 Dec 2026): chosen on 2018-19 to 2020-21, then
+# checked on 2021-22 to 2025-26, where they beat the old values (.25, 2, 1, .15) in all 14 tests of later games.
+STAGE1_MULT <- 0.05          # step 1 uses a twentieth of the cross-validated penalty
+FINAL_MULT <- 1              # step 3 strength relative to cross-validated: 1 = the strength that best predicts unseen games
+FINAL_MULT_DEF <- 1
+PRIOR_MULT <- 0.7            # how far the box-score profile moves a player's prior from average (1 = as far as it was fitted)
 PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season
 PREV_MAX <- 0.3              # most weight last season can have in a prior (player with no minutes yet)
 PREV_OFF <- 600              # possessions this season at which last season drops out of the prior entirely
@@ -43,10 +44,10 @@ SHOT_K <- 800                # true-shot attempts before a player's shooting abo
 PRIOR_K <- 1000              # possessions before the box-score prior counts half; the rest is replacement level
 REPL_PRIOR_POSS <- 400       # replacement level = what players under this many possessions are worth
 THREE_LUCK <- 0.5            # share of opponents' 3-point shooting above/below league rate treated as luck (D-Eff)
-PREV_W <- 0.15               # a last-season chance counts 0.15 of one this season in the lineup regressions. Last
+PREV_W <- 0.5                # a last-season chance counts half of one this season in the lineup regressions. Last
                              # season's lineups had different teammates, which is what lets the model separate
-                             # players who share the floor now; at 0.15 this season is still most of the data
-                             # (about 70% for a regular in December, close to 90% by April).
+                             # players who share the floor now. For a regular, this season is a bit under half of
+                             # the data in late December and about two thirds by April.
 
 eff_rows <- function(C, E, Esc) {
   S <- C[garbage == FALSE & end_type %in% c("make", "miss_dreb", "miss_oreb")]
@@ -307,6 +308,8 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   low <- pp < REPL_PRIOR_POSS & pp > 0
   repl_o <- weighted.mean(est$o0[low], est$n_off[low]); repl_d <- weighted.mean(est$d0[low], est$n_def[low])
   w <- pp^2 / (pp^2 + PRIOR_K^2)      # ~7% at 270 possessions, 50% at 1,000, 80% at 2,000
+  mo <- weighted.mean(pr$po, n_off); md <- weighted.mean(pr$pd, n_def)
+  pr[, `:=`(po = mo + PRIOR_MULT * (po - mo), pd = md + PRIOR_MULT * (pd - md))]
   pr[, `:=`(po = w * po + (1 - w) * repl_o, pd = w * pd + (1 - w) * repl_d)]
   # last season's lineup ratings (where he has them): more seasons means more minutes apart from this
   # season's teammates. Worth PREV_DISCOUNT of a possession each, fading as this season's minutes grow.

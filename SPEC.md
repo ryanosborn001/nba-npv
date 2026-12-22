@@ -60,15 +60,15 @@ A **replacement-level** figure is also shown: value above this season's sub-400-
 
 - **Teammates and opponents:** the Eff parts come from a ridge regression on lineup stints (every player's offence and defence at once).
   - The Poss parts are two regressions, turnovers and rebounds, each with its own strength (six-factor style).
-  - Strength is twice the cross-validated value, so a good team's margin isn't spread across everyone on it.
+  - Strength is the cross-validated value, and the box-score profile counts at 70% of its fitted size (both set by backtest).
   - Players on bad teams still have room to prove themselves.
 - **Priors:** each player starts from a prior built from **this season's box score**, before the lineup data takes over.
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
   - Offence prior: true shooting split into **shot profile** (expected points of his shot mix, full weight) and **shooting above expectation** (half weight at ~800 true-shot attempts), points created by assists, usage and offensive rebounds. Raw points and attempts are not used.
   - O-Poss prior: **ball security against usage** (turnovers per use compared with what's normal at his usage), offensive rebounds, assists.
-- **This season first, with time decay:** last season's chances are in the regressions at 0.15 weight each (about 70% this season for a regular in December, ~90% by April). They help separate current teammates because last season's lineups differed.
+- **This season and last, with time decay:** last season's chances are in the regressions at half weight each, set by backtest (this season is a bit under half of a regular's data in late December, about two thirds by April). They help separate current teammates because last season's lineups differed.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
-- **Spread:** each side is widened to the spread of a fit at the plain cross-validated strength (one multiplier around the average, order unchanged). No calibration to held-out margins, nothing fitted to or checked against team net ratings (dropped 21 Dec 2026).
+- **Spread:** no widening step is applied at the cross-validated strength. No calibration to team results.
 - **Opponent strength:** built in, because the regression includes the opposing five.
 - **Shooting luck:**
   - Opponents' free-throw % is treated as pure luck (no credit or blame to defenders).

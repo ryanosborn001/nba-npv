@@ -42,7 +42,7 @@ The dashboard (Home · Players · Compare · Contracts · Standings · Teams · 
 
 **2. Event credit** (`R/05_poss.R`). Turnovers cost the chance lost plus what the opponent gets from it, so live-ball turnovers cost more. Rebounds are worth a 1.05-point swing, counted only for the part that was unexpected for that type of miss. Steals, blocks the defence recovers and charges are credited the same way.
 
-**3. Lineup regressions** (`R/06_eff.R`). Ridge regressions on who was on court for both teams, with every player's offence and defence estimated at once, plus home court: one per shot chance (the Eff parts), and for the Poss parts two separate ones, turnovers and rebounds, each with its own strength (like the factor splits public RAPM models use). Each is fitted on this season's chances plus last season's at 0.15 weight. Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
+**3. Lineup regressions** (`R/06_eff.R`). Ridge regressions on who was on court for both teams, with every player's offence and defence estimated at once, plus home court: one per shot chance (the Eff parts), and for the Poss parts two separate ones, turnovers and rebounds, each with its own strength (like the factor splits public RAPM models use). Each is fitted on this season's chances plus last season's at half weight. Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
 
 **4. Priors: where each player is pulled toward.** Each player is shrunk toward his own starting point, not toward zero:
 - **Factor-specific profile (V2)**, learned from this season's on/off data. Each factor's prior uses only stats that belong to it, as rates of the chances he had, not totals:
@@ -51,12 +51,13 @@ The dashboard (Home · Players · Compare · Contracts · Standings · Teams · 
   - D-Eff: block % (per opponent two-point try), shooting fouls committed.
   - D-Poss: defensive rebound %, steals, blocks his team recovers.
 - **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
-- **This season comes first, with time decay.** NPV is a this-season impact stat: a player playing badly this season shows it, whatever his track record. Last season's chances (1,230 games of 2025–26 play-by-play) are in the regressions, but each counts 0.15 of one this season. Their value is that last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 70% of the data in December and close to 90% by April.
-- **A firm pull.** The pull toward that starting point is twice the cross-validated strength. Teammates who share the floor can't be fully separated by lineups, and a light pull hands a good team's margin to everyone on it.
+- **The profile counts at 70%** of what a straight fit gives it (`PRIOR_MULT`), so lineup results have more say.
+- **This season and last, with time decay.** Each of last season's chances (1,230 games of 2025–26 play-by-play) counts half of one this season. Last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is a bit under half of the data in late December and about two thirds by April.
+- **Strength of the pull** is the cross-validated one: what best predicts games the model hasn't seen.
 
 **5. Players always on court together** (`pair_penalty()`). When a player shares most of his minutes with one stronger teammate, the data can't separate them. The weaker player of the pair is pulled harder toward his own prior (up to 3× when never apart), so the pair's together-effect goes to the stronger player and a role player isn't rated on his star's minutes.
 
-**6. Spread, no team fitting** (`spread_factor()`). The firm pull squeezes ratings toward their priors. Each side is refitted at the plain cross-validated strength and regulars' ratings are widened to that fit's spread with one multiplier around the average, so the order within a factor is unchanged. NPV is not fitted to or checked against team net ratings: it rates individuals.
+**6. No team fitting.** NPV is not fitted to or checked against team net ratings: it rates individuals.
 
 **7. What's behind each factor** (`R/14_oncourt.R`). For the profiles, each team stat inside a factor (2P%, rim FG%, rim attempt rate, 3-point attempt rate, shot quality, free-throw trips, turnover and stolen-turnover rates, offensive rebound %) gets its own lineup regression, giving each player's adjusted effect on his team's and the opponents' numbers. These explain the factors and are not added into NPV. 3P% is left out: the lineup data can't yet separate anyone's effect on it from luck.
 
@@ -71,7 +72,8 @@ The dashboard (Home · Players · Compare · Contracts · Standings · Teams · 
 ## How well does it hold up?
 
 - **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
-- **Against public RAPM, by rank:** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.84 overall (0.80 offence, 0.77 defence), median rank gap 26 places, 0.79 rank agreement within teams. V1's priors (box-score stats in any factor) scored 0.85; the gap is within noise. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
+- **Backtest on past seasons.** The weightings were chosen on 2018–19 to 2020–21 and checked on 2021–22 to 2025–26. Rating players partway through a season and predicting the margins of the remaining games: correlation 0.48 (previous weightings 0.45, plain RAPM with last season 0.44, team average 0.37). A full season predicting the next: 0.43 (0.40, 0.38, 0.26). The new weightings were better in all 14 tests. The total holds up better than the split: D-Eff comes out somewhat too large and D-Poss too small.
+- **Against public RAPM, by rank (before the December 2026 weightings):** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.84 overall (0.80 offence, 0.77 defence), median rank gap 26 places, 0.79 rank agreement within teams. V1's priors (box-score stats in any factor) scored 0.85; the gap is within noise. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
 

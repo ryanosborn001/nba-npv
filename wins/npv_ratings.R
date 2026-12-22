@@ -1,6 +1,6 @@
 # npv_ratings.R: NPV replaces OpenRAPM as the player ratings in the win projections.
 #   offence = O-Eff + O-Poss, defence = D-Eff + D-Poss (points per 100 possessions vs average).
-# NPV already blends in last season (at 0.15 weight) and pulls small samples toward replacement,
+# NPV already blends in last season (at half weight) and pulls small samples toward replacement,
 # so its ratings are used as they are. A rostered player with no NPV gets replacement level:
 # the possession-weighted rating of this season's players with fewer than 400 possessions.
 # Points per win comes from NPV's own fit (the same figure the contract values use).
