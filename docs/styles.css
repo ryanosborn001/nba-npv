@@ -488,3 +488,5 @@ table.stand td, table.stand th { padding-left: 10px; padding-right: 10px; }
 .rbar { width: 72px; }
 .iconbtn.sm { width: 28px; height: 28px; color: var(--ink-2); }
 .team-cell { white-space: nowrap; }
+.winnote { margin: 0 0 14px; }
+.players-table.win th, .players-table.win td { padding-left: 6px; padding-right: 6px; }
