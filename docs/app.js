@@ -294,7 +294,7 @@
     }).join("")}</tr>`;
     document.getElementById("pbody").innerHTML = rows.slice(0, L.shown).map((p, i) => `<tr>
       <td class="r num faint">${i + 1}</td>
-      <td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a>${p.yr ? `<span class="yrtag">${p.yr === 1 ? "Rookie" : "Soph"}</span>` : ""}</span></td>
+      <td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a></span></td>
       <td><a class="tmtag" href="#/team/${p.tm}">${p.tm}</a></td>
       <td class="r num">${p.g}</td><td class="r num">${p.ppg.toFixed(0)}</td>
       ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(val(p, k))}">${sg(val(p, k), dg)}</td>`).join("")}
@@ -428,7 +428,7 @@
       <div class="phead">
         <div class="headshot"><img src="${hs(p.id)}" alt="${esc(p.name)}" onerror="this.parentNode.classList.add('none');this.remove()"></div>
         <div><div class="sub"><a href="#/team/${p.tm}">${esc(teamName(p.tm))}</a> · ${p.g} games · ${p.ppg.toFixed(0)} possessions a game</div>
-          <h1>${esc(p.name)}${p.yr ? `<span class="yrtag" style="font-size:12px;vertical-align:10px;margin-left:12px">${p.yr === 1 ? "Rookie" : "Sophomore"}</span>` : ""}</h1>
+          <h1>${esc(p.name)}</h1>
           <div class="rankline">${r ? `NPV rank ${r} of ${N500} among players with 500+ possessions` : "Fewer than 500 possessions so far: treat with care"}</div></div>
         <div class="acts">${other ? `<a class="btn ghost sm" href="#/compare/${p.id}/${other.id}">Compare</a>` : ""}</div>
       </div>
@@ -822,7 +822,7 @@
   function teamNpv(tm) {
     const P = tsort("npv", D.players.filter(p => p.tm === tm));
     return `<div class="table-wrap"><table><thead><tr>${tth("npv", "name", "Player", "", 1)}${tth("npv", "g", "G")}${tth("npv", "poss", "Poss")}${tth("npv", "oe", "O-Eff", TIP.oe)}${tth("npv", "op", "O-Poss", TIP.op)}${tth("npv", "de", "D-Eff", TIP.de)}${tth("npv", "dp", "D-Poss", TIP.dp)}${tth("npv", "npv", "NPV", TIP.npv)}${tth("npv", "npv_g", "NPV/game")}</tr></thead><tbody>
-      ${P.map(p => `<tr><td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a>${p.yr ? `<span class="yrtag">${p.yr === 1 ? "Rookie" : "Soph"}</span>` : ""}</span></td><td class="r num">${p.g}</td><td class="r num">${p.poss.toLocaleString()}</td>
+      ${P.map(p => `<tr><td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a></span></td><td class="r num">${p.g}</td><td class="r num">${p.poss.toLocaleString()}</td>
         ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(p[k])}">${sg(p[k])}</td>`).join("")}
         <td class="r num signed ${cls(p.npv)}">${sg(p.npv)}</td><td class="r num ${cls(p.npv_g)}">${sg(p.npv_g, 2)}</td></tr>`).join("")}
       </tbody></table></div><p class="hint section">Players listed by their current team; possessions include any played for other teams this season.</p>`;
