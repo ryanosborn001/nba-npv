@@ -4,15 +4,7 @@
 
 FULL_SITE <- "data/full-site"   # not in git: a private copy of the full site (Home, Compare, Contracts, Standings, Teams), rebuilt every night
 
-# season shooting from the box scores: FG%, 3P%, FT% and true shooting (points per two shooting attempts, free throws included)
-shooting <- function(box) {
-  pct <- function(m, a) ifelse(a > 0, round(100 * m / a, 1), NA_real_)
-  box[, .(pts = sum(pts, na.rm = TRUE), fgm = sum(fgm, na.rm = TRUE), fga = sum(fga, na.rm = TRUE), fg3m = sum(fg3m, na.rm = TRUE),
-          fg3a = sum(fg3a, na.rm = TRUE), ftm = sum(ftm, na.rm = TRUE), fta = sum(fta, na.rm = TRUE)), by = id][
-    , .(id, fg = pct(fgm, fga), fg3 = pct(fg3m, fg3a), ft = pct(ftm, fta), ts = pct(pts, 2 * (fga + 0.44 * fta)))]
-}
-
-build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL, PF = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -37,8 +29,6 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                stl = sum(stl), blk = sum(blk), tov = sum(tov), oreb = sum(oreb), dreb = sum(dreb),
                pos = na.omit(pos)[1]), by = id]
 
-  SH <- shooting(box)
-
   # trend from daily snapshots
   snaps <- list.files("data/snapshots", full.names = TRUE)
   trend <- if (length(snaps)) rbindlist(lapply(snaps, fread, colClasses = list(character = "id")))[, .(id, date = as.character(date), npv = r1(npv))] else NULL
@@ -51,7 +41,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                 rep = r1(r$npv_repl), rep_g = r1(r$npv_repl_pg))
     if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # ESPN's listed position: G, F or C
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
-    sh <- SH[id == r$id]; if (nrow(sh)) out$shot <- as.list(sh[, .(fg, fg3, ft, ts)])
+    if (!is.null(PF)) { pf <- PF[id == r$id]; if (nrow(pf)) out$st <- as.list(pf[, -"id"]) }   # season stats (R/18_profile.R)
     if (!is.null(CV)) { kc <- CV[id == r$id]
       if (nrow(kc)) {
         out$yr <- if (isTRUE(kc$exp <= 1)) 1L else if (isTRUE(kc$exp == 2)) 2L else NULL
@@ -90,7 +80,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
   dir.create(FULL_SITE, showWarnings = FALSE, recursive = TRUE)
   writeLines(to_js(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent)), file.path(FULL_SITE, "data.js"))
   # the public site only gets what its pages show
-  show <- c("id", "name", "tm", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "shot")
+  show <- c("id", "name", "tm", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st")
   slim <- lapply(players, function(p) p[intersect(show, names(p))])
   writeLines(to_js(list(meta = meta[setdiff(names(meta), c("contract", "values", "swing", "home"))], players = slim,
                         teams = lapply(teams, function(t) t[c("tm", "city", "name", "conf", "color")]))), file.path(site, "data.js"))

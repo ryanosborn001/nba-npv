@@ -565,6 +565,15 @@ table.oo tr.diff td b { font-size: 16px; line-height: 21px; padding: 0; } table.
 .npvbox { margin-left: auto; min-width: 230px; } .npvbox .v { font-size: 44px; line-height: 1.15; }
 .phead + .sides { margin-top: 26px; }
 .box-line b.pos { color: var(--pos); } .box-line b.neg { color: var(--neg); }
-.box-line + .box-line { margin-top: 12px; }
+.box-line + .box-line, .stcards + .box-line { margin-top: 12px; }
+.stcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.stcard { border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px 10px; }
+.stcard h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.stcard dl { margin: 0; }
+.stcard dl > div { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); }
+.stcard dl > div:first-child { border-top: 0; }
+.stcard dt { font-size: 13.5px; color: var(--ink-2); }
+.stcard dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .stcards { grid-template-columns: 1fr; } }
 footer a { color: var(--ink-2); }
 @media (max-width: 760px) { .npvbox { width: 100%; margin-left: 0; } .phead { gap: 16px; align-items: center; } .headshot { width: 92px; height: 92px; } .headshot img { object-position: center 10%; } .pname { flex: 1; min-width: 0; } .phead h1 { font-size: 27px; overflow-wrap: anywhere; } .box-line { gap: 10px 20px; } }
