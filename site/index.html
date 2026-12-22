@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NPV: Net Possession Value 2026–27</title>
-  <meta name="description" content="NPV (Net Possession Value): an NBA player impact metric built from 2026–27 play-by-play, updated daily.">
+  <meta name="description" content="NPV (Net Possession Value): how many points every NBA player adds per 100 possessions, updated nightly.">
   <meta property="og:title" content="NPV: NBA player impact, 2026–27">
   <meta property="og:description" content="How many points every NBA player adds per 100 possessions this season, from every play. Lineup-adjusted and updated daily.">
   <meta property="og:image" content="https://ryanosborn001.github.io/nba-npv/og.png">
@@ -30,29 +30,16 @@
     <div class="topbar-inner">
       <a class="brand" href="#/"><b>NPV</b><span>Net Possession Value</span></a>
       <nav class="nav" aria-label="Main">
-        <a href="#/" data-route="home">Home</a>
-        <a href="#/players" data-route="players">Players</a>
-        <a href="#/compare" data-route="compare">Compare</a>
+        <a href="#/" data-route="players">Players</a>
         <a href="#/onoff" data-route="onoff">On/Off</a>
-        <a href="#/contracts" data-route="contracts">Contracts</a>
-        <a href="#/standings" data-route="standings">Standings</a>
-        <a href="#/teams" data-route="teams">Teams</a>
-        <a href="#/about" data-route="about">About</a>
       </nav>
       <div class="tools">
         <button class="iconbtn" id="open-search" aria-label="Search players and teams" title="Search  (/)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M11 11l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
         <button class="iconbtn" id="theme" aria-label="Switch light or dark" title="Light / dark"><svg class="sun" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><svg class="moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
-        <button class="iconbtn" id="open-menu" aria-label="Menu" aria-expanded="false" title="Menu"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 2.5v11" stroke="currentColor" stroke-width="1.5"/></svg></button>
       </div>
     </div>
     <div class="xmas-lights" aria-hidden="true"></div>
   </header>
-
-  <div class="menu-panel" id="menu" aria-hidden="true">
-    <nav aria-label="Menu">
-      <a href="#/">Home</a><a href="#/players">Players</a><a href="#/compare">Compare</a><a href="#/onoff">On/Off</a><a href="#/contracts">Contracts</a><a href="#/standings">Standings</a><a href="#/teams">Teams</a><a href="#/about">About</a>
-    </nav>
-  </div>
 
   <div class="palette" id="palette" aria-hidden="true">
     <div class="palette-box" role="dialog" aria-label="Search">
@@ -66,7 +53,7 @@
 
   <footer>
     <div class="foot-inner">
-      <div><span id="foot-updated"></span><br>Play-by-play, box scores, schedules and headshots: ESPN public data. Salaries: Basketball-Reference.</div>
+      <div><span id="foot-updated"></span><br>Play-by-play, box scores, schedules and headshots: ESPN public data. Salaries: Basketball-Reference.<br><a href="#/about">About NPV</a></div>
       <svg class="ro-foot" viewBox="0 0 249 161" aria-label="RO"><use href="#ro"/></svg>
     </div>
   </footer>

@@ -2,6 +2,8 @@
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
 # docs/data.js with every number the pages show.
 
+FULL_SITE <- "data/full-site"   # not in git: a private copy of the full site (Home, Compare, Contracts, Standings, Teams), rebuilt every night
+
 build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
@@ -72,12 +74,26 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
          p = setNames(lapply(seq_len(nrow(X)), function(i) c(X$games[i], round(X$poss[i]), r1(X$poss_pg[i]),
                r1(X$o_eff[i]), r1(X$o_poss[i]), r1(X$d_eff[i]), r1(X$d_poss[i]), r1(X$npv[i]))), X$id))
   })
-  js <- paste0("window.NPV = ", toJSON(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent), auto_unbox = TRUE, null = "null", na = "null", digits = NA), ";\n")
-  writeLines(js, file.path(site, "data.js"))
+  to_js <- function(x) paste0("window.NPV = ", toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA), ";\n")
+  # everything, for the stored full site on this computer (see keep_full_site)
+  dir.create(FULL_SITE, showWarnings = FALSE, recursive = TRUE)
+  writeLines(to_js(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent)), file.path(FULL_SITE, "data.js"))
+  # the public site only gets what its pages show
+  show <- c("id", "name", "tm", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box")
+  slim <- lapply(players, function(p) p[intersect(show, names(p))])
+  writeLines(to_js(list(meta = meta[setdiff(names(meta), c("contract", "values", "swing", "home"))], players = slim,
+                        teams = lapply(teams, function(t) t[c("tm", "city", "name", "conf", "color")]))), file.path(site, "data.js"))
   log_msg(sprintf("Dashboard: wrote %s/ (%d players, %d teams)", site, length(players), length(teams)))
 }
 
-# win projections for the site: standings, seed odds, daily trend, each team's wins-added equation and players
+# the full site from archive/full-site with today's numbers: open data/full-site/index.html to use it
+keep_full_site <- function() {
+  file.copy(list.files("archive/full-site", full.names = TRUE), FULL_SITE, overwrite = TRUE)
+  file.copy(file.path(CFG$paths$site_dir, "onoff"), FULL_SITE, recursive = TRUE, overwrite = TRUE)
+  invisible()
+}
+
+# win projections for the full site: standings, seed odds, daily trend, each team's wins-added equation and players
 wins_site_data <- function(WN) {
   if (is.null(WN)) return(NULL)
   r1 <- function(x, d = 2) round(x, d)

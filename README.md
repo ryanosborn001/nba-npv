@@ -21,15 +21,11 @@ All four are in points per 100 possessions, so they add up to NPV.
 
 Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats never enter as a weighted formula: each factor's starting estimate uses only the stats that belong to it, as rates (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
-The dashboard (Home · Players · Compare · On/Off · Contracts · Standings · Teams · About), with light and dark modes and player search (`/` or ⌘K):
-- **Home:** the league leaders (top 10, best offence and defence, best and worst contracts), the projected top 5 in each conference, and the biggest risers and fallers since the current model began (shown once players have moved).
-- **Players:** the four factors plus offence and defence totals, per 100 possessions or per game, for the full season or the last 10, 15 or 20 games, with name, team, possession and rookie/sophomore filters.
-- **Profiles:** headshot, offence and defence totals with league ranks (gold, silver and bronze for the top three), what's behind each factor (his adjusted on-court effect on stats like opponents' rim FG% or his team's turnover rate), his contract and his NPV over the season.
-- **Compare:** two players side by side, factor by factor, with who's ahead and by how much.
-- **On/Off:** pick one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither: minutes, offence, defence, net and the four factors against the league average. Actual results, not adjusted.
-- **Contracts:** a zoomable chart of every player's season value against his salary, with the best and worst contracts. Value = minimum salary + wins over replacement × what the league pays per win; surplus = value − salary.
-- **Standings:** every team's projected final record from 10,000 simulated seasons, with its 80% range, top-6, play-in and playoff odds, and the chance of each seed.
-- **Teams:** each team's players' NPV added up with its projected record. Each team page shows its projection, where its wins come from (a replacement-level team + its players' wins added + team & other = projected wins, so far, rest of season or full season), its projection over time, and its players, sortable by any factor.
+The dashboard has two sections, with light and dark modes and search (`/` or ⌘K):
+- **Players** (the landing page): every player's four factors, offence and defence totals and NPV per 100 possessions, with position, team, name and rookie/sophomore filters. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score and what his season is worth against his salary.
+- **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted.
+
+A short About page is linked from the footer. Earlier pages (Home, Compare, Contracts, Standings, Teams) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
 
 > Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
@@ -60,13 +56,13 @@ The dashboard (Home · Players · Compare · On/Off · Contracts · Standings ·
 
 **6. No team fitting.** NPV is not fitted to or checked against team net ratings: it rates individuals.
 
-**7. What's behind each factor** (`R/14_oncourt.R`). For the profiles, each team stat inside a factor (2P%, rim FG%, rim attempt rate, 3-point attempt rate, shot quality, free-throw trips, turnover and stolen-turnover rates, offensive rebound %) gets its own lineup regression, giving each player's adjusted effect on his team's and the opponents' numbers. These explain the factors and are not added into NPV. 3P% is left out: the lineup data can't yet separate anyone's effect on it from luck.
+**7. What's behind each factor** (`R/14_oncourt.R`; shown on the stored full site). For the profiles, each team stat inside a factor (2P%, rim FG%, rim attempt rate, 3-point attempt rate, shot quality, free-throw trips, turnover and stolen-turnover rates, offensive rebound %) gets its own lineup regression, giving each player's adjusted effect on his team's and the opponents' numbers. These explain the factors and are not added into NPV. 3P% is left out: the lineup data can't yet separate anyone's effect on it from luck.
 
 **8. Contract value** (`R/13_contract.R`). Value of his season = minimum salary + wins over replacement × dollars per win, with wins projected to 82 games (points over replacement a game × 82 ÷ points per win, fitted from this season's teams) and dollars per win = what the league pays above the minimum ÷ the wins it buys. Surplus = value − this season's salary, with no limits either way. Salaries come from Basketball-Reference's contracts table, downloaded by hand into `inputs/` (not committed; `scripts/contracts_from_bref.py` converts it), with ESPN's API for anyone missing. Experience (rookies, sophomores) comes from ESPN's API (`R/12_player_info.R`).
 
 **9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), against a league-average player. Replacement level (this season's sub-400-possession players, about −1.3 per 100) is used for contract value and wins added.
 
-**Recent games** (`R/16_recent.R`). The Players page can show the last 10, 15 or 20 games: every game since the date by which the median team has played that many. The four models are refitted on those games only, with each player's season rating as his prior and a light penalty (a quarter of the cross-validated strength), so a regular's rating moves by up to about 2 points over 10 games. It shows who is running hot or cold against his season level, not a fresh rating from scratch.
+**Recent games** (`R/16_recent.R`; not shown on the site at the moment). The method can rate the last 10, 15 or 20 games: every game since the date by which the median team has played that many. The four models are refitted on those games only, with each player's season rating as his prior and a light penalty (a quarter of the cross-validated strength), so a regular's rating moves by up to about 2 points over 10 games. It shows who is running hot or cold against his season level, not a fresh rating from scratch.
 
 **10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and have not yet been refitted or backtested with NPV.
 
@@ -134,6 +130,7 @@ R/17_onoff.R               lineup results per team for the On/Off page
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
+archive/full-site/         the earlier, larger dashboard, stored
 docs/                      the built site served by GitHub Pages
 scripts/, launchd/         last-season download, daily run and schedule
 SPEC.md                    the full design spec

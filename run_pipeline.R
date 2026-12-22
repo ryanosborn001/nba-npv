@@ -44,6 +44,7 @@ WN <- run_wins(R, KM$points_per_win)
 build_site(R, N$credits, S$box, games, K, N$own, OC, WN)
 # a failure here leaves yesterday's On/Off files in place and never blocks the rest of the site
 tryCatch(build_onoff(S$chances, S$events, S$box), error = function(e) warn_data(paste("On/off data not updated:", conditionMessage(e))))
+tryCatch(keep_full_site(), error = function(e) warn_data(paste("Stored full site not updated:", conditionMessage(e))))
 publish_site()
 top <- R[poss >= 800][1:5]
 log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))
