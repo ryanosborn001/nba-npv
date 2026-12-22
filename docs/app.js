@@ -138,17 +138,20 @@
   const teamOpts = all => [["ALL", all], ...D.teams.slice().sort((a, b) => (a.city + a.name).localeCompare(b.city + b.name)).map(t => [t.tm, t.city + " " + t.name])];
 
   // ---------------- players
-  const L = { sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: 0, pos: [], find: "", shown: 50 };
+  const L = { sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", shown: 50 };
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
   const lede = () => L.mode === "game" ? "Points each player adds per game compared with a league-average player: his rate per 100 possessions, scaled by the possessions he plays a game. Click any column to sort."
     : "Points each player adds per 100 possessions compared with a league-average player, split into the four factors. Click any column to sort.";
+  // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
+  const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
+    [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
   const POS = [["G", "Guards"], ["F", "Forwards"], ["C", "Centres"]];
   function renderPlayers(preset) {
-    if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = 0; }
-    if (preset === "rookies") { L.yr = 1; L.sort = "npv"; L.dir = -1; }
+    if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = []; }
+    if (preset === "rookies") { L.yr = [1]; L.sort = "npv"; L.dir = -1; }
     if (preset) { L.pos = []; history.replaceState(null, "", "#/players"); }
     app.innerHTML = `${banners()}
       <div class="page-head"><h1>Players</h1><span class="count" id="pcount"></span></div>
@@ -156,14 +159,13 @@
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
+        <div class="yrs" role="group" aria-label="Experience (pick either or both)">${YRS.map(([k, l, i]) => `<button type="button" class="yr" data-yr="${k}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${i}</svg></button>`).join("")}</div>
         <div class="dds">${dd("team", "", teamOpts("All teams"), L.team)}
-        ${dd("yr", "", [[0, "Any experience"], [1, "Rookies"], [2, "Sophomores"]], L.yr)}
         ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
       <div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
       <div id="pmore"></div>`;
     DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
-    DDH.yr = v => { L.yr = +v; L.shown = 50; renderPlayers(); };
     DDH.view = v => { L.mode = v; renderPlayers(); };
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
@@ -171,11 +173,14 @@
       L.pos = !k ? [] : L.pos.includes(k) ? L.pos.filter(x => x !== k) : [...L.pos, k]; if (L.pos.length === POS.length) L.pos = [];
       L.shown = 50; paintPos(); fillPlayers(); });
     paintPos();
+    const yrBtns = [...app.querySelectorAll("[data-yr]")], paintYr = () => yrBtns.forEach(b => b.setAttribute("aria-pressed", L.yr.includes(+b.dataset.yr)));
+    yrBtns.forEach(b => b.onclick = () => { const k = +b.dataset.yr; L.yr = L.yr.includes(k) ? L.yr.filter(x => x !== k) : [...L.yr, k]; L.shown = 50; paintYr(); fillPlayers(); });
+    paintYr();
     document.getElementById("pfind").oninput = e => { L.find = e.target.value; L.shown = 50; fillPlayers(); };
     fillPlayers();
   }
   function fillPlayers() {
-    const list = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)));
+    const list = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos)));
     const by = (k, dir) => (a, b) => { const x = lv(a, k), y = lv(b, k);
       if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
     // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
@@ -201,7 +206,8 @@
       ${["off", "def"].map(k => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`).join("")}
       <td class="r num signed ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td></tr>`).join("") ||
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows players with ${MIN_POSS}+ possessions; use the search at the top of the page to find anyone else.</td></tr>`;
-    document.getElementById("pcount").textContent = `${rows.length} player${rows.length === 1 ? "" : "s"} · ${MIN_POSS}+ possessions`;
+    const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
+    document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${MIN_POSS}+ possessions`;
     document.getElementById("pmore").innerHTML = rows.length > L.shown ? `<button type="button" class="btn ghost more" id="more">Show ${Math.min(50, rows.length - L.shown)} more</button>` : "";
     const more = document.getElementById("more"); if (more) more.onclick = () => { L.shown += 50; fillPlayers(); };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {

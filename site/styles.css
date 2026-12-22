@@ -147,6 +147,12 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .ptools .dds { display: inline-flex; gap: 8px; margin-left: auto; }
 .ptools .seg button { padding: 5px 12px; }
+/* rookies (rook) and sophomores (knight): square on/off buttons, plain black and white */
+.yrs { display: inline-flex; gap: 6px; }
+.yr { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s; }
+.yr svg { width: 20px; height: 20px; }
+.yr:hover { border-color: var(--ink); }
+.yr[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .count { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; }
 .seg button { border: 0; background: transparent; padding: 5px 14px; border-radius: 999px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; transition: background-color .2s, color .2s, box-shadow .2s; }
@@ -419,7 +425,7 @@ footer { border-top: 1px solid var(--line); margin-top: 40px; }
   th { position: static; }
 }
 @media (max-width: 760px) {
-  .ptools .field, .ptools .field .input, .ptools .seg, .ptools .dds { width: 100%; }
+  .ptools .field, .ptools .field .input, .ptools .seg { width: 100%; }
   .ptools .seg button { flex: 1; padding: 6px 4px; }
   .ptools .dds { margin-left: 0; flex-wrap: wrap; }
   .ptools .dd.right .dd-menu { right: auto; left: 0; }
