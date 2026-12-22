@@ -37,6 +37,7 @@
     g: "Games played.",
     ppg: "Possessions he's on court for a game, garbage time removed.",
     poss: "Possessions he's been on court for this season, garbage time removed.",
+    ts: "True shooting: scoring efficiency with twos, threes and free throws all counted. Points ÷ (2 × (shots + 0.44 × free throws)).",
     sal: "His salary this season.",
     val: "What his season is worth: the minimum salary plus his wins over replacement (projected to 82 games) at what the league pays per win. No upper or lower limit.",
     sur: "Value of his season minus his salary. Positive: outperforming his contract."
@@ -228,6 +229,8 @@
       <div class="side-s"><b>${rankTxt(r)}</b></div>
       </div><div class="fboxes">${f.map(([kk, l]) => factorBox(p, kk, l)).join("")}</div></div>`;
   }
+  // under 10 attempts a percentage says nothing, so makes and attempts are shown ("1 of 1")
+  const shotTxt = (s, k, i) => { const m = s.n[2 * i], a = s.n[2 * i + 1]; return s[k] == null ? "–" : a < 10 ? `${m} of ${a}` : s[k].toFixed(1) + "%"; };
   function renderPlayer(id) {
     const p = byId[id];
     if (!p) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
@@ -243,7 +246,8 @@
         <div class="tile npvbox ${medal(r)}"><div class="k">NPV per 100 possessions${info(TIP.npv)}</div><div class="v ${cls(p.npv)}">${sg(p.npv)}</div><div class="s">${rankTxt(r)}</div></div>
       </div>
       <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
-      ${b.g ? `<div class="box-line">${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${n(b.min, "min")}<span class="k">per game</span></div>` : ""}
+      ${b.g ? `<div class="box-line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}<span class="k">per game</span></div>` : ""}
+      ${p.shot ? `<div class="box-line">${[["fg", "FG"], ["fg3", "3PT"], ["ft", "FT"], ["ts", "true shooting", TIP.ts]].map(([k, l, t], i) => n(shotTxt(p.shot, k, i), l, t)).join("")}<span class="k">shooting</span></div>` : ""}
       ${p.sal != null && p.val != null ? `<div class="box-line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}<span class="k">contract, ${esc(M.season.replace("-", "–"))}</span></div>` : ""}`;
   }
 

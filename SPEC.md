@@ -79,7 +79,7 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 ## Output
 
 - **Public dashboard on GitHub Pages** (`ryanosborn001/nba-npv`), cut down to two sections on 23 December 2026:
-  - **Players** (landing page): sortable by NPV, offence, defence or any factor, per 100 possessions or per game; position, team and experience filters. Each player has one page: NPV, offence and defence with ranks, the four factors, box score, and his season's value against his salary.
+  - **Players** (landing page): sortable by NPV, offence, defence or any factor, per 100 possessions or per game; position, team and experience filters. Each player has one page: NPV, offence and defence with ranks, the four factors, shooting percentages, box score, and his season's value against his salary.
   - **On/Off:** a team's actual results with one player on and off the floor, or two players together and apart, with the difference underneath.
   - **About:** a short explanation, linked from the footer.
   - The earlier pages (Home, Compare, Contracts, Standings, Teams) are stored in `archive/full-site`.
