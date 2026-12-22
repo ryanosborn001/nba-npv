@@ -19,10 +19,10 @@ A team's points are **chances × points per chance**. NPV splits a player's impa
 
 All four are in points per 100 possessions, so they add up to NPV.
 
-Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats never enter as a weighted formula: each factor's starting estimate uses only the stats that belong to it, as rates (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
+Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats only set a starting estimate: each factor's uses box-score rates chosen for that factor, plus his role (position, usage or playing time) (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
 The dashboard has two sections, with light and dark modes and search (`/` or ⌘K):
-- **Players** (the landing page): every player's four factors, offence and defence totals and NPV per 100 possessions, with position, team, name and rookie/sophomore filters. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score and what his season is worth against his salary.
+- **Players** (the landing page): the four factors, offence and defence totals and NPV per 100 possessions for players with 250+ possessions (search finds the rest), with position, team, name and rookie/sophomore filters. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score and what his season is worth against his salary.
 - **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted.
 
 A short About page is linked from the footer. Earlier pages (Home, Compare, Contracts, Standings, Teams) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
@@ -42,9 +42,9 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
 **3. Lineup regressions** (`R/06_eff.R`). Ridge regressions on who was on court for both teams, with every player's offence and defence estimated at once, plus home court: one per shot chance (the Eff parts), and for the Poss parts two separate ones, turnovers and rebounds, each with its own strength (like the factor splits public RAPM models use). Each is fitted on this season's chances plus last season's at half weight. Opponents' free-throw shooting is treated as luck and half of their three-point shooting too.
 
 **4. Priors: where each player is pulled toward.** Each player is shrunk toward his own starting point, not toward zero:
-- **Factor-specific profile (V2)**, learned from this season's on/off data. Each factor's prior uses only stats that belong to it, as rates of the chances he had, not totals:
+- **Factor-specific profile (V2)**, learned from this season's on/off data. Each factor's prior uses box-score rates chosen for that factor (rates of the chances he had, not totals), plus his position, and usage (offence) or possessions per game (defence):
   - O-Eff: shot quality from his shot zones (restricted area, paint, short and long midrange, corner and above-the-break threes, from the play's distance and court position), 2P and 3P makes above those zones' expectation, free-throw % and trips drawn, points from assists.
-  - O-Poss: offensive rebound %, ball security for his usage, live-ball turnovers, offensive fouls.
+  - O-Poss: offensive rebound %, ball security for his usage, live-ball turnovers, offensive fouls, assists.
   - D-Eff: block % (per opponent two-point try), shooting fouls committed.
   - D-Poss: defensive rebound %, steals, blocks his team recovers.
 - **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
@@ -60,16 +60,16 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
 
 **8. Contract value** (`R/13_contract.R`). Value of his season = minimum salary + wins over replacement × dollars per win, with wins projected to 82 games (points over replacement a game × 82 ÷ points per win, fitted from this season's teams) and dollars per win = what the league pays above the minimum ÷ the wins it buys. Surplus = value − this season's salary, with no limits either way. Salaries come from Basketball-Reference's contracts table, downloaded by hand into `inputs/` (not committed; `scripts/contracts_from_bref.py` converts it), with ESPN's API for anyone missing. Experience (rookies, sophomores) comes from ESPN's API (`R/12_player_info.R`).
 
-**9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), against a league-average player. Replacement level (this season's sub-400-possession players, about −1.3 per 100) is used for contract value and wins added.
+**9. Outputs** (`R/08_npv.R`). Rate (per 100 possessions) and per game (rate × possessions per game ÷ 100), against a league-average player. Replacement level (this season's sub-400-possession players, about −2.2 per 100) is used for contract value and wins added.
 
 **Recent games** (`R/16_recent.R`; not shown on the site at the moment). The method can rate the last 10, 15 or 20 games: every game since the date by which the median team has played that many. The four models are refitted on those games only, with each player's season rating as his prior and a light penalty (a quarter of the cross-validated strength), so a regular's rating moves by up to about 2 points over 10 games. It shows who is running hot or cold against his season level, not a fresh rating from scratch.
 
-**10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and have not yet been refitted or backtested with NPV.
+**10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and were tested with NPV on past seasons (see "Where it's weak"). The projections still run every night but aren't shown on the site at the moment.
 
 ## How well does it hold up?
 
 - **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
-- **Backtest on past seasons.** The weightings were chosen on 2018–19 to 2020–21 and checked on 2021–22 to 2025–26. Rating players partway through a season and predicting the margins of the remaining games: correlation 0.48 (previous weightings 0.45, plain RAPM with last season 0.44, team average 0.37). A full season predicting the next: 0.43 (0.40, 0.38, 0.26). The new weightings were better in all 14 tests. The total holds up better than the split: D-Eff comes out somewhat too large and D-Poss too small.
+- **Backtest on past seasons.** The weightings were chosen on 2018–19 to 2020–21 and checked on 2021–22 to 2025–26. Rating players partway through a season and predicting the margins of the remaining games from the lineups that actually played: correlation 0.48 (previous weightings 0.45, plain RAPM with last season 0.44, team average 0.37). A full season predicting the next: 0.43 (0.40, 0.38, 0.26). The new weightings were better in all 14 tests. The total holds up better than the split: D-Eff comes out somewhat too large and D-Poss too small.
 - **Against public RAPM, by rank (before the December 2026 weightings):** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.84 overall (0.80 offence, 0.77 defence), median rank gap 26 places, 0.79 rank agreement within teams. V1's priors (box-score stats in any factor) scored 0.85; the gap is within noise. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
@@ -79,7 +79,6 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
 - **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
 - **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
 - **The win projections gain only a little from NPV.** Tested on 2018–19 to 2025–26 without knowing later injuries or trades, the average miss was 4.6 wins per team with about 52 games left and 2.8 with about 30 left, against 4.7 and 2.9 from team results alone. Refitting the weights with NPV didn't clearly help.
-- **Rated on this season alone**, regulars carry early-season noise, and pairs who are rarely apart (a role player and his star) are harder to separate than they would be with more seasons.
 
 ## Running it
 
@@ -116,16 +115,16 @@ R/03_lineups_chances.R     the ten players on court, chances
 R/04_build_games.R         per-game cache, season tables
 R/05_poss.R                chance values and event credit
 R/06_eff.R                 features, priors, lineup ridge regressions (Eff, turnovers, rebounds), pair handling
-R/07_team_totals.R         each team's players' NPV added up (Teams page)
+R/07_team_totals.R         each team's players' NPV added up
 R/08_npv.R                 the four factors together, last-season ratings, replacement level
 R/09_checks.R              data checks
-R/10_build_site.R          writes docs/data.js
+R/10_build_site.R          writes docs/data.js and the stored full site's data
 R/11_publish.R             commit and push of docs/
 R/12_player_info.R         ESPN experience and contract details (cached weekly)
 R/13_contract.R            contract value and surplus
-R/14_oncourt.R             on-court effects on each factor's team stats (profiles)
-R/15_wins.R                win projections (runs the model in wins/ with NPV ratings)
-R/16_recent.R              last 10 / 15 / 20 games ratings for the Players page
+R/14_oncourt.R             on-court effects on each factor's team stats (stored full site)
+R/15_wins.R                win projections (runs the model in wins/ with NPV ratings; stored full site)
+R/16_recent.R              last 10 / 15 / 20 games ratings (not on the site at the moment)
 R/17_onoff.R               lineup results per team for the On/Off page
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
@@ -140,6 +139,7 @@ SPEC.md                    the full design spec
 
 - `npv-v1` (git tag): box-score priors, before the factor-specific rework.
 - `npv-v2`: factor-specific rate priors, shot zones, on-court breakdowns, contracts, headshots, Offence/Defence columns, Rookies/Sophs filter.
+- `full-site`: the last commit with the larger dashboard live (Home, Compare, Contracts, Standings, Teams).
 
 ## Credits
 

@@ -1,4 +1,4 @@
-# 07_team_totals.R: each team's players' NPV added up, for the Teams page.
+# 07_team_totals.R: each team's players' NPV added up.
 # Team total = average over its possessions of the sum of the five players' ratings (offence parts on
 # offence, defence parts on defence). NPV is not fitted to, or compared with, team net ratings.
 team_totals <- function(C, R) {

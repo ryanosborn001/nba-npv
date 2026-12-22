@@ -1,4 +1,4 @@
-# 16_recent.R: NPV over recent games (last 10 / 15 / 20), for the Players page's "Games" filter.
+# 16_recent.R: NPV over recent games (last 10 / 15 / 20); not shown on the site at the moment.
 #   Each window refits the same four models (O-Eff, O-Poss, D-Eff, D-Poss) on only the chances since a
 #   cut-off date: the date by which the median team has its last N games still to count. Every team's
 #   games are in the same date range, so lineups and opponents line up as in the season model.
