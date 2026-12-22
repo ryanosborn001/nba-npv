@@ -75,7 +75,10 @@ button, input { font: inherit; color: inherit; }
 .topbar.scrolled { border-bottom-color: var(--line); }
 .topbar-inner { max-width: var(--w); margin: 0 auto; height: 60px; padding: 0 28px; display: flex; align-items: center; gap: 28px; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
-.brand b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.brand b { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: #1e2f6e; }
+.brand b i { font-style: normal; color: #1490e0; }
+[data-theme="dark"] .brand b { color: #5b7dff; }
+[data-theme="dark"] .brand b i { color: #8fdcff; }
 .brand span { font-size: 13px; color: var(--ink-2); }
 .nav { display: flex; gap: 2px; flex: 1; }
 .nav a { text-decoration: none; font-size: 14px; color: var(--ink-2); padding: 6px 11px; border-radius: 999px; transition: color .2s, background-color .2s; }
