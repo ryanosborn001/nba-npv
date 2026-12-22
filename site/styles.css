@@ -527,7 +527,8 @@ table.oo tr.diff td b { font-size: 16px; line-height: 21px; padding: 0; } table.
 .oo-teams a { display: flex; align-items: center; gap: 14px; padding: 17px 12px; border-bottom: 1px solid var(--line); text-decoration: none; min-width: 0; transition: background .15s; }
 .oo-teams a[hidden] { display: none; }
 .oo-teams a:hover, .oo-teams a:focus-visible { background: var(--soft); }
-.oo-teams .disc { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--team); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .01em; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .4); }
+.oo-teams .tlogo { width: 52px; height: 52px; flex: none; } .oo-teams .tlogo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.oo-teams .tlogo .dk, [data-theme="dark"] .oo-teams .tlogo .lt { display: none; } [data-theme="dark"] .oo-teams .tlogo .dk { display: block; }
 .oo-teams .t { min-width: 0; } .oo-teams small { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.3; } .oo-teams b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
 .oo-pick { margin-top: 16px; } .oo-pick > p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
 .oo-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 6px; }
@@ -553,7 +554,7 @@ table.oo tr.diff td b { font-size: 16px; line-height: 21px; padding: 0; } table.
   table.oo td small.tp { font-size: 10.5px; line-height: 12px; min-height: 12px; }
   table.oo td.net small.tp { font-size: 9.5px; letter-spacing: -0.02em; }
   .oo-pair { gap: 2px; } .oo-face { width: 61px; } .oo-face .pic { width: 44px; height: 44px; } .oo-face .n { font-size: 9.5px; letter-spacing: -0.03em; margin: 0 -3px; } .oo-face:only-child { width: 110px; } .oo-face:only-child .n { font-size: 11.5px; }
-  .oo-teams { grid-template-columns: repeat(3, minmax(0, 1fr)); } .oo-teams a { padding: 11px 2px; gap: 8px; } .oo-teams .disc { width: 30px; height: 30px; font-size: 9.5px; } .oo-teams small { display: none; } .oo-teams b { font-size: 11.5px; letter-spacing: -0.03em; } .oo-teams a { gap: 6px; }
+  .oo-teams { grid-template-columns: repeat(3, minmax(0, 1fr)); } .oo-teams a { padding: 11px 2px; gap: 8px; } .oo-teams .tlogo { width: 32px; height: 32px; } .oo-teams small { display: none; } .oo-teams b { font-size: 11.5px; letter-spacing: -0.03em; } .oo-teams a { gap: 6px; }
   .oo-players { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; } .oo-players .pic { width: 58px; height: 58px; } .oo-players .n { font-size: 11px; display: block; }
   table.oo tr.diff { background: var(--soft); border-bottom: 0; } table.oo tr.diff td { padding: 8px 0 0; } table.oo tr.diff td.f { padding: 4px 0 8px; } table.oo tr.diff td.l { padding: 0; }
   table.oo tr.diff td b { font-size: 14.5px; line-height: 19px; } table.oo tr.diff td.f b { font-size: 13.5px; line-height: 18px; } table.oo tr.diff td.l b { font-size: 13.5px; }

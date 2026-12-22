@@ -147,6 +147,6 @@ SPEC.md                    the full design spec
 
 - NBA play-by-play, box scores, schedules, player experience and headshots: ESPN's public data.
 - Salaries: Basketball-Reference (sports-reference.com).
-- No team logos or trademarks are used.
+- Team logos are trademarks of their NBA teams, loaded from ESPN and used only to identify each team. This project isn't affiliated with or endorsed by the NBA or its teams.
 
 Code: MIT licence (see `LICENSE`). The NBA data remains subject to its owners' terms.

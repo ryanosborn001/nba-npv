@@ -23,6 +23,7 @@
   const LENS = `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M11 11l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
   const RO = cl => `<svg class="${cl}" viewBox="0 0 249 161" aria-hidden="true"><use href="#ro"/></svg>`;
   const info = t => `<span class="i" tabindex="0" role="note" aria-label="${esc(t)}" data-tip="${esc(t)}">i</span>`;
+  const logo = (tm, v) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/${v}/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[tm] || tm.toLowerCase()}.png&h=120&w=120`;
   const hs = id => `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
   const av = (p, lg) => `<span class="av${lg ? " lg" : ""}"><img src="${hs(p.id)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
 
@@ -293,7 +294,7 @@
     const T = D.teams.slice().sort((x, y) => (x.city + x.name).localeCompare(y.city + y.name));
     app.innerHTML = `<div class="oo-head"><h1>On/Off</h1><label class="field"><span class="sr-only">Find a team</span>${LENS}<input class="input" id="oofind" type="search" placeholder="Find a team" autocomplete="off"></label></div>
       <p class="oo-sub">How a team does with a player, or two teammates, on and off the floor. Pick a team.</p>
-      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}"><span class="disc" style="--team:${t.color}">${t.tm}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span></a>`).join("")}</div>
+      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}"><span class="tlogo">${["500", "500-dark"].map((v, i) => `<img class="${i ? "dk" : "lt"}" src="${logo(t.tm, v)}" alt="" loading="lazy" width="52" height="52">`).join("")}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span></a>`).join("")}</div>
       <p class="stub" id="oonone" hidden>No teams match.</p>`;
     const inp = document.getElementById("oofind"), cells = [...app.querySelectorAll(".oo-teams a")];
     inp.oninput = () => { const t = fold(inp.value.trim()); cells.forEach(c => { c.hidden = !c.dataset.n.includes(t); }); document.getElementById("oonone").hidden = cells.some(c => !c.hidden); };
