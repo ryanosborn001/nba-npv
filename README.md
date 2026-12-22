@@ -81,7 +81,7 @@ The dashboard (Home · Players · Compare · Contracts · Standings · Teams · 
 - **Pairs that never separate** are resolved by assumption (the stronger player gets the credit), not by data.
 - **ESPN doesn't name who drew non-shooting fouls or charges**, so those are spread across the players on court.
 - **No deflection or tracking data**, so defenders who don't pile up steals, blocks or rebounds are judged mostly by their lineups.
-- **The win projections are not yet backtested with NPV.** Their game-model weights were fitted on past seasons with a different player rating; refitting and backtesting them on past seasons with NPV is planned.
+- **The win projections gain only a little from NPV.** Tested on 2018–19 to 2025–26 without knowing later injuries or trades, the average miss was 4.6 wins per team with about 52 games left and 2.8 with about 30 left, against 4.7 and 2.9 from team results alone. Refitting the weights with NPV didn't clearly help.
 - **Rated on this season alone**, regulars carry early-season noise, and pairs who are rarely apart (a role player and his star) are harder to separate than they would be with more seasons.
 
 ## Running it

@@ -881,7 +881,7 @@
         <li>The rest of the season is played out ${WN.sims.toLocaleString()} times, starting from today's records, with NBA tiebreakers and the play-in. Each simulated season also lets every team's true strength differ a little from the estimate, so the ranges stay honest.</li>
         <li><b>Wins added</b>: (rating − replacement level) × possessions ÷ 100 ÷ ${WN.params.ppw} points per win, for offence and defence. A team's wins add up exactly: a replacement-level team + its players + "team & other" (what results show beyond the players' NPV, plus players who have left).</li>
       </ul>
-      <p class="note"><b>Not yet backtested.</b> The weights above were fitted on past seasons with a different player rating. NPV is new, so they haven't been refitted or tested on past seasons with NPV yet. Treat the projections as a first version.</p>` : ""}
+      <p class="note"><b>Tested on past seasons.</b> On the 2018–19 to 2025–26 seasons, using only what was known at the time (not who would be injured or traded later), projections of the rest of the season missed by 4.6 wins per team on average with about 52 games left, and 2.8 wins with about 30 left. That is slightly better than using team results alone (4.7 and 2.9). Refitting the weights to NPV didn't clearly help, so they stay as they were.</p>` : ""}
       <h2>Other details</h2>
       <ul>
         <li><b>Garbage time</b> (a margin over 20 points with 5 minutes or less left in the 4th quarter or overtime) is removed.</li>
