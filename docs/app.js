@@ -267,9 +267,12 @@
     fillPlayers();
   }
   function fillPlayers() {
-    const rows = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)) && (!L.find || fold(p.name).includes(fold(L.find))));
-    rows.sort((a, b) => { const x = val(a, L.sort), y = val(b, L.sort);
-      if (typeof x === "string") return L.dir * x.localeCompare(y); return L.dir * ((x ?? -1e9) - (y ?? -1e9)); });
+    const list = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)));
+    const by = (k, dir) => (a, b) => { const x = val(a, k), y = val(b, k);
+      if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
+    // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
+    const alpha = ["name", "tm"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p.id, i + 1]));
+    const rows = list.filter(p => !L.find || fold(p.name).includes(fold(L.find))).sort(by(L.sort, L.dir));
     const dg = L.mode === "rate" ? 1 : 2, gm = L.mode === "game" ? " Per game: " + TIP.pergame : "";
     const cols = [["rank", "#"], ["name", "Player"], ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg],
       ["oe", "O-Eff", TIP.oe + gm], ["op", "O-Poss", TIP.op + gm], ["de", "D-Eff", TIP.de + gm], ["dp", "D-Poss", TIP.dp + gm],
@@ -280,8 +283,8 @@
       const aria = L.sort === k ? ` aria-sort="${L.dir < 0 ? "descending" : "ascending"}"` : "";
       return `<th class="sortable${r}${sc}" data-sort="${k}"${aria}><span class="thl">${l}${t ? info(t) : ""}<span class="arrow">${L.dir < 0 ? "▼" : "▲"}</span></span></th>`;
     }).join("")}</tr>`;
-    document.getElementById("pbody").innerHTML = rows.slice(0, L.shown).map((p, i) => `<tr>
-      <td class="r num faint">${i + 1}</td>
+    document.getElementById("pbody").innerHTML = rows.slice(0, L.shown).map(p => `<tr>
+      <td class="r num faint">${rankOf.get(p.id)}</td>
       <td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a></span></td>
       <td><a class="tmtag" href="#/team/${p.tm}">${p.tm}</a></td>
       <td class="r num">${p.g}</td><td class="r num">${p.ppg.toFixed(0)}</td>
