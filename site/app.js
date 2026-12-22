@@ -575,38 +575,46 @@
     return t;
   }
 
+  function ooSolo(tm, a, st) {
+    const T = esc((teamOf[tm] || {}).name || tm), A = `<b>${esc(a.short)}</b>`, on = st.on, off = st.off;
+    if ([on, off].some(s => s.net == null || Math.min(s.possO, s.possD) < OO_SMALL)) return `There aren't enough possessions yet to compare the ${T} with ${A} on and off.`;
+    const d = on.net - off.net;
+    return `${Math.abs(d) < 0.05 ? `The ${T} do the same with ${A} on or off` : `The ${T} are ${Math.abs(d).toFixed(1)} points per 100 possessions ${d > 0 ? "better" : "worse"} with ${A} on the floor`} (${sg(on.net)} on, ${sg(off.net)} off).`;
+  }
+  // #/onoff/<team>/<player>/<player>, or #/onoff/<team>/<player> for one player on his own ("solo" = the team's top player by minutes)
   function renderOnOff(tm, ia, ib) {
+    let first = null;
     const star = pool500().slice().sort((x, y) => y.npv - x.npv)[0];
-    if (!teamOf[tm]) { tm = star ? star.tm : D.teams[0].tm; ib = null; ia = star ? star.id : null; }
+    if (!teamOf[tm]) { tm = star ? star.tm : D.teams[0].tm; ia = ib = null; if (star) first = star.id; }
     const here = () => /^#\/onoff(\/|$)/.test(location.hash);
     if (!document.getElementById("oo")) app.innerHTML = `<h1>On/Off</h1><div id="oo"><div class="stub">Loading…</div></div>`;
     ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
       const get = id => all.find(p => p.id === String(id));
-      const a = get(ia) || all[0], b = get(ib) && String(ib) !== a.id ? get(ib) : all.find(p => p.id !== a.id);
-      const url = `#/onoff/${tm}/${a.id}/${b.id}`;
+      const solo = !!ia && !ib, a = get(ia || first) || all[0], b = solo ? null : get(ib) && String(ib) !== a.id ? get(ib) : all.find(p => p.id !== a.id);
+      const url = `#/onoff/${tm}/${a.id}${b ? "/" + b.id : ""}`;
       if (location.hash !== url) history.replaceState(null, "", url);
-      if (a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const R = ONOFF_CALC.pair(tm, a.id, b.id), st = R.states, lg = R.league.rtg;
+      if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
+      const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
-      const rows = [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]].map(([k, x, y]) => {
+      const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
         const s = st[k], none = s.net == null, small = Math.min(s.possO, s.possD) < OO_SMALL, tag = small ? (s.min ? "small sample" : "no minutes yet") : "";
-        return `<tr class="${small ? "small" : ""}"><td class="l"><div class="oo-pair">${face(a, x)}${face(b, y)}</div></td>${cell(Math.round(s.min).toLocaleString(), "", null, none ? "" : "3P%:")
+        return `<tr class="${small ? "small" : ""}"><td class="l"><div class="oo-pair">${face(a, x)}${b ? face(b, y) : ""}</div></td>${cell(Math.round(s.min).toLocaleString(), "", null, none ? "" : "3P%:")
           + cell(none ? "–" : s.ortg.toFixed(1), "", none ? null : s.ortg - lg, none ? "" : p1(s.team.fg3))
           + cell(none ? "–" : s.drtg.toFixed(1), "", none ? null : lg - s.drtg, none ? "" : p1(s.opp.fg3)) + cell(sg(s.net), cls(s.net), null, tag, "net")
           + OO_F.map(([f, n]) => `<td class="f" data-l="${n}"><b class="${cls(s[f])}">${sg(s[f])}</b></td>`).join("")}</tr>`; }).join("");
       const th = (l, k, c = "") => `<th class="${c}">${l}${info(OO_TIP[k])}</th>`;
-      const opts = o => all.filter(p => p.id !== o.id).map(p => [p.id, p.name]);
+      const opts = o => all.filter(p => !o || p.id !== o.id).map(p => [p.id, p.name]);
       app.innerHTML = `<div id="oo"><div class="oo-head"><h1>On/Off</h1>
-        <div class="oo-pickers">${dd("ooteam", "", teamOpts("").slice(1), tm)}${dd("ooa", "", opts(b), a.id)}${dd("oob", "", opts(a), b.id, "oo-b")}</div></div>
+        <div class="oo-pickers">${dd("ooteam", "", teamOpts("").slice(1), tm)}${dd("ooa", "", opts(b), a.id)}${dd("oob", "", [["", b ? "No second player" : "Add a second player"], ...opts(a)], b ? b.id : "", "oo-b")}</div></div>
         <div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}</tbody></table>
-        <div class="oo-foot"><p>${ooSummary(tm, a, b, st)}</p><p class="dim">NPV · ${esc(M.season.replace("-", "–"))} · Garbage time removed, not adjusted for other players · Coloured numbers are against the league average (net: against opponents); plus is good</p></div></div>
+        <div class="oo-foot"><p>${b ? ooSummary(tm, a, b, st) : ooSolo(tm, a, st)}</p><p class="dim">NPV · ${esc(M.season.replace("-", "–"))} · Garbage time removed, not adjusted for other players · Coloured numbers are against the league average (net: against opponents); plus is good</p></div></div>
         <button type="button" class="btn ghost sm" id="oocopy">Copy link</button></div>`;
-      const go = (t, x, y) => { location.hash = `#/onoff/${t}${x ? `/${x}/${y}` : ""}`; };
-      DDH.ooteam = v => go(v); DDH.ooa = v => go(tm, v, b.id); DDH.oob = v => go(tm, a.id, v);
+      const go = (t, x, y) => { location.hash = `#/onoff/${t}${x ? "/" + x : ""}${y ? "/" + y : ""}`; };
+      DDH.ooteam = v => go(v, b ? "" : "solo"); DDH.ooa = v => go(tm, v, b ? b.id : ""); DDH.oob = v => go(tm, a.id, v);
       document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
   }

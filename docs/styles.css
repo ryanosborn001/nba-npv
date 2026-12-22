@@ -529,12 +529,12 @@ table.oo tr.small td:not(.l) b, table.oo tr.small td:not(.l) small:not(.tp) { op
 @media (max-width: 900px) { table.oo th .i { display: none; } }
 @media (max-width: 720px) {
   .oo-head { margin: -10px 0 8px; } .oo-head h1 { font-size: 24px; }
-  .oo-pickers { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
+  .oo-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 6px; }
   .oo-pickers .dd:first-child { grid-column: 1 / -1; }
-  .oo-pickers .dd-btn { width: 100%; justify-content: space-between; } .oo-pickers .cur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .oo-pickers .dd-btn { width: 100%; justify-content: space-between; font-size: 13px; padding: 0 10px 0 12px; } .oo-pickers .cur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .oo-pickers .dd-menu { min-width: 100%; max-width: calc(100vw - 32px); } .oo-pickers .oo-b .dd-menu { left: auto; right: 0; }
   table.oo, table.oo thead, table.oo tbody { display: block; }
-  table.oo tr { display: grid; grid-template-columns: 116px repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid var(--line); }
+  table.oo tr { display: grid; grid-template-columns: 126px repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid var(--line); }
   table.oo th, table.oo td { border: 0 !important; padding: 5px 0; width: auto !important; }
   table.oo th { font-size: 12px; } table.oo th .i, table.oo th.f { display: none; }
   table.oo td.l { grid-row: 1 / 3; }
@@ -545,6 +545,6 @@ table.oo tr.small td:not(.l) b, table.oo tr.small td:not(.l) small:not(.tp) { op
   table.oo td small { font-size: 11px; line-height: 14px; min-height: 14px; }
   table.oo td small.tp { font-size: 10.5px; line-height: 12px; min-height: 12px; }
   table.oo td.net small.tp { font-size: 9.5px; letter-spacing: -0.02em; }
-  .oo-pair { gap: 2px; } .oo-face { width: 56px; } .oo-face .pic { width: 44px; height: 44px; } .oo-face .n { font-size: 10px; overflow-wrap: anywhere; }
+  .oo-pair { gap: 2px; } .oo-face { width: 61px; } .oo-face .pic { width: 44px; height: 44px; } .oo-face .n { font-size: 9.5px; letter-spacing: -0.03em; margin: 0 -3px; } .oo-face:only-child { width: 110px; } .oo-face:only-child .n { font-size: 11.5px; }
   .oo-foot { padding: 8px 12px 9px; } .oo-foot p { font-size: 12.5px; } .oo-foot .dim { font-size: 10.5px; }
 }
