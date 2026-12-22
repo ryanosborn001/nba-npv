@@ -581,21 +581,36 @@
     const d = on.net - off.net;
     return `${Math.abs(d) < 0.05 ? `The ${T} do the same with ${A} on or off` : `The ${T} are ${Math.abs(d).toFixed(1)} points per 100 possessions ${d > 0 ? "better" : "worse"} with ${A} on the floor`} (${sg(on.net)} on, ${sg(off.net)} off).`;
   }
-  // #/onoff/<team>/<player>/<player>, or #/onoff/<team>/<player> for one player on his own ("solo" = the team's top player by minutes)
+  // #/onoff = pick a team, #/onoff/<team> = pick players, then #/onoff/<team>/<player>[/<player>] = the results for one player or two
+  function renderOnOffTeams() {
+    const T = D.teams.slice().sort((x, y) => (x.city + x.name).localeCompare(y.city + y.name));
+    app.innerHTML = `<div class="oo-head"><h1>On/Off</h1><label class="field"><span class="sr-only">Find a team</span>${LENS}<input class="input" id="oofind" type="search" placeholder="Find a team" autocomplete="off"></label></div>
+      <p class="oo-sub">How a team does with a player, or two teammates, on and off the floor. Pick a team.</p>
+      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}"><span class="disc" style="--team:${t.color}">${t.tm}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span></a>`).join("")}</div>
+      <p class="stub" id="oonone" hidden>No teams match.</p>`;
+    const inp = document.getElementById("oofind"), cells = [...app.querySelectorAll(".oo-teams a")];
+    inp.oninput = () => { const t = fold(inp.value.trim()); cells.forEach(c => { c.hidden = !c.dataset.n.includes(t); }); document.getElementById("oonone").hidden = cells.some(c => !c.hidden); };
+    inp.onkeydown = e => { if (e.key === "Enter") { const c = cells.find(x => !x.hidden); if (c) location.hash = c.getAttribute("href"); } };
+  }
   function renderOnOff(tm, ia, ib) {
-    let first = null;
-    const star = pool500().slice().sort((x, y) => y.npv - x.npv)[0];
-    if (!teamOf[tm]) { tm = star ? star.tm : D.teams[0].tm; ia = ib = null; if (star) first = star.id; }
-    const here = () => /^#\/onoff(\/|$)/.test(location.hash);
-    if (!document.getElementById("oo")) app.innerHTML = `<h1>On/Off</h1><div id="oo"><div class="stub">Loading…</div></div>`;
+    if (!teamOf[tm]) { if (tm) history.replaceState(null, "", "#/onoff"); renderOnOffTeams(); return; }
+    const here = () => location.hash.startsWith(`#/onoff/${tm}`);
+    if (!document.getElementById("oo")) app.innerHTML = `<div id="oo"><div class="stub">Loading…</div></div>`;
     ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
       const get = id => all.find(p => p.id === String(id));
-      const solo = !!ia && !ib, a = get(ia || first) || all[0], b = solo ? null : get(ib) && String(ib) !== a.id ? get(ib) : all.find(p => p.id !== a.id);
-      const url = `#/onoff/${tm}/${a.id}${b ? "/" + b.id : ""}`;
+      const sel = [...new Set([ia, ib])].map(get).filter(Boolean), [a, b] = sel;
+      const url = `#/onoff/${tm}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
+      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
+      const top = `<div class="crumbs oo-crumbs"><a href="#/onoff">← All teams</a></div><div class="oo-head"><h1>${esc(teamName(tm))}</h1>${sel.length ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>`;
+      // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
+      const wire = () => app.querySelectorAll(".oo-players button").forEach(x => x.onclick = () => {
+        const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
+        location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: "smooth" }); });
+      if (!a) { app.innerHTML = `<div id="oo">${top}<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>${grid}</div>`; wire(); return; }
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
@@ -607,14 +622,11 @@
           + cell(none ? "–" : s.drtg.toFixed(1), "", none ? null : lg - s.drtg, none ? "" : p1(s.opp.fg3)) + cell(sg(s.net), cls(s.net), null, tag, "net")
           + OO_F.map(([f, n]) => `<td class="f" data-l="${n}"><b class="${cls(s[f])}">${sg(s[f])}</b></td>`).join("")}</tr>`; }).join("");
       const th = (l, k, c = "") => `<th class="${c}">${l}${info(OO_TIP[k])}</th>`;
-      const opts = o => all.filter(p => !o || p.id !== o.id).map(p => [p.id, p.name]);
-      app.innerHTML = `<div id="oo"><div class="oo-head"><h1>On/Off</h1>
-        <div class="oo-pickers">${dd("ooteam", "", teamOpts("").slice(1), tm)}${dd("ooa", "", opts(b), a.id)}${dd("oob", "", [["", b ? "No second player" : "Add a second player"], ...opts(a)], b ? b.id : "", "oo-b")}</div></div>
+      app.innerHTML = `<div id="oo">${top}
         <div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}</tbody></table>
         <div class="oo-foot"><p>${b ? ooSummary(tm, a, b, st) : ooSolo(tm, a, st)}</p><p class="dim">NPV · ${esc(M.season.replace("-", "–"))} · Garbage time removed, not adjusted for other players · Coloured numbers are against the league average (net: against opponents); plus is good</p></div></div>
-        <button type="button" class="btn ghost sm" id="oocopy">Copy link</button></div>`;
-      const go = (t, x, y) => { location.hash = `#/onoff/${t}${x ? "/" + x : ""}${y ? "/" + y : ""}`; };
-      DDH.ooteam = v => go(v, b ? "" : "solo"); DDH.ooa = v => go(tm, v, b ? b.id : ""); DDH.oob = v => go(tm, a.id, v);
+        ${grid}</div>`;
+      wire();
       document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
   }
@@ -1011,7 +1023,7 @@
     const [page, arg, arg2, arg3] = h.split("/");
     const nav = !page ? "home" : page === "player" ? "players" : page === "team" ? "teams" : page;
     document.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === nav ? "page" : "false"));
-    const key = page === "player" ? "player/" + arg : page === "team" ? "team/" + arg : page === "compare" ? "compare" : page === "onoff" ? "onoff" : page || "home";
+    const key = page === "player" ? "player/" + arg : page === "team" ? "team/" + arg : page === "compare" ? "compare" : page === "onoff" ? "onoff/" + (arg || "") : page || "home";
     if (page !== "player") shownPlayer = null;
     if (page === "player") renderPlayer(arg, arg2);
     else if (page === "players") renderPlayers(arg);
