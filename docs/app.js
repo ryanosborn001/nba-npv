@@ -207,7 +207,7 @@
         <div><b>${fmtDate(M.through)}</b>results through</div>
       </div>
       <div class="navcards">
-        <a class="navcard" href="#/players"><h3>Players</h3><p>Every player's NPV and its four factors. Sort, filter by team, find rookies.</p><span class="arr">Open <span>→</span></span></a>
+        <a class="navcard" href="#/players"><h3>Players</h3><p>Every player's NPV and its four factors. Sort, filter by team or position, find rookies.</p><span class="arr">Open <span>→</span></span></a>
         <a class="navcard" href="#/compare"><h3>Compare</h3><p>Two players side by side, factor by factor, with who's ahead and by how much.</p><span class="arr">Open <span>→</span></span></a>
         <a class="navcard" href="#/contracts"><h3>Contracts</h3><p>What each player's season is worth against what he's paid this season.</p><span class="arr">Open <span>→</span></span></a>
         <a class="navcard" href="#/teams"><h3>Teams</h3><p>Each roster's combined impact on offence and defence.</p><span class="arr">Open <span>→</span></span></a>
@@ -230,7 +230,8 @@
   }
 
   // ---------------- players
-  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, find: "", shown: 50, win: "season" };
+  const L = { sort: "npv", dir: -1, mode: "rate", base: "avg", team: "ALL", minPoss: 500, yr: 0, pos: [], find: "", shown: 50, win: "season" };
+  const POS = [["G", "Guards"], ["F", "Forwards"], ["C", "Centres"]];
   const RECENT = D.recent || {};
   const winOpts = [["season", "Full season"], ...["20", "15", "10"].filter(n => RECENT[n]).map(n => [n, `Last ${n} games`])];
   // a player's row for the chosen window: season rows as they are, or his recent-games ratings (season filters still apply)
@@ -251,7 +252,7 @@
   function renderPlayers(preset) {
     if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = 0; }
     if (preset === "rookies") { L.yr = 1; L.minPoss = 0; L.sort = "npv"; L.dir = -1; }
-    if (preset) history.replaceState(null, "", "#/players");
+    if (preset) { L.pos = []; history.replaceState(null, "", "#/players"); }
     app.innerHTML = `${banners()}
       <h1>Players</h1>
       <p class="lede">Points each player adds per 100 possessions compared with a league-average player, split into the four factors. Click any column to sort.</p>
@@ -261,6 +262,7 @@
         ${winOpts.length > 1 ? dd("win", "Games", winOpts, L.win) : ""}
         ${dd("team", "", teamOpts("All teams"), L.team)}
         ${dd("minposs", "", possOpts, L.minPoss)}
+        <span class="chips" role="group" aria-label="Positions">${POS.map(([k, l]) => `<button type="button" class="chip" data-pos="${k}" aria-pressed="${L.pos.includes(k)}">${l}</button>`).join("")}</span>
         <button type="button" class="chip" data-yr="1" aria-pressed="${L.yr === 1}">Rookies</button>
         <button type="button" class="chip" data-yr="2" aria-pressed="${L.yr === 2}">Sophomores</button>
         <span class="spacer"></span><span class="count" id="pcount"></span>
@@ -272,13 +274,15 @@
     DDH.win = v => { L.win = v; L.shown = 50; if (v === "season" && L.sort === "chg") L.sort = "npv"; renderPlayers(); };
     DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
     DDH.minposs = v => { L.minPoss = +v; L.shown = 50; renderPlayers(); };
+    // any mix of positions; none or all three picked shows everyone
+    app.querySelectorAll("[data-pos]").forEach(b => b.onclick = () => { const k = b.dataset.pos; L.pos = L.pos.includes(k) ? L.pos.filter(x => x !== k) : [...L.pos, k]; b.setAttribute("aria-pressed", L.pos.includes(k)); L.shown = 50; fillPlayers(); });
     app.querySelectorAll("[data-yr]").forEach(b => b.onclick = () => { const v = +b.dataset.yr; L.yr = L.yr === v ? 0 : v; L.shown = 50; renderPlayers(); });
     document.getElementById("pfind").oninput = e => { L.find = e.target.value; L.shown = 50; fillPlayers(); };
     fillPlayers();
   }
   function fillPlayers() {
     const win = L.win !== "season" && RECENT[L.win];
-    const rows = winRows().filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.find || fold(p.name).includes(fold(L.find))));
+    const rows = winRows().filter(p => p.poss >= L.minPoss && (L.team === "ALL" || p.tm === L.team) && (!L.yr || p.yr === L.yr) && (!L.pos.length || L.pos.includes(p.pos)) && (!L.find || fold(p.name).includes(fold(L.find))));
     rows.sort((a, b) => { const x = val(a, L.sort), y = val(b, L.sort);
       if (typeof x === "string") return L.dir * x.localeCompare(y); return L.dir * ((x ?? -1e9) - (y ?? -1e9)); });
     const dg = L.mode === "rate" ? 1 : 2, gm = L.mode === "game" ? " Per game: " + TIP.pergame : "";

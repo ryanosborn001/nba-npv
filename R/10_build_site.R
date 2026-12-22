@@ -24,7 +24,8 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
 
   # season box averages
   B <- box[, .(g = .N, min = sum(min, na.rm = TRUE), pts = sum(pts), reb = sum(oreb + dreb), ast = sum(ast),
-               stl = sum(stl), blk = sum(blk), tov = sum(tov), oreb = sum(oreb), dreb = sum(dreb)), by = id]
+               stl = sum(stl), blk = sum(blk), tov = sum(tov), oreb = sum(oreb), dreb = sum(dreb),
+               pos = na.omit(pos)[1]), by = id]
 
   # trend from daily snapshots
   snaps <- list.files("data/snapshots", full.names = TRUE)
@@ -36,6 +37,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                 oe = r1(r$o_eff), op = r1(r$o_poss), de = r1(r$d_eff), dp = r1(r$d_poss), npv = r1(r$npv),
                 oe_g = r1(r$o_eff_pg), op_g = r1(r$o_poss_pg), de_g = r1(r$d_eff_pg), dp_g = r1(r$d_poss_pg), npv_g = r1(r$npv_pg),
                 rep = r1(r$npv_repl), rep_g = r1(r$npv_repl_pg))
+    if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # ESPN's listed position: G, F or C
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
     if (!is.null(CV)) { kc <- CV[id == r$id]
       if (nrow(kc)) {
