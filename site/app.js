@@ -111,7 +111,7 @@
   const roCorner = document.querySelector(".ro-corner");
   if (window.IntersectionObserver) new IntersectionObserver(es => roCorner.classList.toggle("away", es[0].isIntersecting)).observe(document.querySelector("footer"));
 
-  // Christmas season (1 Dec to 6 Jan): holly by the name and a fine string of lights
+  // Christmas season (1 Dec to 6 Jan): a fine string of lights under the top bar
   (function festive() {
     const d = new Date(), m = d.getMonth(), day = d.getDate();
     if (!(m === 11 || (m === 0 && day <= 6))) return;
