@@ -229,15 +229,25 @@
       <div class="side-s"><b>${rankTxt(r)}</b></div>
       </div><div class="fboxes">${f.map(([kk, l]) => factorBox(p, kk, l)).join("")}</div></div>`;
   }
-  // season stats on a player's page (worked out in R/18_profile.R)
+  // season stats on a player's page, with percentiles among players at his position (worked out in R/18_profile.R)
+  // [key, label, explanation, style]: style stats describe how he plays, so their percentile is never green or red
   const STATS = [
-    ["Shooting", [["ts", "True shooting", TIP.ts], ["fg", "FG%"], ["rim_pct", "Rim FG%", "Field-goal % within 4 feet of the basket."],
+    ["Shooting", [["usg", "Usage", "Share of his team's plays he finishes while on court, with a shot, free throws or a turnover.", 1], ["sm", "Shot making", "Points he scores per 100 shots above what an average player would from the same spots. Free throws not included."], ["rim_pct", "Rim FG%", "Field-goal % within 4 feet of the basket."],
       ["mid_pct", "Mid FG%", "Field-goal % on every other two, floaters and short jumpers included."], ["fg3", "3P%"], ["ft", "FT%"]]],
-    ["Shot selection", [["rim_rate", "Rim rate", "Share of his shots taken within 4 feet of the basket. Rim, mid and 3PA rate add up to 100%."], ["mid_rate", "Mid rate", "Share of his shots that are any other two, floaters and short jumpers included."],
-      ["tpar", "3PA rate", "Share of his shots that are threes."], ["tpa100", "3PA/100", "Threes he attempts per 100 team possessions while he's on court."], ["ftr", "FT rate", "Free throws attempted per 100 shots."],
-      ["unast", "Unast%", "Share of his made shots that nobody assisted: the ones he created himself."]]],
-    ["Role and defence", [["usg", "Usage", "Share of his team's plays he finishes while on court, with a shot, free throws or a turnover."], ["ast", "AST%", "Share of teammates' made shots he assisted while on court."],
-      ["tov", "TOV%", "Turnovers per 100 plays he finishes."], ["stl", "STL%", "Steals per 100 opponent possessions while he's on court."], ["blk", "BLK%", "Share of opponents' twos he blocked while on court."]]]];
+    ["Shot selection", [["sq", "Shot quality", "Points an average player would score per 100 shots from the spots he shoots from. The league average is about 108."], ["rim_rate", "Rim rate", "Share of his shots taken within 4 feet of the basket. Rim, mid and 3PA rate add up to 100%.", 1],
+      ["mid_rate", "Mid rate", "Share of his shots that are any other two, floaters and short jumpers included.", 1], ["tpar", "3PA rate", "Share of his shots that are threes.", 1],
+      ["ftr", "FT rate", "Free throws attempted per 100 shots."], ["unast", "Unast%", "Share of his made shots that nobody assisted: the ones he created himself.", 1]]],
+    ["Playmaking and defence", [["ast", "AST%", "Share of teammates' made shots he assisted while on court."],
+      ["tov", "TOV%", "Turnovers per 100 plays he finishes. A high percentile means few turnovers."], ["orb", "OREB%", "Share of available offensive rebounds he took while on court."], ["drb", "DREB%", "Share of available defensive rebounds he took while on court."],
+      ["stl", "STL%", "Steals per 100 opponent possessions while he's on court."], ["blk", "BLK%", "Share of opponents' twos he blocked while on court."]]]];
+  const POSN = { G: "guards", F: "forwards", C: "centres" };
+  function statCards(p) {
+    const pc = p.pc, val = k => p.st[k] == null ? "–" : k === "sm" ? sg(p.st[k]) : p.st[k].toFixed(p.st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
+    const row = ([k, l, t, style]) => { const q = pc && pc[k];
+      return `<div><dt>${l}${t ? info(t) : ""}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
+    return `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>
+      ${pc ? `<p class="stnote">Percentile: how he compares with ${POSN[p.pos]} who have 500+ possessions, from 1 to 99. 80 means above 80% of them. A dash means too few attempts.</p>` : ""}`;
+  }
   function renderPlayer(id) {
     const p = byId[id];
     if (!p) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
@@ -253,8 +263,8 @@
         <div class="tile npvbox ${medal(r)}"><div class="k">NPV per 100 possessions${info(TIP.npv)}</div><div class="v ${cls(p.npv)}">${sg(p.npv)}</div><div class="s">${rankTxt(r)}</div></div>
       </div>
       <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
-      ${b.g ? `<div class="box-line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}<span class="k">per game</span></div>` : ""}
-      ${p.st ? `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}</h3><dl>${rows.map(([k, l, t]) => `<div><dt>${l}${t ? info(t) : ""}</dt><dd>${p.st[k] == null ? "–" : p.st[k].toFixed(1) + (k === "tpa100" ? "" : "%")}</dd></div>`).join("")}</dl></div>`).join("")}</div>` : ""}
+      ${b.g ? `<div class="box-line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (p.pc && p.pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${p.pc.ts}.` : "")) : ""}<span class="k">per game</span></div>` : ""}
+      ${p.st ? statCards(p) : ""}
       ${p.sal != null && p.val != null ? `<div class="box-line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}<span class="k">contract, ${esc(M.season.replace("-", "–"))}</span></div>` : ""}`;
   }
 

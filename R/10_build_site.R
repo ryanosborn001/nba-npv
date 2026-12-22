@@ -39,9 +39,10 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                 oe = r1(r$o_eff), op = r1(r$o_poss), de = r1(r$d_eff), dp = r1(r$d_poss), npv = r1(r$npv),
                 oe_g = r1(r$o_eff_pg), op_g = r1(r$o_poss_pg), de_g = r1(r$d_eff_pg), dp_g = r1(r$d_poss_pg), npv_g = r1(r$npv_pg),
                 rep = r1(r$npv_repl), rep_g = r1(r$npv_repl_pg))
-    if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # ESPN's listed position: G, F or C
+    if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # G, F or C (R/19_positions.R)
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
-    if (!is.null(PF)) { pf <- PF[id == r$id]; if (nrow(pf)) out$st <- as.list(pf[, -"id"]) }   # season stats (R/18_profile.R)
+    if (!is.null(PF)) { pf <- PF[id == r$id]; if (nrow(pf)) out$st <- as.list(pf[, -"id"])
+      pc <- attr(PF, "pc")[id == r$id]; if (nrow(pc) && any(!is.na(pc[, -"id"]))) out$pc <- as.list(pc[, -"id"]) }   # season stats (R/18_profile.R)
     if (!is.null(CV)) { kc <- CV[id == r$id]
       if (nrow(kc)) {
         out$yr <- if (isTRUE(kc$exp <= 1)) 1L else if (isTRUE(kc$exp == 2)) 2L else NULL
@@ -80,7 +81,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
   dir.create(FULL_SITE, showWarnings = FALSE, recursive = TRUE)
   writeLines(to_js(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent)), file.path(FULL_SITE, "data.js"))
   # the public site only gets what its pages show
-  show <- c("id", "name", "tm", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st")
+  show <- c("id", "name", "tm", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st", "pc")
   slim <- lapply(players, function(p) p[intersect(show, names(p))])
   writeLines(to_js(list(meta = meta[setdiff(names(meta), c("contract", "values", "swing", "home"))], players = slim,
                         teams = lapply(teams, function(t) t[c("tm", "city", "name", "conf", "color")]))), file.path(site, "data.js"))
