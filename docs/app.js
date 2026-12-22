@@ -229,8 +229,6 @@
       <div class="side-s"><b>${rankTxt(r)}</b></div>
       </div><div class="fboxes">${f.map(([kk, l]) => factorBox(p, kk, l)).join("")}</div></div>`;
   }
-  // under 10 attempts a percentage says nothing, so makes and attempts are shown ("1 of 1")
-  const shotTxt = (s, k, i) => { const m = s.n[2 * i], a = s.n[2 * i + 1]; return s[k] == null ? "–" : a < 10 ? `${m} of ${a}` : s[k].toFixed(1) + "%"; };
   function renderPlayer(id) {
     const p = byId[id];
     if (!p) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
@@ -247,7 +245,7 @@
       </div>
       <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
       ${b.g ? `<div class="box-line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}<span class="k">per game</span></div>` : ""}
-      ${p.shot ? `<div class="box-line">${[["fg", "FG"], ["fg3", "3PT"], ["ft", "FT"], ["ts", "true shooting", TIP.ts]].map(([k, l, t], i) => n(shotTxt(p.shot, k, i), l, t)).join("")}<span class="k">shooting</span></div>` : ""}
+      ${p.shot ? `<div class="box-line">${[["fg", "FG"], ["fg3", "3PT"], ["ft", "FT"], ["ts", "true shooting", TIP.ts]].map(([k, l, t]) => n(p.shot[k] == null ? "–" : p.shot[k].toFixed(p.shot[k] === 100 ? 0 : 1) + "%", l, t)).join("")}<span class="k">shooting</span></div>` : ""}
       ${p.sal != null && p.val != null ? `<div class="box-line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}<span class="k">contract, ${esc(M.season.replace("-", "–"))}</span></div>` : ""}`;
   }
 

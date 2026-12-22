@@ -9,7 +9,7 @@ shooting <- function(box) {
   pct <- function(m, a) ifelse(a > 0, round(100 * m / a, 1), NA_real_)
   box[, .(pts = sum(pts, na.rm = TRUE), fgm = sum(fgm, na.rm = TRUE), fga = sum(fga, na.rm = TRUE), fg3m = sum(fg3m, na.rm = TRUE),
           fg3a = sum(fg3a, na.rm = TRUE), ftm = sum(ftm, na.rm = TRUE), fta = sum(fta, na.rm = TRUE)), by = id][
-    , .(id, fg = pct(fgm, fga), fg3 = pct(fg3m, fg3a), ft = pct(ftm, fta), ts = pct(pts, 2 * (fga + 0.44 * fta)), fgm, fga, fg3m, fg3a, ftm, fta)]
+    , .(id, fg = pct(fgm, fga), fg3 = pct(fg3m, fg3a), ft = pct(ftm, fta), ts = pct(pts, 2 * (fga + 0.44 * fta)))]
 }
 
 build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL) {
@@ -51,7 +51,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                 rep = r1(r$npv_repl), rep_g = r1(r$npv_repl_pg))
     if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # ESPN's listed position: G, F or C
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
-    sh <- SH[id == r$id]; if (nrow(sh)) out$shot <- c(as.list(sh[, .(fg, fg3, ft, ts)]), list(n = unlist(sh[, .(fgm, fga, fg3m, fg3a, ftm, fta)], use.names = FALSE)))
+    sh <- SH[id == r$id]; if (nrow(sh)) out$shot <- as.list(sh[, .(fg, fg3, ft, ts)])
     if (!is.null(CV)) { kc <- CV[id == r$id]
       if (nrow(kc)) {
         out$yr <- if (isTRUE(kc$exp <= 1)) 1L else if (isTRUE(kc$exp == 2)) 2L else NULL
