@@ -367,10 +367,9 @@ main { padding-top: 0; padding-bottom: 96px; }
 #oo { max-width: none; }
 .oo-head, .oo-crumbs, .oo-note { margin: 0; }
 .arw { flex: none; transition: transform .28s var(--e), opacity .2s; }
-.sk { background: var(--soft-2); border-radius: 16px; animation: sk 1.4s ease-in-out infinite alternate; }
-.sk-h { height: 44px; width: 320px; max-width: 80%; }
-.sk-t { height: 440px; }
-@keyframes sk { to { opacity: .45; } }
+.oo-wait { min-height: 60vh; }
+.oo-players .pic img { opacity: 0; transition: opacity .2s linear; }
+.oo-players .pic img.in { opacity: 1; }
 .btn { transition: background-color .15s linear, color .15s linear, border-color .15s linear; }
 :root { --font: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; --bg: #f3f5f6; --surface: #f3f5f6; --soft: #e9edef; --soft-2: #dfe4e8; --ink: #0b1026; --ink-2: #4d5468; --ink-3: #626a7d; --line: #dbe0e5; --line-strong: #c6cdd5; --topbar: #f3f5f6; --pos: #13753a; --neg: #bb2f29; }
 :root[data-theme="dark"] { --bg: #0b0d14; --surface: #0b0d14; --soft: #151925; --soft-2: #1e2433; --ink: #f1f3f8; --ink-2: #a2a9ba; --ink-3: #8b93a5; --line: #1f2432; --line-strong: #323a4d; --topbar: #0b0d14; --pos: #5fc97f; --neg: #ff8078; }
