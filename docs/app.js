@@ -1,8 +1,9 @@
-/* NPV dashboard: home, players, player profiles, compare, contracts, teams, about. Data: window.NPV (data.js). */
+/* NPV dashboard: players, player profiles, on/off, about. Data: window.NPV (data.js). */
 (function () {
   "use strict";
   const D = window.NPV, M = D.meta;
   const app = document.getElementById("app");
+  const phone = window.matchMedia("(max-width: 760px)");
   D.players.forEach(p => { p.off = p.oe + p.op; p.def = p.de + p.dp; p.off_g = p.oe_g + p.op_g; p.def_g = p.de_g + p.dp_g; });
   const byId = Object.fromEntries(D.players.map(p => [p.id, p]));
   const teamOf = Object.fromEntries(D.teams.map(t => [t.tm, t]));
@@ -22,10 +23,13 @@
   const CHECK = `<svg class="ck" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const LENS = `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M11 11l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
   const RO = cl => `<svg class="${cl}" viewBox="0 0 249 161" aria-hidden="true"><use href="#ro"/></svg>`;
-  const info = t => `<span class="i" tabindex="0" role="note" aria-label="${esc(t)}" data-tip="${esc(t)}">i</span>`;
+  // a label with an explanation: dotted underline, shown on hover, focus or tap
+  const tl = (l, t) => t ? `<span class="tl" tabindex="0" data-tip="${esc(t)}" aria-description="${esc(t)}">${l}</span>` : l;
   const logo = (tm, v) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/${v}/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[tm] || tm.toLowerCase()}.png&h=120&w=120`;
   const hs = id => `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
-  const av = (p, lg) => `<span class="av${lg ? " lg" : ""}"><img src="${hs(p.id)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  const hsm = (id, w) => `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}`;   // small copies load far faster
+  const av = (p, lg) => `<span class="av${lg ? " lg" : ""}"><img src="${hsm(p.id, 144)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  const ARW = `<svg class="arw" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg>`;
 
   const TIP = {
     npv: "Net Possession Value: points he adds per 100 possessions compared with a league-average player. The sum of the four factors.",
@@ -78,10 +82,10 @@
     }
   });
 
-  // shared tooltip for the i icons
+  // shared tooltip for the underlined labels
   const tipbox = document.getElementById("tipbox");
   function showTip(el) {
-    tipbox.textContent = el.dataset.tip; tipbox.classList.add("on");
+    tipbox.style.left = "0"; tipbox.textContent = el.dataset.tip; tipbox.classList.add("on");
     const r = el.getBoundingClientRect(), w = tipbox.offsetWidth, h = tipbox.offsetHeight;
     let y = r.top - h - 8; if (y < 64) y = r.bottom + 8;
     tipbox.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + "px"; tipbox.style.top = y + "px";
@@ -90,33 +94,12 @@
   document.addEventListener("mouseover", e => { const el = e.target.closest("[data-tip]"); if (el) showTip(el); else hideTip(); });
   document.addEventListener("focusin", e => { const el = e.target.closest("[data-tip]"); if (el) showTip(el); else hideTip(); });
   window.addEventListener("scroll", hideTip, { passive: true });
-  document.addEventListener("click", e => { if (e.target.closest(".i")) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   // theme, top bar, menu
   document.getElementById("theme").onclick = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t; try { localStorage.setItem("npv-theme", t); } catch (e) { /* private browsing */ }
   };
-  const topbar = document.querySelector(".topbar");
-  window.addEventListener("scroll", () => topbar.classList.toggle("scrolled", window.scrollY > 4), { passive: true });
-
-  // the corner RO steps aside when the footer (with its own RO) is on screen
-  const roCorner = document.querySelector(".ro-corner");
-  if (window.IntersectionObserver) new IntersectionObserver(es => roCorner.classList.toggle("away", es[0].isIntersecting)).observe(document.querySelector("footer"));
-
-  // Christmas season (1 Dec to 6 Jan): a fine string of lights under the top bar
-  (function festive() {
-    const d = new Date(), m = d.getMonth(), day = d.getDate();
-    if (!(m === 11 || (m === 0 && day <= 6))) return;
-    document.body.classList.add("festive");
-    const box = document.querySelector(".xmas-lights");
-    const draw = () => {
-      const n = Math.ceil(window.innerWidth / 36);
-      box.innerHTML = Array.from({ length: n }, (_, i) =>
-        `<i class="c${i % 4}" style="left:${i * 36 + 18}px;animation-delay:${((i * 0.41) % 3.2).toFixed(2)}s"></i>`).join("");
-    };
-    draw(); window.addEventListener("resize", draw);
-  })();
 
   // ---------------- ranks and grades (players with 500+ possessions)
   function rankBy(p, get, hi = 1) {
@@ -155,8 +138,7 @@
     if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = []; }
     if (preset === "rookies") { L.yr = [1]; L.sort = "npv"; L.dir = -1; }
     if (preset) { L.pos = []; history.replaceState(null, "", "#/players"); }
-    app.innerHTML = `${banners()}
-      <div class="page-head"><h1>Players</h1><span class="count" id="pcount"></span></div>
+    app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head"><h1>Players</h1><span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
@@ -165,8 +147,8 @@
         <div class="dds">${dd("team", "", teamOpts("All teams"), L.team)}
         ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
-      <div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
-      <div id="pmore"></div>`;
+      </div><div class="main">${banners()}<div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
+      <div id="pmore"></div></div></div>`;
     DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
     DDH.view = v => { L.mode = v; renderPlayers(); };
     // any mix of positions; none picked (or all three) is "All"
@@ -189,47 +171,40 @@
     const alpha = ["name", "tm"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p.id, i + 1]));
     const rows = list.filter(p => !L.find || fold(p.name).includes(fold(L.find))).sort(by(L.sort, L.dir));
     const dg = L.mode === "game" ? 2 : 1;
-    const cols = [["rank", "#"], ["name", "Player"], ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg],
-      ["oe", "O-Eff", TIP.oe], ["op", "O-Poss", TIP.op], ["de", "D-Eff", TIP.de], ["dp", "D-Poss", TIP.dp],
-      ["off", "Offence", TIP.off], ["def", "Defence", TIP.def], ["npv", "NPV", TIP.npv]];
+    // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
+    const F4 = [["oe", "O-Eff", TIP.oe], ["op", "O-Poss", TIP.op], ["de", "D-Eff", TIP.de], ["dp", "D-Poss", TIP.dp]], TOT = [["off", "Offence", TIP.off], ["def", "Defence", TIP.def]],
+      ID = [["rank", "#"], ["name", "Player"]], PL = [["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg]], N = [["npv", "NPV", TIP.npv]];
+    const cols = phone.matches ? [...ID, ...N, ...TOT, ...F4, ...PL] : [...ID, ...PL, ...F4, ...TOT, ...N];
     document.getElementById("phead").innerHTML = `<tr>${cols.map(([k, l, t]) => {
-      if (k === "rank") return `<th class="r" style="width:40px">#</th>`;
+      if (k === "rank") return `<th class="r c-rank">#</th>`;
       const r = ["name", "tm"].includes(k) ? "" : " r", sc = ["off", "def"].includes(k) ? " side-col-cell" : "";
       const aria = L.sort === k ? ` aria-sort="${L.dir < 0 ? "descending" : "ascending"}"` : "";
       const tip = L.mode === "game" && PG.includes(k) ? t + " Shown per game: the per-100 rate scaled by the possessions he plays a game." : t;
-      return `<th class="sortable${r}${sc}" data-sort="${k}"${aria}><span class="thl">${l}${t ? info(tip) : ""}<span class="arrow">${L.dir < 0 ? "▼" : "▲"}</span></span></th>`;
+      return `<th class="sortable${r}${sc} c-${k}" data-sort="${k}"${aria}><span class="thl">${tl(l, t && tip)}<span class="arrow${L.dir < 0 ? "" : " up"}"></span></span></th>`;
     }).join("")}</tr>`;
-    document.getElementById("pbody").innerHTML = rows.slice(0, L.shown).map(p => `<tr>
-      <td class="r num faint">${rankOf.get(p.id)}</td>
-      <td><span class="pcell">${av(p)}<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a></span></td>
-      <td><a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a></td>
-      <td class="r num">${p.g}</td><td class="r num">${p.ppg.toFixed(0)}</td>
-      ${["oe", "op", "de", "dp"].map(k => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`).join("")}
-      ${["off", "def"].map(k => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`).join("")}
-      <td class="r num signed ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td></tr>`).join("") ||
+    const CELL = {
+      rank: p => `<td class="r num faint c-rank">${rankOf.get(p.id)}</td>`,
+      name: p => `<td class="c-name"><span class="pcell">${av(p)}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${esc(teamName(p.tm))}</small></span></span></td>`,
+      tm: p => `<td class="c-tm"><a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a></td>`,
+      g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
+      npv: p => `<td class="r num signed c-npv ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td>` };
+    ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
+    ["off", "def"].forEach(k => { CELL[k] = p => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
+    document.getElementById("pbody").innerHTML = rows.slice(0, L.shown).map(p => `<tr data-id="${p.id}">${cols.map(([k]) => CELL[k](p)).join("")}</tr>`).join("") ||
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows players with ${MIN_POSS}+ possessions; use the search at the top of the page to find anyone else.</td></tr>`;
     const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
     document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${MIN_POSS}+ possessions`;
     document.getElementById("pmore").innerHTML = rows.length > L.shown ? `<button type="button" class="btn ghost more" id="more">Show ${Math.min(50, rows.length - L.shown)} more</button>` : "";
+    document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     const more = document.getElementById("more"); if (more) more.onclick = () => { L.shown += 50; fillPlayers(); };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers();
     });
   }
 
+  phone.addEventListener("change", () => { if (document.getElementById("pbody")) fillPlayers(); });
+
   // ---------------- player profile
-  function factorBox(p, k, label) {
-    const r = rankNum(p, k);
-    return `<div class="fbox ${medal(r)}"><div class="fk">${label}${info(TIP[k])}</div><div class="fv ${cls(p[k])}">${sg(p[k])}</div><div class="fr">${rankTxt(r)}</div></div>`;
-  }
-  function sideCard(p, side) {
-    const o = side === "off", k = o ? "off" : "def", r = rankNum(p, k);
-    const f = o ? [["oe", "O-Eff"], ["op", "O-Poss"]] : [["de", "D-Eff"], ["dp", "D-Poss"]];
-    return `<div class="side-col"><div class="side-card ${medal(r)}"><div class="side-head"><span class="side-name">${o ? "Offence" : "Defence"}</span><span class="side-grade">${grade(p, k)}</span></div>
-      <div class="side-v ${cls(p[k])}">${sg(p[k])}<span class="side-unit"> per 100 poss.</span></div>
-      <div class="side-s"><b>${rankTxt(r)}</b></div>
-      </div><div class="fboxes">${f.map(([kk, l]) => factorBox(p, kk, l)).join("")}</div></div>`;
-  }
   // season stats on a player's page, with percentiles among players at his position (worked out in R/18_profile.R)
   // [key, label, explanation, style]: style stats describe how he plays, so their percentile is never green or red
   const STATS = [
@@ -242,31 +217,32 @@
       ["tov", "TOV%", "Turnovers per 100 plays he finishes. A high percentile means few turnovers."], ["orb", "OREB%", "Share of available offensive rebounds he took while on court."], ["drb", "DREB%", "Share of available defensive rebounds he took while on court."],
       ["stl", "STL%", "Steals per 100 opponent possessions while he's on court."], ["blk", "BLK%", "Share of opponents' twos he blocked while on court."]]]];
   const POSN = { G: "guards", F: "forwards", C: "centres" };
-  function statCards(p) {
-    const pc = p.pc, val = k => p.st[k] == null ? "–" : k === "sm" ? sg(p.st[k]) : p.st[k].toFixed(p.st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
-    const row = ([k, l, t, style]) => { const q = pc && pc[k];
-      return `<div><dt>${l}${t ? info(t) : ""}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
-    return `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>
-      ${pc ? `<p class="stnote">Percentile: how he compares with ${POSN[p.pos]} who have 500+ possessions, from 1 to 99. 80 means above 80% of them. A dash means too few attempts.</p>` : ""}`;
-  }
+  // the banner behind a player's photo, in his team's colour (black would disappear on the dark theme)
+  const teamInk = tm => { const c = teamOf[tm].color; return `--team:${c === "#000000" ? "#2a3142" : c}`; };
   function renderPlayer(id) {
     const p = byId[id];
     if (!p) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
-    const b = p.box || {}, r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${l}${t ? info(t) : ""}</span>`;
-    app.innerHTML = `
-      <div class="crumbs"><a href="#/players">← All players</a></div>
-      <div class="phead">
-        <div class="headshot"><img src="${hs(p.id)}" alt="${esc(p.name)}" onerror="this.parentNode.classList.add('none');this.remove()"></div>
-        <div class="pname"><div class="sub"><a href="#/onoff/${p.tm}">${esc(teamName(p.tm))}</a> · ${p.g} games · ${p.poss.toLocaleString()} possessions</div>
-          <h1>${esc(p.name)}</h1>
-          ${r ? "" : `<div class="rankline">Fewer than 500 possessions so far: treat with care</div>`}
-          <a class="btn ghost sm" href="#/onoff/${p.tm}/${p.id}">See his On/Off</a></div>
-        <div class="tile npvbox ${medal(r)}"><div class="k">NPV per 100 possessions${info(TIP.npv)}</div><div class="v ${cls(p.npv)}">${sg(p.npv)}</div><div class="s">${rankTxt(r)}</div></div>
-      </div>
-      <div class="sides">${sideCard(p, "off")}${sideCard(p, "def")}</div>
-      ${b.g ? `<div class="box-line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (p.pc && p.pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${p.pc.ts}.` : "")) : ""}<span class="k">per game</span></div>` : ""}
-      ${p.st ? statCards(p) : ""}
-      ${p.sal != null && p.val != null ? `<div class="box-line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}<span class="k">contract, ${esc(M.season.replace("-", "–"))}</span></div>` : ""}`;
+    const b = p.box || {}, r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
+    const sec = (h, body, note = "", c = "") => `<section class="sec ${c}"><div class="sec-h"><h2>${h}</h2>${note ? `<p>${note}</p>` : ""}</div><div class="sec-b">${body}</div></section>`;
+    const half = (k, l, f) => { const rk = rankNum(p, k); return `<div class="half"><div class="h-top ${medal(rk)}"><h3>${l}</h3><div class="big ${cls(p[k])}">${sg(p[k])}</div><div class="rk">${rankTxt(rk)}<span>${grade(p, k)}</span></div></div>
+      <div class="h-f">${f.map(([kk, ll]) => { const q = rankNum(p, kk); return `<div class="${medal(q)}"><div class="k">${tl(ll, TIP[kk])}</div><div class="mid ${cls(p[kk])}">${sg(p[kk])}</div><div class="rk">${rankTxt(q)}</div></div>`; }).join("")}</div></div>`; };
+    const pc = p.pc, val = k => p.st[k] == null ? "–" : k === "sm" ? sg(p.st[k]) : p.st[k].toFixed(p.st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
+    const row = ([k, l, t, style]) => { const q = pc && pc[k], tone = q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : "";
+      return `<div><dt>${tl(l, t)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
+    const pcNote = pc ? `Percentile: how he compares with ${POSN[p.pos]} who have 500+ possessions, from 1 to 99. 80 means above 80% of them. A dash means too few attempts.` : "";
+    app.innerHTML = `<div class="pg pg-player" style="${teamInk(p.tm)}"><div class="side">
+        <div class="crumbs"><a href="#/players">Back to all players</a></div>
+        <div class="hero"><div class="shot"><img src="${hs(p.id)}" alt="${esc(p.name)}" onerror="this.parentNode.classList.add('none');this.remove()"></div>
+          <div class="who"><h1>${esc(p.name)}</h1><p class="sub"><a href="#/onoff/${p.tm}">${esc(teamName(p.tm))}</a><span>${p.g} games</span><span>${p.poss.toLocaleString()} possessions</span></p>
+            ${r ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
+            <a class="btn" href="#/onoff/${p.tm}/${p.id}">See his On/Off</a></div>
+          <div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sg(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div></div>
+      </div><div class="main">
+      ${sec("Impact", `<div class="halves">${half("off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]])}${half("def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]])}</div>`, "Points added per 100 possessions compared with a league-average player.")}
+      ${b.g ? sec("Per game", `<div class="line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${pc.ts}.` : "")) : ""}</div>`) : ""}
+      ${p.st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, pcNote, "wide") : ""}
+      ${p.sal != null && p.val != null ? sec("Contract", `<div class="line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}</div>`, esc(M.season.replace("-", "–")) + " season.") : ""}
+      </div></div>`;
   }
 
   // ---------------- on/off: a team's results with two teammates on or off the floor (onoff_calc.js adds up onoff/<team>.js)
@@ -292,10 +268,10 @@
   // #/onoff = pick a team, #/onoff/<team> = pick players, then #/onoff/<team>/<player>[/<player>] = the results for one player or two
   function renderOnOffTeams() {
     const T = D.teams.slice().sort((x, y) => (x.city + x.name).localeCompare(y.city + y.name));
-    app.innerHTML = `<div class="oo-head"><h1>On/Off</h1><label class="field"><span class="sr-only">Find a team</span>${LENS}<input class="input" id="oofind" type="search" placeholder="Find a team" autocomplete="off"></label></div>
-      <p class="oo-sub">How a team does with a player, or two teammates, on and off the floor. Pick a team.</p>
-      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}"><span class="tlogo">${["500", "500-dark"].map((v, i) => `<img class="${i ? "dk" : "lt"}" src="${logo(t.tm, v)}" alt="" loading="lazy" width="52" height="52">`).join("")}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span></a>`).join("")}</div>
-      <p class="stub" id="oonone" hidden>No teams match.</p>`;
+    app.innerHTML = `<div class="pg pg-teams"><div class="side"><div class="oo-head"><h1>On/Off</h1><label class="field"><span class="sr-only">Find a team</span>${LENS}<input class="input" id="oofind" type="search" placeholder="Find a team" autocomplete="off"></label></div>
+      <p class="oo-sub">How a team does with a player, or two teammates, on and off the floor. Pick a team.</p></div><div class="main">
+      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}" style="--team:${t.color}"><span class="tlogo">${["500", "500-dark"].map((v, i) => `<img class="${i ? "dk" : "lt"}" src="${logo(t.tm, v)}" alt="" loading="lazy" width="52" height="52">`).join("")}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span>${ARW}</a>`).join("")}</div>
+      <p class="stub" id="oonone" hidden>No teams match.</p></div></div>`;
     const inp = document.getElementById("oofind"), cells = [...app.querySelectorAll(".oo-teams a")];
     inp.oninput = () => { const t = fold(inp.value.trim()); cells.forEach(c => { c.hidden = !c.dataset.n.includes(t); }); document.getElementById("oonone").hidden = cells.some(c => !c.hidden); };
     inp.onkeydown = e => { if (e.key === "Enter") { const c = cells.find(x => !x.hidden); if (c) location.hash = c.getAttribute("href"); } };
@@ -303,7 +279,7 @@
   function renderOnOff(tm, ia, ib) {
     if (!teamOf[tm]) { if (tm) history.replaceState(null, "", "#/onoff"); renderOnOffTeams(); return; }
     const here = () => location.hash.startsWith(`#/onoff/${tm}`);
-    if (!document.getElementById("oo")) app.innerHTML = `<div id="oo"><div class="stub">Loading…</div></div>`;
+    if (!document.getElementById("oo")) app.innerHTML = `<div id="oo"><div class="pg"><div class="side"><div class="sk sk-h"></div></div><div class="main" role="status" aria-label="Loading"><div class="sk sk-t"></div></div></div></div>`;
     ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
@@ -312,15 +288,15 @@
       const url = `#/onoff/${tm}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
-      const top = `<div class="crumbs oo-crumbs"><a href="#/onoff">← All teams</a></div><div class="oo-head"><h1>${esc(teamName(tm))}</h1>${sel.length ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${sel.length ? `<p class="oo-note">${esc(M.season.replace("-", "–"))} · garbage time removed · plus is good</p>` : ""}`;
+      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
+      const top = `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${sel.length ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${sel.length ? `<p class="oo-note">${esc(M.season.replace("-", "–"))} · garbage time removed · plus is good</p>` : ""}`;
       // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
       const wire = () => app.querySelectorAll(".oo-players button").forEach(x => x.onclick = () => {
         const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
         location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: "smooth" }); });
-      if (!a) { app.innerHTML = `<div id="oo">${top}<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>${grid}</div>`; wire(); return; }
+      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top}<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p></div><div class="main">${grid}</div></div>`; wire(); return; }
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
-      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hs(p.id)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
+      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
       const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
@@ -333,10 +309,8 @@
       const [hi, lo] = b ? [st.both, st.neither] : [st.on, st.off], gap = f => hi.net == null || lo.net == null ? null : f(hi) - f(lo);
       const thin = [hi, lo].some(s => Math.min(s.possO, s.possD) < OO_SMALL), dv = f => { const v = gap(f); return `<b class="${cls(v)}">${sg(v)}</b>`; };
       const diff = `<tr class="diff${thin ? " small" : ""}"><td class="l"><b>${b ? "Both − Neither" : "On − Off"}</b>${thin ? `<small class="tp">small sample</small>` : ""}</td><td></td>${[s => s.ortg, s => -s.drtg, s => s.net].map(f => `<td>${dv(f)}</td>`).join("")}${OO_F.map(([f, n]) => `<td class="f" data-l="${n}">${dv(s => s[f])}</td>`).join("")}</tr>`;
-      const th = (l, k, c = "") => `<th class="${c}">${l}${info(OO_TIP[k])}</th>`;
-      app.innerHTML = `<div id="oo">${top}
-        <div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table></div>
-        ${grid}</div>`;
+      const th = (l, k, c = "") => `<th class="${c}">${tl(l, OO_TIP[k])}</th>`;
+      app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top}</div><div class="main"><div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table></div>${grid}</div></div>`;
       wire();
       document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
@@ -344,7 +318,7 @@
 
   // ---------------- about (short; linked from the footer)
   function renderAbout() {
-    app.innerHTML = `<div class="prose"><h1>About NPV</h1>
+    app.innerHTML = `<div class="pg pg-about"><div class="side"><h1>About NPV</h1></div><div class="main prose">
       <p class="lede">NPV (Net Possession Value) is how many points a player adds per 100 possessions compared with a league-average player.</p>
       <p>It's the sum of four factors: how many chances a team gets and how many points it makes from each one, on both ends of the floor. Plus is always good.</p>
       <ul>${PARTS.map(([k, l]) => `<li><b>${l}:</b> ${TIP[k].replace(/^[^:]+: /, "")}</li>`).join("")}</ul>
@@ -352,7 +326,7 @@
       <p><b>How far to trust it.</b> On past seasons it predicted later results better than team averages did (correlation 0.48 against 0.37). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
       <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
-      <p>Garbage time is removed. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p></div>`;
+      <p>Garbage time is removed. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p></div></div>`;
   }
 
   // ---------------- search palette (button, "/" or Cmd/Ctrl+K)
@@ -405,7 +379,7 @@
     else if (page === "about") renderAbout();
     else renderPlayers(arg);
     closePal(); hideTip();
-    if (key !== lastPage) { window.scrollTo(0, 0); app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); }
+    if (key !== lastPage) { window.scrollTo(0, 0); }
     lastPage = key;
     document.title = page === "players" ? "NPV: NBA player impact" : (page === "player" && byId[arg] ? byId[arg].name : page === "about" ? "About" : page === "onoff" ? "On/Off" : "Player") + " · NPV";
   }
