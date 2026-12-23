@@ -45,8 +45,10 @@
   // a label with an explanation: dotted underline, shown on hover, focus or tap
   const tl = (l, t) => t ? `<span class="tl" tabindex="0" data-tip="${esc(t)}" aria-description="${esc(t)}">${l}</span>` : l;
   const logo = (tm, v) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/${v}/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[tm] || tm.toLowerCase()}.png&h=120&w=120`;
-  const hs = id => `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
-  const hsm = (id, w) => `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}`;   // small copies load far faster
+  // players ESPN has no headshot of: a 600 x 436 picture in site/, or the NBA's own
+  const OWN = { "5106708": "photo-5106708.webp", "4997530": "https://cdn.nba.com/headshots/nba/latest/1040x760/1631215.png" };
+  const hs = id => OWN[id] || `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
+  const hsm = (id, w) => OWN[id] || `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}`;   // small copies load far faster
   // Photos and logos are fetched ahead of time and held here, so a page that needs one can show it in its first frame.
   // want(url) asks for one now; later(urls) lines them up in the background, a few at a time. small(id) is the list-size photo.
   const kept = new Map(), queue = []; let busy = 0;
