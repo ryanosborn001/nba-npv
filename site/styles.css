@@ -330,7 +330,8 @@ main { padding-top: 0; padding-bottom: 96px; }
 .players-table tbody tr { cursor: pointer; }
 .players-table .c-rank { width: 44px; }
 .players-table td, .players-table tbody tr:hover td { transition: background-color .12s linear; }
-.players-table td.side-col-cell, .players-table th.side-col-cell { background: transparent; }
+.players-table td.side-col-cell { background: transparent; }
+.players-table th.side-col-cell { background: var(--bg); }
 .sec h2, .stcard h3, .half h3 { margin: 0; }
 .half .big, .tot .big { font-variant-numeric: proportional-nums; line-height: 1; }
 .h-f { display: grid; grid-template-columns: 1fr 1fr; }
