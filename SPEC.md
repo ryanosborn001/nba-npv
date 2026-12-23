@@ -60,14 +60,14 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 
 - **Teammates and opponents:** the Eff parts come from a ridge regression on lineup stints (every player's offence and defence at once).
   - The Poss parts are two regressions, turnovers and rebounds, each with its own strength (six-factor style).
-  - Strength is the cross-validated value, and the box-score profile counts at 70% of its fitted size (both set by backtest).
+  - Strength is 70% of the cross-validated value and the box-score profile counts at 40% of its fitted size, so ratings lean on this season's lineup results (backtest cost and gains noted in `R/06_eff.R`).
   - Players on bad teams still have room to prove themselves.
 - **Priors:** each player starts from a prior built from **this season's box score**, before the lineup data takes over.
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
   - Each factor's prior uses box-score rates chosen for that factor, plus position, usage or playing time. The full list is in the README, section 4.
 - **This season and last, with time decay:** last season's chances are in the regressions at 20% weight each, to lean on this season (about 65% of a regular's data in late December, over 80% by April). They help separate current teammates because last season's lineups differed.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
-- **Spread:** no widening step is applied at the cross-validated strength. No calibration to team results.
+- **Spread:** no widening step is applied at this strength. No calibration to team results.
 - **Opponent strength:** built in, because the regression includes the opposing five.
 - **Shooting luck:**
   - Opponents' free-throw % is treated as pure luck (no credit or blame to defenders).
