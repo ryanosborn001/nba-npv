@@ -25,7 +25,7 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 
 ## Data
 
-- **Source:** ESPN's public play-by-play (the `summary` endpoint the wins model already uses). One download per game, cached, with new games only each day.
+- **Source:** ESPN's public play-by-play (the `summary` endpoint the wins model already uses). Cached: new games are downloaded each day, and the past week's games are re-checked for ESPN corrections.
 - **Checked on a real game (21 Dec 2026).** ESPN has:
   - every shot (with court coordinates), make or miss, and the assister;
   - offensive and defensive rebounds, including team rebounds;

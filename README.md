@@ -109,7 +109,7 @@ This installs a `launchd` job that runs `scripts/run_daily.sh` every evening at 
 ```
 run_pipeline.R             the one command
 config.yml                 season, garbage-time rule, paths, publish switch
-R/01_fetch_pbp.R           ESPN schedules and game summaries (cached, one download per game)
+R/01_fetch_pbp.R           ESPN schedules and game summaries (cached; the past week's games are re-checked nightly for ESPN corrections)
 R/02_parse.R               plays and box scores
 R/03_lineups_chances.R     the ten players on court, chances
 R/04_build_games.R         per-game cache, season tables
