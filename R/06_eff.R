@@ -29,15 +29,15 @@
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
-# STAGE1_MULT was set by backtest (22 Dec 2026). PRIOR_MULT, FINAL_MULT and PREV_W were moved on 23 Dec 2026 (from .7, 1, .4) so that
-# ratings come mostly from what happened with a player on court this season. Over eight past seasons, share of the differences
-# between regulars that came from: this season's lineup results 29% -> 56%, stats profile 54% -> 30%, last season 17% -> 15% (December).
-# Predicting later games: correlation .429 -> .425 from December, .479 -> .483 from late January. Within-game lineup test: about
-# an eighth worse. Using this season only (PREV_W 0) was clearly worse, .41: teammates can't be told apart.
+# Weights set 23 Dec 2026 by a same-season backtest: rate players on part of a season, then check the ratings against that season's
+# other games (168 combinations, 2018-19 to 2025-26). PRIOR_MULT .7 beat .4 in 7 of 8 seasons with a third of the games known and
+# in 8 of 8 with 80% known, and separated teammates better: the profile is this season's box score, so it is this season's evidence.
+# PREV_W .6 was a little more accurate still, but made last season a quarter of a December rating; .2 keeps it to about 9%
+# (3% by the end). PREV_W 0 was clearly worse in December: teammates can't be told apart.
 STAGE1_MULT <- 0.05          # step 1 uses a twentieth of the cross-validated penalty
 FINAL_MULT <- 0.7            # step 3 strength relative to cross-validated: below 1 = lineup results move a player further from his prior
 FINAL_MULT_DEF <- 0.7
-PRIOR_MULT <- 0.4            # how far the box-score profile moves a player's prior from average (1 = as far as it was fitted)
+PRIOR_MULT <- 0.7            # how far the box-score profile moves a player's prior from average (1 = as far as it was fitted)
 PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season
 PREV_MAX <- 0.3              # most weight last season can have in a prior (player with no minutes yet)
 PREV_OFF <- 600              # possessions this season at which last season drops out of the prior entirely

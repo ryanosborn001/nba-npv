@@ -48,7 +48,7 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
   - D-Eff: block % (per opponent two-point try), shooting fouls committed.
   - D-Poss: defensive rebound %, steals, blocks his team recovers.
 - **Replacement level** until the box score earns trust: about half box score at 1,000 possessions, 80% at 2,000. A hot month in 300 possessions can't put a bench player in the top ten.
-- **The profile counts at 40%** of what a straight fit gives it (`PRIOR_MULT`), so lineup results have more say.
+- **The profile counts at 70%** of what a straight fit gives it (`PRIOR_MULT`), so lineup results have more say. Chosen by rating players on part of a season and checking against that season's other games, over eight seasons.
 - **This season and last, with time decay.** Each of last season's chances (1,230 games of 2025–26 play-by-play) counts 20% of one this season. Last season's lineups had different teammates, which helps separate players who share the floor now. For a regular, this season is about 65% of the data in late December and over 80% by April.
 - **Strength of the pull** is 70% of the cross-validated one, so this season's lineup results move a player further from his starting estimate.
 

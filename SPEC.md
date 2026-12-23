@@ -60,7 +60,7 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 
 - **Teammates and opponents:** the Eff parts come from a ridge regression on lineup stints (every player's offence and defence at once).
   - The Poss parts are two regressions, turnovers and rebounds, each with its own strength (six-factor style).
-  - Strength is 70% of the cross-validated value and the box-score profile counts at 40% of its fitted size, so ratings lean on this season's lineup results (backtest cost and gains noted in `R/06_eff.R`).
+  - Strength is 70% of the cross-validated value and the box-score profile counts at 70% of its fitted size (chosen by same-season backtest, noted in `R/06_eff.R`).
   - Players on bad teams still have room to prove themselves.
 - **Priors:** each player starts from a prior built from **this season's box score**, before the lineup data takes over.
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
