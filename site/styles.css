@@ -590,10 +590,11 @@ tr.gliding td { background: var(--bg) !important; }
 /* the photo is matched by height at both ends, so the face stays one size as its frame changes shape */
 [data-way="in"]::view-transition-old(carried) { object-fit: contain; }
 [data-way="in"]::view-transition-new(carried) { object-fit: cover; }
+/* light/dark: the page fades as one picture, so nothing changes colour early or late */
+:root[data-recolour], :root[data-recolour] *, :root[data-recolour] *::before, :root[data-recolour] *::after { transition: none !important; }
+:root[data-recolour] * { view-transition-name: none !important; }
 [data-vt="theme"]::view-transition-old(root) { animation: none; }
-[data-vt="theme"]::view-transition-new(root) { animation: vt-fade-in .42s linear both; }
-[data-vt="theme"]::view-transition-new(topbar) { animation: vt-fade-in .42s linear both; }
-[data-vt="theme"]::view-transition-old(topbar) { display: block; animation: none; }
+[data-vt="theme"]::view-transition-new(root) { animation: vt-fade-in .32s linear both; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(12px); } }
 @keyframes vt-fade-in { from { opacity: 0; } }

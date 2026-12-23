@@ -135,10 +135,14 @@
   window.addEventListener("scroll", hideTip, { passive: true });
 
   // theme, top bar, menu
+  let recolour = null;
   document.getElementById("theme").onclick = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     const flip = () => { document.documentElement.dataset.theme = t; };
-    if (document.startViewTransition && !calm.matches) { document.documentElement.dataset.vt = "theme"; const v = document.startViewTransition(flip); v.ready.catch(() => {}); v.finished.finally(() => { delete document.documentElement.dataset.vt; }); } else flip();
+    // one fade of the whole page: every element's own colour transition is off while it runs (styles.css, data-recolour)
+    const root = document.documentElement, turn = recolour = {}, done = () => { if (recolour !== turn) return; delete root.dataset.recolour; if (root.dataset.vt === "theme") delete root.dataset.vt; };
+    root.dataset.recolour = "";
+    if (document.startViewTransition && !calm.matches) { root.dataset.vt = "theme"; const v = document.startViewTransition(flip); v.ready.catch(() => {}); v.finished.finally(done); } else { flip(); requestAnimationFrame(() => requestAnimationFrame(done)); }
     try { localStorage.setItem("npv-theme", t); } catch (e) { /* private browsing */ }
   };
 
