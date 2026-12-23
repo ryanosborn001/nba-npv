@@ -29,8 +29,10 @@
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
-# STAGE1_MULT, FINAL_MULT, PRIOR_MULT and PREV_W were set by backtest (22 Dec 2026): chosen on 2018-19 to 2020-21, then
-# checked on 2021-22 to 2025-26, where they beat the old values (.25, 2, 1, .15) in all 14 tests of later games.
+# STAGE1_MULT, FINAL_MULT and PRIOR_MULT were set by backtest (22 Dec 2026), with PREV_W at .5: chosen on 2018-19 to 2020-21,
+# then checked on 2021-22 to 2025-26, where they beat the old values (.25, 2, 1, .15) in all 14 tests of later games.
+# PREV_W was lowered to .4 on 23 Dec 2026 by choice, to lean more on this season. Backtest cost: very slightly less accurate
+# (correlation with later games .432 against .434 in December, .482 for both in late January); .3 and .2 lose more.
 STAGE1_MULT <- 0.05          # step 1 uses a twentieth of the cross-validated penalty
 FINAL_MULT <- 1              # step 3 strength relative to cross-validated: 1 = the strength that best predicts unseen games
 FINAL_MULT_DEF <- 1
@@ -44,10 +46,10 @@ SHOT_K <- 800                # true-shot attempts before a player's shooting abo
 PRIOR_K <- 1000              # possessions before the box-score prior counts half; the rest is replacement level
 REPL_PRIOR_POSS <- 400       # replacement level = what players under this many possessions are worth
 THREE_LUCK <- 0.5            # share of opponents' 3-point shooting above/below league rate treated as luck (D-Eff)
-PREV_W <- 0.5                # a last-season chance counts half of one this season in the lineup regressions. Last
+PREV_W <- 0.4                # a last-season chance counts 40% of one this season in the lineup regressions. Last
                              # season's lineups had different teammates, which is what lets the model separate
-                             # players who share the floor now. For a regular, this season is a bit under half of
-                             # the data in late December and about two thirds by April.
+                             # players who share the floor now. For a regular, this season is about half of
+                             # the data in late December and about 70% by April.
 
 eff_rows <- function(C, E, Esc) {
   S <- C[garbage == FALSE & end_type %in% c("make", "miss_dreb", "miss_oreb")]
