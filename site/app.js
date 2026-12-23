@@ -259,8 +259,18 @@
   const OO_F = [["oEff", "O-Eff", "oe"], ["oPoss", "O-Poss", "op"], ["dEff", "D-Eff", "de"], ["dPoss", "D-Poss", "dp"]];
   const ooLoads = {};
   const ooScript = src => ooLoads[src] || (ooLoads[src] = new Promise((ok, no) => {
-    const el = document.createElement("script"); el.src = src + VQ; el.onload = ok; el.onerror = () => { delete ooLoads[src]; el.remove(); no(new Error(src)); }; document.head.appendChild(el); }));
-  const ooLoad = tm => Promise.all([ooScript("onoff_calc.js"), ooScript("onoff/index.js")]).then(() => ooScript(`onoff/${tm}.js`));
+    const el = document.createElement("script"); el.async = false; el.src = src + VQ; el.onload = ok; el.onerror = () => { delete ooLoads[src]; el.remove(); no(new Error(src)); }; document.head.appendChild(el); }));
+  // the files download together and run in this order
+  const ooReady = new Set(), ooLoad = tm => Promise.all(["onoff_calc.js", "onoff/index.js", `onoff/${tm}.js`].map(ooScript)).then(() => { ooReady.add(tm); });
+  // fetch a team before it's opened: its numbers, and with photos = true its headshots too
+  const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => { new Image().src = hsm(p.id, 200); }); }).catch(() => { /* it's tried again when the team is opened */ });
+  // while someone is choosing a team, quietly fetch every team's numbers (about 9 KB each)
+  let ooAll = false;
+  function ooWarmAll() {
+    if (ooAll || (navigator.connection && navigator.connection.saveData)) return; ooAll = true;
+    const idle = window.requestIdleCallback || (f => setTimeout(f, 200));
+    idle(() => D.teams.reduce((q, t) => q.then(() => ooWarm(t.tm)), Promise.resolve()));
+  }
   const surname = n => { const w = n.split(" "); return w.length > 2 && /^(jr\.?|sr\.?|i{2,3}|iv|v)$/i.test(w[w.length - 1]) ? w.slice(-2).join(" ") : w.slice(1).join(" ") || n; };
 
   // #/onoff = pick a team, #/onoff/<team> = pick players, then #/onoff/<team>/<player>[/<player>] = the results for one player or two
@@ -273,11 +283,15 @@
     const inp = document.getElementById("oofind"), cells = [...app.querySelectorAll(".oo-teams a")];
     inp.oninput = () => { const t = fold(inp.value.trim()); cells.forEach(c => { c.hidden = !c.dataset.n.includes(t); }); document.getElementById("oonone").hidden = cells.some(c => !c.hidden); };
     inp.onkeydown = e => { if (e.key === "Enter") { const c = cells.find(x => !x.hidden); if (c) location.hash = c.getAttribute("href"); } };
+    cells.forEach(c => ["pointerenter", "focus", "touchstart"].forEach(ev => c.addEventListener(ev, () => ooWarm(c.hash.split("/")[2], true), { once: true, passive: true })));
+    ooWarmAll();
   }
   function renderOnOff(tm, ia, ib) {
     if (!teamOf[tm]) { if (tm) history.replaceState(null, "", "#/onoff"); renderOnOffTeams(); return; }
     const here = () => location.hash.startsWith(`#/onoff/${tm}`);
-    if (!document.getElementById("oo")) app.innerHTML = `<div id="oo"><div class="pg"><div class="side"><div class="sk sk-h"></div></div><div class="main" role="status" aria-label="Loading"><div class="sk sk-t"></div></div></div></div>`;
+    const top = picked => `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${picked ? `<p class="oo-note">${esc(M.season.replace("-", "–"))} · garbage time removed · plus is good</p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
+    // not fetched yet: show the team's heading straight away, the players follow
+    if (!ooReady.has(tm)) app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`;
     ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
@@ -286,13 +300,14 @@
       const url = `#/onoff/${tm}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
-      const top = `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${sel.length ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${sel.length ? `<p class="oo-note">${esc(M.season.replace("-", "–"))} · garbage time removed · plus is good</p>` : ""}`;
+      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onload="this.classList.add('in')" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
       // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
-      const wire = () => app.querySelectorAll(".oo-players button").forEach(x => x.onclick = () => {
+      // photos already on screen are kept, so they don't blink when the page redraws
+      const pics = new Map([...app.querySelectorAll(".oo-players button")].map(x => [x.dataset.id, x.querySelector(".pic")]));
+      const wire = () => app.querySelectorAll(".oo-players button").forEach(x => { if (pics.has(x.dataset.id)) x.querySelector(".pic").replaceWith(pics.get(x.dataset.id)); x.onclick = () => {
         const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
-        location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: "smooth" }); });
-      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top}<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p></div><div class="main">${grid}</div></div>`; wire(); return; }
+        location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: "smooth" }); }; });
+      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); return; }
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
@@ -308,7 +323,7 @@
       const thin = [hi, lo].some(s => Math.min(s.possO, s.possD) < OO_SMALL), dv = f => { const v = gap(f); return `<b class="${cls(v)}">${sg(v)}</b>`; };
       const diff = `<tr class="diff${thin ? " small" : ""}"><td class="l"><b>${b ? "Both − Neither" : "On − Off"}</b>${thin ? `<small class="tp">small sample</small>` : ""}</td><td></td>${[s => s.ortg, s => -s.drtg, s => s.net].map(f => `<td>${dv(f)}</td>`).join("")}${OO_F.map(([f, n]) => `<td class="f" data-l="${n}">${dv(s => s[f])}</td>`).join("")}</tr>`;
       const th = (l, k, c = "") => `<th class="${c}">${tl(l, OO_TIP[k])}</th>`;
-      app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top}</div><div class="main"><div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table></div>${grid}</div></div>`;
+      app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(1)}</div><div class="main"><div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table></div>${grid}</div></div>`;
       wire();
       document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
