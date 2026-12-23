@@ -28,7 +28,23 @@
   const logo = (tm, v) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/${v}/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[tm] || tm.toLowerCase()}.png&h=120&w=120`;
   const hs = id => `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
   const hsm = (id, w) => `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}`;   // small copies load far faster
-  const av = (p, lg) => `<span class="av${lg ? " lg" : ""}"><img src="${hsm(p.id, 144)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  // Photos and logos are fetched ahead of time and held here, so a page that needs one can show it in its first frame.
+  // want(url) asks for one now; later(urls) lines them up in the background, a few at a time. small(id) is the list-size photo.
+  const kept = new Map(), queue = []; let busy = 0;
+  const want = u => { let im = kept.get(u); if (!im) { im = new Image(); im.decoding = "sync"; im.src = u; kept.set(u, im); } return im; };
+  const ready = u => { const im = kept.get(u); return !!im && im.complete && im.naturalWidth > 0; };
+  function pump() {
+    while (busy < 8 && queue.length) {
+      const u = queue.shift(); if (kept.has(u)) continue;
+      const im = want(u), next = () => { busy--; pump(); }; busy++; im.addEventListener("load", next, { once: true }); im.addEventListener("error", next, { once: true });
+    }
+  }
+  const thrifty = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType || "")); };   // slow or metered: only fetch what's on screen
+  const later = us => { if (!thrifty()) { queue.push(...us); pump(); } };
+  const small = id => hsm(id, 144);
+  const av = (p, lg) => `<span class="av${lg ? " lg" : ""}"><img src="${small(p.id)}" alt="" decoding="sync" onerror="this.remove()"></span>`;
+  // a bigger photo: until it has arrived the small one stands in, so the space is never blank
+  const photo = (id, u, alt = "") => `${ready(u) ? "" : `<img class="lo" src="${small(id)}" alt="" decoding="sync" onerror="this.remove()">`}<img src="${u}" alt="${esc(alt)}" decoding="sync" onload="const b=this.previousElementSibling;if(b)b.remove()" onerror="this.remove()">`;
   const ARW = `<svg class="arw" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg>`;
 
   const TIP = {
@@ -148,7 +164,7 @@
       </div>
       </div><div class="main">${banners()}<div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="pbody"></tbody></table></div>
       <div id="pmore"></div></div></div>`;
-    DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); };
+    DDH.team = v => { L.team = v; L.shown = 50; renderPlayers(); app.querySelectorAll(".pcell img").forEach(x => want(x.src)); };
     DDH.view = v => { L.mode = v; renderPlayers(); };
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
@@ -195,6 +211,8 @@
     document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${MIN_POSS}+ possessions`;
     document.getElementById("pmore").innerHTML = rows.length > L.shown ? `<button type="button" class="btn ghost more" id="more">Show ${Math.min(50, rows.length - L.shown)} more</button>` : "";
     document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
+    // pointing at a player fetches his profile photo
+    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) want(hs(tr.dataset.id)); };
     const more = document.getElementById("more"); if (more) more.onclick = () => { L.shown += 50; fillPlayers(); };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers();
@@ -230,7 +248,7 @@
       return `<div><dt>${tl(l, t)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
     app.innerHTML = `<div class="pg pg-player" style="${teamInk(p.tm)}"><div class="side">
         <div class="crumbs"><a href="#/players">Back to all players</a></div>
-        <div class="hero"><div class="shot"><img src="${hs(p.id)}" alt="${esc(p.name)}" onerror="this.parentNode.classList.add('none');this.remove()"></div>
+        <div class="hero"><div class="shot">${photo(p.id, hs(p.id), p.name)}</div>
           <div class="who"><h1>${esc(p.name)}</h1><p class="sub"><a href="#/onoff/${p.tm}">${esc(teamName(p.tm))}</a><span>${p.g} games</span><span>${p.poss.toLocaleString()} possessions</span></p>
             ${r ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
             <a class="btn" href="#/onoff/${p.tm}/${p.id}">See his On/Off</a></div>
@@ -263,14 +281,10 @@
   // the files download together and run in this order
   const ooReady = new Set(), ooLoad = tm => Promise.all(["onoff_calc.js", "onoff/index.js", `onoff/${tm}.js`].map(ooScript)).then(() => { ooReady.add(tm); });
   // fetch a team before it's opened: its numbers, and with photos = true its headshots too
-  const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => { new Image().src = hsm(p.id, 200); }); }).catch(() => { /* it's tried again when the team is opened */ });
-  // while someone is choosing a team, quietly fetch every team's numbers (about 9 KB each)
-  let ooAll = false;
-  function ooWarmAll() {
-    if (ooAll || (navigator.connection && navigator.connection.saveData)) return; ooAll = true;
-    const idle = window.requestIdleCallback || (f => setTimeout(f, 200));
-    idle(() => D.teams.reduce((q, t) => q.then(() => ooWarm(t.tm)), Promise.resolve()));
-  }
+  const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => want(hsm(p.id, 200))); }).catch(() => { /* it's tried again when the team is opened */ });
+  // every team's numbers, about 9 KB each
+  let ooAll = null;
+  const ooWarmAll = () => ooAll || (thrifty() ? Promise.resolve() : ooAll = D.teams.reduce((q, t) => q.then(() => ooWarm(t.tm)), Promise.resolve()));
   const surname = n => { const w = n.split(" "); return w.length > 2 && /^(jr\.?|sr\.?|i{2,3}|iv|v)$/i.test(w[w.length - 1]) ? w.slice(-2).join(" ") : w.slice(1).join(" ") || n; };
 
   // #/onoff = pick a team, #/onoff/<team> = pick players, then #/onoff/<team>/<player>[/<player>] = the results for one player or two
@@ -278,7 +292,7 @@
     const T = D.teams.slice().sort((x, y) => (x.city + x.name).localeCompare(y.city + y.name));
     app.innerHTML = `<div class="pg pg-teams"><div class="side"><div class="oo-head"><h1>On/Off</h1><label class="field"><span class="sr-only">Find a team</span>${LENS}<input class="input" id="oofind" type="search" placeholder="Find a team" autocomplete="off"></label></div>
       <p class="oo-sub">How a team does with a player, or two teammates, on and off the floor. Pick a team.</p></div><div class="main">
-      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}" style="--team:${t.color}"><span class="tlogo">${["500", "500-dark"].map((v, i) => `<img class="${i ? "dk" : "lt"}" src="${logo(t.tm, v)}" alt="" loading="lazy" width="52" height="52">`).join("")}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span>${ARW}</a>`).join("")}</div>
+      <div class="oo-teams">${T.map(t => `<a href="#/onoff/${t.tm}" data-n="${esc(fold(`${t.city} ${t.name} ${t.tm}`))}" style="--team:${t.color}"><span class="tlogo">${["500", "500-dark"].map((v, i) => `<img class="${i ? "dk" : "lt"}" src="${logo(t.tm, v)}" alt="" decoding="sync" width="52" height="52">`).join("")}</span><span class="t"><small>${esc(t.city)}</small><b>${esc(t.name)}</b></span>${ARW}</a>`).join("")}</div>
       <p class="stub" id="oonone" hidden>No teams match.</p></div></div>`;
     const inp = document.getElementById("oofind"), cells = [...app.querySelectorAll(".oo-teams a")];
     inp.oninput = () => { const t = fold(inp.value.trim()); cells.forEach(c => { c.hidden = !c.dataset.n.includes(t); }); document.getElementById("oonone").hidden = cells.some(c => !c.hidden); };
@@ -300,7 +314,7 @@
       const url = `#/onoff/${tm}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onload="this.classList.add('in')" onerror="this.remove()"></span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
+      const grid = `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${teamOf[tm].color}">${photo(p.id, hsm(p.id, 200))}</span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
       // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
       // photos already on screen are kept, so they don't blink when the page redraws
       const pics = new Map([...app.querySelectorAll(".oo-players button")].map(x => [x.dataset.id, x.querySelector(".pic")]));
@@ -309,7 +323,7 @@
         location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) window.scrollTo({ top: 0, behavior: "smooth" }); }; });
       if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); return; }
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
-      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}"><img src="${hsm(p.id, 200)}" alt="" onerror="this.remove()"></span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
+      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
       const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
@@ -399,4 +413,15 @@
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
   window.addEventListener("hashchange", route);
   route();
+
+  // once the first page is up, get everything else ready in the background: the list's photos, team logos, then On/Off
+  function warm() {
+    const dark = document.documentElement.dataset.theme === "dark", ids = D.players.filter(p => p.poss >= MIN_POSS).sort((a, b) => b.npv - a.npv).map(p => p.id);
+    later(ids.slice(0, 50).map(small));
+    later(D.teams.map(t => logo(t.tm, dark ? "500-dark" : "500")));
+    later(ids.slice(50).map(small));
+    ooWarmAll();
+  }
+  const soon = () => (window.requestIdleCallback || (f => setTimeout(f, 150)))(warm);
+  if (document.readyState === "complete") soon(); else window.addEventListener("load", soon, { once: true });
 })();
