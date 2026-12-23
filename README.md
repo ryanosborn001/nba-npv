@@ -128,6 +128,7 @@ R/16_recent.R              last 10 / 15 / 20 games ratings (not on the site at t
 R/17_onoff.R               lineup results per team for the On/Off page
 R/18_profile.R             season stats for the player pages, with percentiles by position
 R/19_positions.R           guard, forward or centre: ESPN's label, corrected by hand in positions.csv
+R/20_rosters.R            each player's current team from ESPN's rosters, nightly (the site's team label only; ratings and On/Off are untouched)
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)

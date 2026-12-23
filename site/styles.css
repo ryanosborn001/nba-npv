@@ -521,3 +521,115 @@ main { padding-top: 0; padding-bottom: 96px; }
   :root .stcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 }
 :root .hero :focus-visible { outline-color: #fff; }
+
+/* ---------- motion ---------- */
+/* one curve everywhere: quick to answer, long soft landing */
+.topbar { transition: transform .42s var(--e), background-color .35s var(--ease); view-transition-name: topbar; }
+.bar-up .topbar { transform: translateY(-100%); }
+@media (min-width: 961px) { :root .players-table th { transition: top .42s var(--e), color .2s; } :root.bar-up .players-table th { top: 0; } }
+.nav { position: relative; }
+:root .nav a[aria-current="page"] { border-color: transparent; }
+.nav a { transition: color .25s; }
+.nav-ink { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: var(--ink); transform-origin: 0 0; opacity: 0; transition: transform .5s var(--e), opacity .25s; pointer-events: none; }
+/* buttons give a little under the finger */
+.btn, .iconbtn, .yr, .dd-btn, .seg button, .oo-players .pic { transition: transform .35s var(--e), background-color .22s, color .22s, border-color .22s, opacity .22s, box-shadow .3s var(--e); }
+.btn:active, .dd-btn:active { transform: scale(.97); }
+.iconbtn:active, .yr:active { transform: scale(.9); }
+.oo-players button:active .pic { transform: scale(.94); }
+.btn:active, .iconbtn:active, .yr:active, .dd-btn:active, .oo-players button:active .pic { transition-duration: .1s; }
+.oo-players .pic img { transition: transform .6s var(--e); }
+.iconbtn svg { transition: transform .5s var(--e); }
+@media (hover: hover) {
+  .oo-players button:hover .pic img { transform: scale(1.24) translateY(7%); }
+  #theme:hover svg { transform: rotate(28deg); }
+  /* point at a team and the rest step back */
+  .oo-teams a { transition: opacity .35s var(--e); }
+  .oo-teams:hover a:not(:hover) { opacity: .42; }
+  .oo-teams .tlogo img { transition: transform .5s var(--e); }
+  .oo-teams a:hover .tlogo img { transform: scale(1.08); }
+}
+.players-table td, .players-table tbody tr:hover td { transition: background-color .25s; }
+tr.gliding { position: relative; }
+tr.gliding td { background: var(--bg) !important; }
+.oo-teams a.gliding { position: relative; }
+/* menus and search open from where they belong and leave faster than they came */
+.dd-menu { transform: translateY(-8px) scale(.97); transition: opacity .14s, transform .18s var(--e), visibility .14s; }
+.dd.open .dd-menu { transition: opacity .22s, transform .36s var(--e), visibility 0s; }
+.dd-menu button { transition: background-color .15s; }
+.dd-menu button .ck { transition: opacity .2s; }
+.dd-btn svg { transition: transform .36s var(--e); }
+.palette { transition: opacity .18s, visibility .18s; }
+.palette-box { transform: translateY(-14px) scale(.975); transition: transform .2s var(--e); }
+.palette.open { transition-duration: .26s, 0s; }
+.palette.open .palette-box { transition-duration: .46s; }
+.opt-row { transition: background-color .15s; }
+/* between pages: the old one clears out quickly, the new one eases in, the clicked photo or logo makes the trip */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-old(root) { animation: vt-out .11s linear both; }
+::view-transition-new(root) { animation: vt-in .42s cubic-bezier(.16, 1, .3, 1) .09s both; }
+::view-transition-old(topbar) { display: none; }
+::view-transition-new(topbar) { animation: none; }
+::view-transition-group(topbar) { z-index: 10; }
+::view-transition-group(carried) { z-index: 5; animation-duration: .58s; }
+::view-transition-image-pair(carried) { isolation: isolate; }
+::view-transition-old(carried), ::view-transition-new(carried) { width: 100%; height: 100%; overflow: clip; }
+::view-transition-old(carried) { object-fit: cover; animation: vt-fade-out .26s linear .06s both; }
+::view-transition-new(carried) { object-fit: contain; animation: vt-fade-in .22s linear both; }
+/* picking players on On/Off: the results open up and the faces below slide down to make room */
+.pg-oo .oo-players { view-transition-name: oo-grid; }
+.pg-oo .oo-card2 { view-transition-name: oo-card; }
+::view-transition-old(oo-grid), ::view-transition-new(oo-grid), ::view-transition-old(oo-card), ::view-transition-new(oo-card) { height: auto; width: 100%; }
+::view-transition-group(oo-card) { overflow: clip; }
+::view-transition-old(oo-card), ::view-transition-old(oo-grid) { animation: vt-fade-out .2s linear both; }
+::view-transition-new(oo-card), ::view-transition-new(oo-grid) { animation: vt-fade-in .3s linear both; }
+[data-vt="pick"]::view-transition-old(root) { animation: none; }
+[data-vt="pick"]::view-transition-new(root) { animation: vt-fade-in .25s linear both; }
+[data-vt="pick"]::view-transition-old(oo-grid) { display: none; }
+[data-vt="pick"]::view-transition-new(oo-grid) { animation: none; }
+/* the photo is matched by height at both ends, so the face stays one size as its frame changes shape */
+[data-way="in"]::view-transition-old(carried) { object-fit: contain; }
+[data-way="in"]::view-transition-new(carried) { object-fit: cover; }
+[data-vt="theme"]::view-transition-old(root) { animation: none; }
+[data-vt="theme"]::view-transition-new(root) { animation: vt-fade-in .42s linear both; }
+[data-vt="theme"]::view-transition-new(topbar) { animation: vt-fade-in .42s linear both; }
+[data-vt="theme"]::view-transition-old(topbar) { display: block; animation: none; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+/* less movement for anyone who has asked for it: plain short fades only */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: opacity, color, background-color, border-color, visibility !important; transition-duration: .15s !important; transition: opacity .15s, color .15s, background-color .15s, border-color .15s, visibility .15s !important; }
+  ::view-transition-group(*) { animation: none !important; }
+  ::view-transition-old(*) { animation: vt-fade-out .12s linear both !important; }
+  ::view-transition-new(*) { animation: vt-fade-in .15s linear both !important; }
+}
+[data-vt="open"]::view-transition-new(oo-grid), [data-vt="page"]::view-transition-new(oo-grid), [data-vt="page"]::view-transition-new(oo-card), [data-vt="open"]::view-transition-new(oo-card) { animation: vt-in .46s cubic-bezier(.16, 1, .3, 1) .12s both; }
+/* who made it */
+.prose .by { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line-strong); color: var(--ink-2); }
+
+/* ---------- choosing a team ---------- */
+.tmk { display: inline-grid; place-items: center; flex: none; }
+.tmk img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tmk .dk, [data-theme="dark"] .tmk .lt { display: none; }
+[data-theme="dark"] .tmk .dk { display: block; }
+/* A: every team at once in a panel */
+.tgrid .cur { display: inline-flex; align-items: center; gap: 7px; }
+.tgrid .cur .tmk { width: 20px; height: 20px; }
+.tgrid.has .dd-btn { padding-right: 36px; border-color: var(--ink); }
+.tgrid.has .chev, .tclear { display: none; }
+.tgrid.has .tclear { display: grid; place-items: center; position: absolute; right: 1px; top: 1px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--ink-2); cursor: pointer; transition: color .2s, background-color .2s; }
+.tgrid.has .tclear:hover { color: var(--ink); background: var(--soft); }
+.tgrid .dd-menu { right: 0; left: auto; transform-origin: top right; width: 408px; max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 8px; border-radius: 12px; }
+.tgrid .dd-menu button { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 0 6px; border-radius: 8px; }
+.tgrid .dd-menu .tmk { width: 34px; height: 34px; transition: transform .35s var(--e); }
+.tgrid .dd-menu small { font-size: 11px; line-height: 1.2; color: var(--ink-2); }
+.tgrid .dd-menu .every { grid-column: 1 / -1; font-size: 13.5px; padding: 9px 0; }
+.tgrid .dd-menu button[aria-selected="true"] { background: var(--soft-2); }
+.tgrid .dd-menu button[aria-selected="true"] small { color: var(--ink); }
+@media (hover: hover) { .tgrid .dd-menu button:hover .tmk { transform: scale(1.12); } }
+@media (max-width: 760px) { .tgrid .dd-menu button { padding: 5px 0 4px; gap: 2px; } .tgrid .dd-menu .tmk { width: 30px; height: 30px; } .tgrid .dd-menu .every { padding: 7px 0; } .tgrid .dd-menu { left: 0; right: auto; transform-origin: top left; width: min(408px, calc(100vw - 32px)); } }
+/* holds the column widths steady while the list fills in */
+#psize td { height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border: 0 !important; line-height: 0; }
+#psize td > div { height: 0; overflow: hidden; visibility: hidden; }
