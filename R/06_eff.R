@@ -29,14 +29,15 @@
 
 suppressPackageStartupMessages({ library(glmnet); library(Matrix) })
 
-# STAGE1_MULT, FINAL_MULT and PRIOR_MULT were set by backtest (22 Dec 2026), with PREV_W at .5: chosen on 2018-19 to 2020-21,
-# then checked on 2021-22 to 2025-26, where they beat the old values (.25, 2, 1, .15) in all 14 tests of later games.
-# PREV_W was lowered to .4 on 23 Dec 2026 by choice, to lean more on this season. Backtest cost: very slightly less accurate
-# (correlation with later games .432 against .434 in December, .482 for both in late January); .3 and .2 lose more.
+# STAGE1_MULT was set by backtest (22 Dec 2026). PRIOR_MULT, FINAL_MULT and PREV_W were moved on 23 Dec 2026 (from .7, 1, .4) so that
+# ratings come mostly from what happened with a player on court this season. Over eight past seasons, share of the differences
+# between regulars that came from: this season's lineup results 29% -> 56%, stats profile 54% -> 30%, last season 17% -> 15% (December).
+# Predicting later games: correlation .429 -> .425 from December, .479 -> .483 from late January. Within-game lineup test: about
+# an eighth worse. Using this season only (PREV_W 0) was clearly worse, .41: teammates can't be told apart.
 STAGE1_MULT <- 0.05          # step 1 uses a twentieth of the cross-validated penalty
-FINAL_MULT <- 1              # step 3 strength relative to cross-validated: 1 = the strength that best predicts unseen games
-FINAL_MULT_DEF <- 1
-PRIOR_MULT <- 0.7            # how far the box-score profile moves a player's prior from average (1 = as far as it was fitted)
+FINAL_MULT <- 0.7            # step 3 strength relative to cross-validated: below 1 = lineup results move a player further from his prior
+FINAL_MULT_DEF <- 0.7
+PRIOR_MULT <- 0.4            # how far the box-score profile moves a player's prior from average (1 = as far as it was fitted)
 PREV_DISCOUNT <- 0.5         # a possession last season counts half as much as one this season
 PREV_MAX <- 0.3              # most weight last season can have in a prior (player with no minutes yet)
 PREV_OFF <- 600              # possessions this season at which last season drops out of the prior entirely
@@ -46,10 +47,10 @@ SHOT_K <- 800                # true-shot attempts before a player's shooting abo
 PRIOR_K <- 1000              # possessions before the box-score prior counts half; the rest is replacement level
 REPL_PRIOR_POSS <- 400       # replacement level = what players under this many possessions are worth
 THREE_LUCK <- 0.5            # share of opponents' 3-point shooting above/below league rate treated as luck (D-Eff)
-PREV_W <- 0.4                # a last-season chance counts 40% of one this season in the lineup regressions. Last
+PREV_W <- 0.2                # a last-season chance counts a fifth of one this season in the lineup regressions. Last
                              # season's lineups had different teammates, which is what lets the model separate
-                             # players who share the floor now. For a regular, this season is about half of
-                             # the data in late December and about 70% by April.
+                             # players who share the floor now. For a regular, this season is about 65% of
+                             # the data in late December and over 80% by April.
 
 eff_rows <- function(C, E, Esc) {
   S <- C[garbage == FALSE & end_type %in% c("make", "miss_dreb", "miss_oreb")]
