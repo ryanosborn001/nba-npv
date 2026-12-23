@@ -481,10 +481,10 @@
     const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
     const kind = same ? "pick" : tm || (id && A.p !== B.p) ? "open" : "page", tag = (el, n) => { if (el) el.style.viewTransitionName = n; return el; };
     const from = calm.matches || !(id || tm) || (A.p === B.p && !same && !tm) ? null : tag(spot(A, id, tm), "carried"); let to = null;
-    root.dataset.vt = kind; root.dataset.way = B.p === "player" ? "in" : "out";
+    root.dataset.vt = kind; delete root.dataset.gone; root.dataset.way = B.p === "player" ? "in" : "out";
     const v = document.startViewTransition(async () => {
-      const w = route(); if (w) await Promise.race([w, new Promise(ok => setTimeout(ok, 220))]);
-      if (from) { from.style.viewTransitionName = ""; to = tag(spot(B, id, tm, 1), "carried"); }
+      const w = route(); if (w) await Promise.race([w, new Promise(ok => setTimeout(ok, 80))]);
+      if (from) { from.style.viewTransitionName = ""; to = tag(spot(B, id, tm, 1), "carried"); if (!to) root.dataset.gone = ""; }   // nowhere to land: it leaves with the rest of the page
       if (B.p === "player" && kind !== "pick") { settle(app.querySelectorAll(".hero .who, .hero .tot"), 60, 60); settle(app.querySelectorAll(".main > .sec"), 60, 120); }
     });
     v.ready.catch(() => {}); v.finished.finally(() => { if (from) from.style.viewTransitionName = ""; if (to) to.style.viewTransitionName = ""; if (running === v) delete root.dataset.vt; }); running = v;

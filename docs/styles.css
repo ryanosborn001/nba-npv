@@ -633,3 +633,8 @@ tr.gliding td { background: var(--bg) !important; }
 /* holds the column widths steady while the list fills in */
 #psize td { height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border: 0 !important; line-height: 0; }
 #psize td > div { height: 0; overflow: hidden; visibility: hidden; }
+/* leaving a profile: the big photo gets out of the way quickly */
+[data-way="out"][data-vt="open"]::view-transition-group(carried) { animation-duration: .34s; }
+[data-way="out"][data-vt="open"]::view-transition-old(carried) { animation: vt-fade-out .1s linear both; }
+[data-way="out"][data-vt="open"]::view-transition-new(carried) { animation: vt-fade-in .1s linear both; }
+[data-gone]::view-transition-old(carried) { animation: vt-fade-out .09s linear both !important; }
