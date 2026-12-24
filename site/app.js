@@ -349,7 +349,7 @@
   const VQ = ((document.currentScript && document.currentScript.src.match(/\?.*$/)) || [""])[0];
   const OO_SMALL = 200;   // possessions: below this a row is greyed and marked
   const OO_TIP = {
-    min: "Minutes of game time in this combination, garbage time removed. Games a player missed count as off.",
+    min: "Minutes of game time in this combination. Games a player missed count as off.",
     off: "Points the team scores per 100 possessions. Underneath: compared with the league average, then the team's 3-point percentage.",
     def: "Points the team allows per 100 possessions. Underneath: how many fewer it allows than the league average (plus is good), then the opponents' 3-point percentage.",
     net: "Points scored minus points allowed, per 100 possessions. The four factors add up to it.",
@@ -358,6 +358,16 @@
     de: "D-Eff: how many fewer points opponents score per scoring opportunity than against an average team, per 100 possessions.",
     dp: "D-Poss: how many fewer scoring opportunities opponents get than against an average team (forced turnovers, defensive rebounds), in points per 100 possessions."
   };
+  // the switches above the table; they stay as set until the page is reloaded, and a copied link carries them (#/onoff/BOS/123~l3p)
+  const OO_SET = { low: true, luck: false, pad: false };
+  const OO_SW = [["low", "Low leverage", "Includes garbage time: a margin over 20 with 5 minutes or less left in the 4th quarter or overtime."],
+    ["luck", "3PT luck adjusted", "Each three counts for what its shooter usually makes instead of whether it went in, for the team and its opponents. The 3P% shown is the expected one."],
+    ["pad", "Padded", "Mixes in 3,000 possessions of the team's overall results, so small samples move most of the way to the team's average. The more a player has played, the less it matters."]];
+  const ooFlags = () => { const f = (OO_SET.low ? "" : "l") + (OO_SET.luck ? "3" : "") + (OO_SET.pad ? "p" : ""); return f ? "~" + f : ""; };
+  const ooOpts = () => ({ garbage: OO_SET.low, luck: OO_SET.luck, pad: OO_SET.pad });
+  const ooSay = () => [M.season.replace("-", "–"), OO_SET.low ? "low leverage included" : "low leverage removed", OO_SET.luck && "3PT luck adjusted", OO_SET.pad && "padded for sample size", "plus is good"].filter(Boolean).join(" · ");
+  // an address with settings on the end: apply them and tidy the address
+  const ooTake = () => { const m = location.hash.match(/^(#\/onoff\/[^~]*)~(.*)$/); if (!m) return; Object.assign(OO_SET, { low: !m[2].includes("l"), luck: m[2].includes("3"), pad: m[2].includes("p") }); history.replaceState(null, "", m[1]); };
   const OO_F = [["oEff", "O-Eff", "oe"], ["oPoss", "O-Poss", "op"], ["dEff", "D-Eff", "de"], ["dPoss", "D-Poss", "dp"]];
   const ooLoads = {};
   const ooScript = src => ooLoads[src] || (ooLoads[src] = new Promise((ok, no) => {
@@ -387,13 +397,13 @@
   function renderOnOff(tm, ia, ib) {
     if (!teamOf[tm]) { if (tm) history.replaceState(null, "", "#/onoff"); renderOnOffTeams(); return; }
     const here = () => location.hash.startsWith(`#/onoff/${tm}`);
-    const top = picked => `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${picked ? `<p class="oo-note">${esc(M.season.replace("-", "–"))} · garbage time removed · plus is good</p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
+    const top = picked => `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${picked ? `<p class="oo-note" id="oonote" aria-live="polite">${esc(ooSay())}</p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
     // not fetched yet: show the team's heading straight away, the players follow
     if (!ooReady.has(tm)) app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`;
     const cold = !ooReady.has(tm);
     return ooLoad(tm).then(() => {
       if (!here()) return;
-      const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id]).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
+      const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id], { garbage: true }).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
       const get = id => all.find(p => p.id === String(id));
       const sel = [...new Set([ia, ib])].map(get).filter(Boolean), [a, b] = sel;
       const url = `#/onoff/${tm}${sel.map(p => "/" + p.id).join("")}`;
@@ -407,7 +417,8 @@
         const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
         location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) toTop = true; }; });
       if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); if (cold) settle(app.querySelectorAll(".main")); return; }
-      const R = b ? ONOFF_CALC.pair(tm, a.id, b.id) : ONOFF_CALC.states(tm, [a.id]), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
+      const table = () => {
+      const R = b ? ONOFF_CALC.pair(tm, a.id, b.id, ooOpts()) : ONOFF_CALC.states(tm, [a.id], ooOpts()), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
@@ -422,9 +433,20 @@
       const thin = [hi, lo].some(s => Math.min(s.possO, s.possD) < OO_SMALL), dv = f => { const v = gap(f); return `<b class="${cls(v)}">${sg(v)}</b>`; };
       const diff = `<tr class="diff${thin ? " small" : ""}"><td class="l"><b>${b ? "Both − Neither" : "On − Off"}</b>${thin ? `<small class="tp">small sample</small>` : ""}</td><td></td>${[s => s.ortg, s => -s.drtg, s => s.net].map(f => `<td>${dv(f)}</td>`).join("")}${OO_F.map(([f, n]) => `<td class="f" data-l="${n}">${dv(s => s[f])}</td>`).join("")}</tr>`;
       const th = (l, k, c = "") => `<th class="${c}">${tl(l, OO_TIP[k])}</th>`;
-      app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(1)}</div><div class="main"><div class="oo-card2"><table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table></div>${grid}</div></div>`;
+      const G = R.games, played = b ? (G.allPlayed < G.together ? `both played ${G.allPlayed}` : "") : G.missed[0] ? `${esc(a.short)} played ${G.allPlayed}` : "";
+      return [`<table class="oo"><thead><tr><th class="l"><span class="team-chip" style="--team:${teamOf[tm].color}"></span>Lineup</th>${th("Min", "min")}${th("Off", "off")}${th("Def", "def")}${th("Net", "net")}${OO_F.map(([, l, k]) => th(l, k, "f")).join("")}</tr></thead><tbody>${rows}${diff}</tbody></table>`, `<b>${G.together}</b> game${G.together === 1 ? "" : "s"}${played ? ` · ${played}` : ""}`];
+      };
+      const [tbl, games] = table();
+      app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(1)}</div><div class="main"><div class="oo-bar"><p class="oo-games" id="oogames">${games}</p><div class="oo-sws" role="group" aria-label="Settings">${OO_SW.map(([k, l, t]) => `<button type="button" class="oo-sw" role="switch" data-k="${k}" aria-checked="${OO_SET[k]}" data-tip="${esc(t)}" aria-description="${esc(t)}"><i></i>${l}</button>`).join("")}</div></div><div class="oo-card2">${tbl}</div>${grid}</div></div>`;
       wire();
-      document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); const say = s => { e.target.textContent = s; move(e.target, [{ opacity: .3 }, { opacity: 1 }], 260); }; say("Link copied"); setTimeout(() => say("Copy link"), 1600); };
+      app.querySelectorAll(".oo-sw").forEach(x => { x.onclick = () => {
+        OO_SET[x.dataset.k] = !OO_SET[x.dataset.k]; x.setAttribute("aria-checked", OO_SET[x.dataset.k]);
+        const card = app.querySelector(".oo-card2"), faces = [...card.querySelectorAll(".oo-face")], [h, g] = table();
+        card.innerHTML = h; [...card.querySelectorAll(".oo-face")].forEach((f, i) => f.replaceWith(faces[i]));   // same photos, so they don't blink
+        document.getElementById("oogames").innerHTML = g; document.getElementById("oonote").textContent = ooSay();
+        card.querySelectorAll("td:not(.l) b, td:not(.l) small").forEach(c => move(c, [{ opacity: .25 }, { opacity: 1 }], 240));
+      }; });
+      document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href + ooFlags()); const say = s => { e.target.textContent = s; move(e.target, [{ opacity: .3 }, { opacity: 1 }], 260); }; say("Link copied"); setTimeout(() => say("Copy link"), 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
   }
 
@@ -436,9 +458,9 @@
       <ul>${PARTS.map(([k, l]) => `<li><b>${l}:</b> ${TIP[k].replace(/^[^:]+: /, "")}</li>`).join("")}</ul>
       <p><b>How it works.</b> Every play is matched to the ten players on the floor, and a regression separates each player's effect from his teammates' and opponents'. Each player starts from what his own stats suggest, and his on-court results count for more the more he plays. Each play from last season counts ${Math.round(M.prev_weight * 100)}% as much as one from this season.</p>
       <p><b>How far to trust it.</b> On past seasons it predicted later results better than team averages did (correlation 0.47 against 0.37). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
-      <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing.</p>
+      <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing. Low-leverage minutes can be switched on or off there.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
-      <p>Garbage time is removed. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
+      <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
       <p class="by">Created by Ryan Osborn</p></div></div>`;
   }
 
@@ -501,6 +523,7 @@
     : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
   let at = location.hash;
   function travel() {
+    ooTake();
     const A = cut(at), B = cut(location.hash); at = location.hash;
     if (lastPage) spots.set(lastPage, window.scrollY); if (lastPage === "players") L.need = inView();
     if (!document.startViewTransition || document.hidden) { const w = route(); settle([app.firstElementChild].filter(Boolean)); return w; }
@@ -539,7 +562,7 @@
   }
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
   window.addEventListener("hashchange", travel);
-  route();
+  ooTake(); at = location.hash; route();
 
   // once the first page is up, get everything else ready in the background: the list's photos, team logos, then On/Off
   function warm() {

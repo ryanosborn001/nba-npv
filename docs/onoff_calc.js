@@ -4,11 +4,13 @@
    garbage         true = count garbage time too (default false)
    onlyBothPlayed  true = only games in which every chosen player appeared (default false: a game one of them missed counts as "off")
    tech            false = leave technical free throws out (default true, so ratings match the scoreboard)
+   luck            true = three-point luck taken out: each three counts for what its shooter usually makes (e3, in tenths of a make), at both ends
+   pad             true = padded for sample size: PAD possessions of the team's overall result are mixed into every state at both ends
    Only games inside every chosen player's time with the team are ever counted.
    ONOFF_CALC.states(team, [ids], opts) is the general form; its keys are strings such as "110" (first two on, third off). */
 (function (root) {
   "use strict";
-  const KEYS = ["poss", "sc", "tov", "orb", "drb", "fga", "fgm", "a3", "m3", "ra", "rm", "fta", "ftm", "tech"];
+  const KEYS = ["poss", "sc", "tov", "orb", "drb", "fga", "fgm", "a3", "m3", "ra", "rm", "fta", "ftm", "tech", "e3"];
   const cache = new WeakMap();
   const dec = s => Uint8Array.from(s, c => { const k = c.charCodeAt(0); return k - (k > 92 ? 36 : 35); });   // one character per count
 
@@ -32,12 +34,18 @@
 
   const zero = () => { const z = { secs: 0, O: {}, D: {} }; for (const k of KEYS) { z.O[k] = 0; z.D[k] = 0; } return z; };
   function add(z, U, r) { z.secs += U.secs[r]; for (const k of KEYS) { z.O[k] += U.col[k + "O"][r]; z.D[k] += U.col[k + "D"][r]; } }
+  // PAD: how many possessions a split needs before it counts as much as the team's overall result. Measured across the league, Dec 2026:
+  // on/off gaps vary only a little more than chance alone would make them (about 2,100-2,900 for offence, 5,300 for defence)
+  const PAD = 3000;
+  const noLuck = s => Object.assign({}, s, { fgm: s.fgm - s.m3 + s.e3 / 10, m3: s.e3 / 10 });
+  const padded = (s, all) => { const f = all.poss > 0 ? PAD / all.poss : 0, z = {}; for (const k of KEYS) z[k] = s[k] + f * all[k]; return z; };
   const div = (a, b, m) => b > 0 ? (m || 1) * a / b : null;
   const points = (s, tech) => 2 * s.fgm + s.m3 + s.ftm + (tech ? s.tech : 0);
 
   function league(D, o) {
     const t = {}; for (const k of KEYS) t[k] = 0;
     D.lgk.forEach((k, i) => { if (k.endsWith("O") && k !== "secs") t[k.slice(0, -1)] += D.lg[0][i] + (o.garbage ? D.lg[1][i] : 0); });
+    if (o.luck) Object.assign(t, noLuck(t));
     return Object.assign({ rtg: 100 * points(t, o.tech) / t.poss, ppsc: points(t, o.tech) / t.sc, scpp: t.sc / t.poss }, classic(t));
   }
   // team shooting, turnover, rebound and free-throw rates, in %
@@ -54,15 +62,16 @@
       eff: ok ? sign * 100 * (ppsc - L.ppsc) * (scpp + L.scpp) / 2 : null,
       vol: ok ? sign * 100 * (scpp - L.scpp) * (ppsc + L.ppsc) / 2 : null }, classic(s), { counts: s });
   }
-  function finish(z, L, tech) {
-    const o = side(z.O, L, tech, 1), d = side(z.D, L, tech, -1);
+  function finish(z, L, opt, all) {
+    const tech = opt.tech, use = h => { let s = z[h]; if (opt.pad && all) s = padded(s, all[h]); return opt.luck ? noLuck(s) : s; };
+    const o = side(use("O"), L, tech, 1), d = side(use("D"), L, tech, -1);
     const net = o.rtg === null || d.rtg === null ? null : o.rtg - d.rtg;
-    return { min: z.secs / 60, possO: o.poss, possD: d.poss, ortg: o.rtg, drtg: d.rtg, net,
+    return { min: z.secs / 60, possO: z.O.poss, possD: z.D.poss, ortg: o.rtg, drtg: d.rtg, net,
       oEff: o.eff, oPoss: o.vol, dEff: d.eff, dPoss: d.vol, team: o, opp: d };
   }
 
   function states(tm, ids, opts, data) {
-    const D = data || root.ONOFF, o = Object.assign({ garbage: false, onlyBothPlayed: false, tech: true }, opts);
+    const D = data || root.ONOFF, o = Object.assign({ garbage: false, onlyBothPlayed: false, tech: true, luck: false, pad: false }, opts);
     const U = unpack(D, tm), k = ids.length;
     const pi = ids.map(id => { const i = U.ix[String(id)]; if (i === undefined) throw new Error("Player " + id + " has not played for " + tm); return i; });
     if (new Set(pi).size !== k) throw new Error("Choose different players");
@@ -78,14 +87,14 @@
       const m = mask[U.lineup[r]]; add(Z[m], U, r); if (seen[g] !== full) M[m] += U.secs[r];
     }
     const L = league(D, o), out = {}, all = zero();
+    for (const z of Z) { all.secs += z.secs; for (const c of KEYS) { all.O[c] += z.O[c]; all.D[c] += z.D[c]; } }
     for (let m = 0; m <= full; m++) {
       let key = ""; for (let q = 0; q < k; q++) key += (m >> q) & 1;
-      out[key] = finish(Z[m], L, o.tech); out[key].minMissed = M[m] / 60;          // minutes from games at least one of them missed
-      all.secs += Z[m].secs; for (const c of KEYS) { all.O[c] += Z[m].O[c]; all.D[c] += Z[m].D[c]; }
+      out[key] = finish(Z[m], L, o, all); out[key].minMissed = M[m] / 60;          // minutes from games at least one of them missed
     }
     const games = { together: 0, allPlayed: 0, missed: ids.map(() => 0) };
     for (let g = 0; g < ng; g++) if (inWin[g]) { games.together++; if (seen[g] === full) games.allPlayed++; ids.forEach((_, q) => { if (!((seen[g] >> q) & 1)) games.missed[q]++; }); }
-    return { states: out, all: finish(all, L, o.tech), league: L, games };
+    return { states: out, all: finish(all, L, o), league: L, games };
   }
   function pair(tm, a, b, opts, data) {
     const R = states(tm, [a, b], opts, data), s = R.states;

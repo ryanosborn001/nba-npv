@@ -31,18 +31,28 @@ TIME <- TIME[, .(secs = as.integer(round(sum(secs))), techO = sum(techO), techD 
 S <- E[!is.na(chance) & (shot | ft) & !grepl("Technical", type)]
 S[, zone := shot_zone(type, text, x, y, pts_att, ft)]
 S[, hv := grepl("Heave", type)]                          # end-of-period heaves: kept out of shooting stats, as on the site
-SH <- S[, .(fga = sum(shot & !hv), fgm = sum(shot & scoring), a3 = sum(shot & !hv & pts_att == 3), m3 = sum(shot & scoring & pts_att == 3),
+# three-point luck: what each three was worth given who took it. A shooter's percentage = his makes this season + half of last season's,
+# with 300 league-average attempts mixed in (weights that best predicted the second half of this season from the first)
+THR <- function(x) x[shot & pts_att == 3 & !grepl("Heave", type), .(a = .N, m = sum(scoring)), by = .(id = p1)]
+now3 <- THR(E); PF3 <- file.path(CFG$paths$cache_dir, "events_prev.rds")
+old3 <- if (file.exists(PF3)) THR(as.data.table(readRDS(PF3))) else now3[0]
+lg3 <- now3[, sum(m) / sum(a)]
+Q3 <- merge(now3, old3, by = "id", all.x = TRUE, suffixes = c("", "0")); Q3[is.na(a0), `:=`(a0 = 0L, m0 = 0L)]
+Q3[, p3 := (m + .5 * m0 + 300 * lg3) / (a + .5 * a0 + 300)]
+S[, x3 := 0]; S[shot & !hv & pts_att == 3, x3 := Q3$p3[match(p1, Q3$id)]]; S[is.na(x3), x3 := lg3]
+SH <- S[, .(e3 = sum(x3), fga = sum(shot & !hv), fgm = sum(shot & scoring), a3 = sum(shot & !hv & pts_att == 3), m3 = sum(shot & scoring & pts_att == 3),
             ra = sum(shot & zone == "rim"), rm = sum(shot & zone == "rim" & scoring), fta = sum(ft), ftm = sum(ft & scoring)), by = .(game_id, chance)]
 CC <- merge(C, SH, by = c("game_id", "chance"), all.x = TRUE)
 SHK <- c("fga", "fgm", "a3", "m3", "ra", "rm", "fta", "ftm")
 for (k in SHK) set(CC, which(is.na(CC[[k]])), k, 0L)
+set(CC, which(is.na(CC$e3)), "e3", 0)
 CC[, gap := pts - (2 * fgm + m3 + ftm)]                  # points = 2 FGM + 3PM + FTM, so they need not be stored
 if (CC[, sum(abs(gap))] > 10) stop("shots and free throws do not add up to the points")   # ESPN sometimes scores a made free throw as 0
 CC[, `:=`(poss = as.integer(start_type != "oreb"), tov = as.integer(end_type %in% c("tov_live", "tov_dead")),
           orb = as.integer(end_type == "miss_oreb"), drb = as.integer(end_type == "miss_dreb"))]
 CC[, sc := 1L - tov]                                     # scoring chance = any chance that did not end in a turnover
 CC[, `:=`(lo = key5(as.matrix(CC[, paste0("o", 1:5), with = FALSE])), ld = key5(as.matrix(CC[, paste0("d", 1:5), with = FALSE])))]
-K <- c("poss", "sc", "tov", "orb", "drb", SHK)
+K <- c("poss", "sc", "tov", "orb", "drb", SHK, "e3")
 CNT <- merge(CC[, c(list(tm = off[1]), lapply(.SD, sum)), by = .(game_id, off, lu = lo, garb = garbage), .SDcols = K][, off := NULL],
              CC[, c(list(tm = def[1]), lapply(.SD, sum)), by = .(game_id, def, lu = ld, garb = garbage), .SDcols = K][, def := NULL],
              by = c("game_id", "tm", "lu", "garb"), all = TRUE, suffixes = c("O", "D"))
@@ -50,6 +60,10 @@ R <- merge(TIME, CNT, by = c("game_id", "tm", "lu", "garb"), all = TRUE)
 STAT <- c("secs", paste0(c(K, "tech"), "O"), paste0(c(K, "tech"), "D"))
 for (k in STAT) set(R, which(is.na(R[[k]])), k, 0L)
 R <- R[rowSums(R[, ..STAT]) > 0]
+# expected threes are stored as whole tenths; the rounding is carried from row to row, so sums stay exact
+R <- merge(R, G[, .(game_id, date)], by = "game_id"); setorder(R, tm, date, game_id, lu, garb); R[, date := NULL]
+for (k in c("e3O", "e3D")) { R[, cum := round(10 * cumsum(get(k))), by = tm]; R[, (k) := NULL]; R[, (k) := as.integer(cum - shift(cum, fill = 0)), by = tm] }
+R[, cum := NULL]
 
 # ---------- who was on which roster, and when. ESPN's box score lists dressed players, including those who did not play.
 # Each run of listings with one team is a stint. First stint of the season reaches back to the opener, the last one reaches
@@ -91,7 +105,7 @@ if (any(big)) { h <- R[big]; for (k in STAT) { set(R, which(big), k, h[[k]] %/% 
   R <- rbind(R, h); setorder(R, tm, gi, lu, garb) }
 zz <- function(v) ifelse(v < 0, -2L * v - 1L, 2L * v)
 for (h in c("O", "D")) R[, paste0("x", h) := zz(get(paste0("sc", h)) + get(paste0("tov", h)) - get(paste0("poss", h)) - get(paste0("orb", h)))]
-OUTK <- as.vector(outer(c("poss", "x", "tov", "orb", "drb", SHK, "tech"), c("O", "D"), paste0))
+OUTK <- as.vector(outer(c("poss", "x", "tov", "orb", "drb", SHK, "tech", "e3"), c("O", "D"), paste0))
 enc_team <- function(tt) {
   r <- R[tm == tt]; lus <- r[, .N, by = lu][order(-N)]$lu
   ids <- sort(unique(as.integer(unlist(strsplit(lus, ",")))))

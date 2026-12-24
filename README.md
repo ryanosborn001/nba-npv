@@ -35,7 +35,7 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
 
 **1. Rebuild every chance** (`R/02_parse.R`, `R/03_lineups_chances.R`). Each game's play-by-play is parsed, the ten players on court are rebuilt from substitutions, and the game is cut into chances. A chance starts on a change of possession or an offensive rebound and ends on a make, a defensive rebound, a turnover or the end of a period.
 - A chance is valued by how it started. This season: after a steal 1.13 points, after an offensive rebound 1.02, after a defensive rebound 1.00, after a made basket 0.95.
-- Garbage time (margin over 20 with 5 minutes or less left in the 4th or overtime) is removed.
+- Garbage time (margin over 20 with 5 minutes or less left in the 4th or overtime) is removed. The On/Off page includes it unless switched off.
 
 **2. Event credit** (`R/05_poss.R`). Turnovers cost the chance lost plus what the opponent gets from it, so live-ball turnovers cost more. Rebounds are worth a 1.05-point swing, counted only for the part that was unexpected for that type of miss. Steals, blocks the defence recovers and charges are credited the same way.
 
