@@ -276,7 +276,7 @@
     document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${MIN_POSS}+ possessions`;
     document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     // pointing at a player fetches his profile photo
-    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) want(hs(tr.dataset.id)); };
+    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { want(hs(tr.dataset.id)); if (!thrifty()) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers(1);
     });
@@ -320,8 +320,29 @@
       ${sec("Impact", `<div class="halves">${half("off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]])}${half("def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]])}</div>`, "Points added per 100 possessions compared with a league-average player.")}
       ${b.g ? sec("Per game", `<div class="line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${pc.ts}.` : "")) : ""}</div>`) : ""}
       ${p.st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, "", "wide") : ""}
+      ${sec("Shot chart", `<div id="shots" class="shots-wait"></div>`, "Bigger hexagons mean more shots. Colour compares his points per shot with the league from the same distance.", "wide")}
       ${p.sal != null && p.val != null ? sec("Contract", `<div class="line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}</div>`, esc(M.season.replace("-", "–")) + " season.") : ""}
       </div></div>`;
+    const put = () => { if (location.hash === "#/player/" + id && document.getElementById("shots")) drawShots(p); };
+    if ((window.NPVSHOTS || {})[p.tm]) put(); else shotsLoad(p.tm).then(put, () => { const e = document.getElementById("shots"); if (e) { e.className = ""; e.innerHTML = `<p class="muted">Couldn't load the shot chart. Refresh to try again.</p>`; } });
+  }
+
+  // ---------------- shot chart: shots/<team>.js, made by R/21_shots.R, fetched when a profile is opened or pointed at
+  const shotsLoad = tm => ooScript(`shots/${tm}.js`);
+  const ZONES = ["At the rim", "Short twos", "Long twos", "Corner threes", "Other threes"];
+  const ZTIP = ["Within 4 feet of the basket.", "5 to 15 feet.", "Beyond 15 feet."];
+  function drawShots(p) {
+    const el = document.getElementById("shots"), L = NPVSHOTS[p.tm], d = L.p[p.id]; el.className = "";
+    if (!d) { el.innerHTML = `<p class="muted">Shown once he has taken 20 shots.</p>`; return; }
+    const many = d.h.map(h => h[2]).sort((a, b) => a - b), top = Math.max(3, many[Math.floor(many.length * .96)]);
+    const hex = (x, y, r) => "M" + [[0, 1.333], [-1, .667], [-1, -.667], [0, -1.333], [1, -.667], [1, .667]].map(([a, b]) => (x + a * r).toFixed(2) + " " + (y + b * r).toFixed(2)).join("L") + "Z";
+    const heat = e => e >= 20 ? "h5" : e >= 8 ? "h4" : e > -8 ? "h3" : e > -20 ? "h2" : "h1", by = {};
+    d.h.forEach(([x, y, n, e]) => { (by[heat(e)] = by[heat(e)] || []).push(hex(x / 2, y / 2, .34 + .6 * Math.sqrt(Math.min(1, n / top)))); });
+    const court = `<g class="court"><path d="M-25 -5.25H25V32H-25Z"/><path d="M-8 -5.25V13.75H8V-5.25M-6 13.75A6 6 0 0 0 6 13.75M-3 -1.25H3M-22 -5.25V8.95A23.75 23.75 0 0 0 22 8.95V-5.25M-4 -1.25V0A4 4 0 0 0 4 0V-1.25"/><circle r=".75"/></g>`;
+    const key = `<div class="sh-key"><span>Below league</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i><span>Above</span></div>`;
+    el.innerHTML = `<div class="shots"><div><svg viewBox="-25.2 -5.45 50.4 37.65" role="img" aria-label="Shot chart for ${esc(p.name)}, ${d.n} shots">${Object.keys(by).map(k => `<path class="${k}" d="${by[k].join("")}"/>`).join("")}${court}</svg>${key}</div>
+      <table class="zt"><thead><tr><th>${d.n.toLocaleString()} shots</th><th>${tl("Share", "Share of his shots from here. The league's share is in grey.")}</th><th>FG%</th><th>League</th></tr></thead><tbody>${ZONES.map((z, k) => { const [n, m] = d.z[k], f = n ? 100 * m / n : null, q = n >= 15 ? (f - L.fg[k] >= 2 ? "pos" : f - L.fg[k] <= -2 ? "neg" : "") : "";
+        return `<tr><td>${tl(z, ZTIP[k] || "")}</td><td>${(100 * n / d.n).toFixed(0)}% <small>${L.sh[k]}%</small></td><td><b class="${q}">${f == null ? "–" : f.toFixed(1)}</b> <small>${m}/${n}</small></td><td>${L.fg[k].toFixed(1)}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
 
   // ---------------- on/off: a team's results with two teammates on or off the floor (onoff_calc.js adds up onoff/<team>.js)

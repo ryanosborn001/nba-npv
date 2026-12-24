@@ -3,7 +3,7 @@
 # games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters", "21_shots"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -51,6 +51,8 @@ RT <- tryCatch(current_teams(copy(R)), error = function(e) { warn_data(paste("Ro
 build_site(RT, N$credits, S$box, games, K, N$own, OC, WN, PF = PF)
 # a failure here leaves yesterday's On/Off files in place and never blocks the rest of the site
 tryCatch(build_onoff(S$chances, S$events, S$box), error = function(e) warn_data(paste("On/off data not updated:", conditionMessage(e))))
+# the same for the shot charts
+tryCatch(build_shots(S$events, RT), error = function(e) warn_data(paste("Shot charts not updated:", conditionMessage(e))))
 tryCatch(keep_full_site(), error = function(e) warn_data(paste("Stored full site not updated:", conditionMessage(e))))
 publish_site()
 top <- R[poss >= 800][1:5]

@@ -639,3 +639,26 @@ tr.gliding td { background: var(--bg) !important; }
 [data-way="out"][data-vt="open"]::view-transition-old(carried) { animation: vt-fade-out .1s linear both; }
 [data-way="out"][data-vt="open"]::view-transition-new(carried) { animation: vt-fade-in .1s linear both; }
 [data-gone]::view-transition-old(carried) { animation: vt-fade-out .09s linear both !important; }
+
+/* ---------- shot chart ---------- */
+:root { --h1: #2f6db5; --h2: #8fb4dc; --h3: #c9c9c4; --h4: #f0a268; --h5: #d4541a; }
+[data-theme="dark"] { --h1: #4f93e0; --h2: #35608f; --h3: #55555a; --h4: #b5652f; --h5: #ff8a47; }
+#shots.shots-wait { min-height: 520px; }
+.shots { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.shots svg { display: block; width: 100%; height: auto; overflow: visible; }
+.court * { fill: none; stroke: var(--ink-3); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+path.h1 { fill: var(--h1); } path.h2 { fill: var(--h2); } path.h3 { fill: var(--h3); } path.h4 { fill: var(--h4); } path.h5 { fill: var(--h5); }
+.sh-key { display: flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.sh-key i { width: 18px; height: 10px; }
+.sh-key span:first-child { margin-right: 6px; } .sh-key span:last-child { margin-left: 6px; }
+.sh-key .h1 { background: var(--h1); } .sh-key .h2 { background: var(--h2); } .sh-key .h3 { background: var(--h3); } .sh-key .h4 { background: var(--h4); } .sh-key .h5 { background: var(--h5); }
+.zt { font-variant-numeric: tabular-nums; }
+.zt th { position: static; background: transparent; }
+.zt th, .zt td { padding-left: 0; padding-right: 0; }
+.zt td { font-size: 15px; padding-top: 12px; padding-bottom: 12px; }
+.zt td:not(:first-child), .zt th:not(:first-child) { text-align: right; }
+.zt tbody tr:hover td { background: transparent; }
+.zt b { font-weight: 600; }
+.zt small { font-size: 12.5px; color: var(--ink-3); }
+.zt td:last-child { color: var(--ink-2); }
+@media (max-width: 900px) { .shots { grid-template-columns: minmax(0, 1fr); gap: 26px; } }
