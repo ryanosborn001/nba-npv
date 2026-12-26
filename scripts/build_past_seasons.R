@@ -20,6 +20,11 @@ one <- function(y) {
 }
 cl <- parallel::makeCluster(5); parallel::clusterExport(cl, c("TG", "BT")); invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages(library(data.table))))
 A <- rbindlist(parallel::parLapplyLB(cl, YEARS, one), fill = TRUE); parallel::stopCluster(cl); cat(unique(A$note), sep = "\n")
+# players ESPN has under two ids: joined under the main one (a season split between the two is averaged by possessions)
+SAME <- c("4895499" = "3059316", "4417428" = "3906522", "4415554" = "3191", "4412182" = "2490589", "4412474" = "4236300", "4415789" = "6594", "4711005" = "3934620")   # Selden, Ellenson, Brewer, Canaan, Creek, Jenkins, Trevon Scott
+A[id %in% names(SAME), id := SAME[id]]; K <- c("o_eff", "o_poss", "d_eff", "d_poss", "npv")
+A <- A[order(-poss)][, c(list(tm = tm[1], g = sum(g), name = name[1], pos = pos[1], poss = sum(poss)), lapply(.SD, weighted.mean, w = poss)), by = .(id, season), .SDcols = K][order(season, id)]
+A[id == "2874", name := "Boniface N'Dong"]; A[id %in% c("2874", "990"), pos := "C"]   # a garbled name, and two players ESPN gives no position (the other is Eddy Curry)
 # one name and one position (G, F or C) per player: the latest, with the hand-picked list in positions.csv on top
 P <- A[order(-season)][, .(name = name[1], pos = na.omit(pos)[1]), by = id]
 P[, pos := fcase(grepl("C$", pos), "C", grepl("G", pos), "G", grepl("F", pos), "F", default = NA_character_)]

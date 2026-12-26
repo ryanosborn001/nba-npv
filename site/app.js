@@ -176,7 +176,7 @@
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 2014, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 2004, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
   const DOUBT = { 2004: "it’s the first season tracked", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   const seasonsLoad = () => ooScript("seasons.js?v=" + FIRST);
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
@@ -563,11 +563,11 @@
       <p>It's the sum of four factors: how many chances a team gets and how many points it makes from each one, on both ends of the floor. Plus is always good.</p>
       <ul>${PARTS.map(([k, l]) => `<li><b>${l}:</b> ${TIP[k].replace(/^[^:]+: /, "")}</li>`).join("")}</ul>
       <p><b>How it works.</b> Every play is matched to the ten players on the floor, and a regression separates each player's effect from his teammates' and opponents'. Each player starts from what his own stats suggest, and his on-court results count for more the more he plays. Each play from last season counts ${Math.round(M.prev_weight * 100)}% as much as one from this season.</p>
-      <p><b>How far to trust it.</b> On past seasons it predicted later results better than team averages did (correlation 0.47 against 0.37). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
+      <p><b>How far to trust it.</b> Tested on 2003–04 to 2024–25, it predicted the rest of a season better than team averages did (correlation 0.46 against 0.39). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
       <p><b>Inside each factor.</b> On a player's page, each factor opens to show its pieces, such as rim finishing or steals. They're worked out the same way as the factor and add up to it.</p>
       <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing. Low-leverage minutes can be switched on or off there.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
-      <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
+      <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. Past seasons go back to 2003–04, the first with nearly complete play-by-play, and cover the regular season only. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
       <p class="by">Created by Ryan Osborn</p></div></div>`;
   }
 
