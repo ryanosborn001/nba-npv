@@ -172,7 +172,7 @@
   }
 
   // ---------------- players
-  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0, multi: false }), LISTS = { players: fresh(), peak: fresh() };
+  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0 }), LISTS = { players: fresh(), peak: fresh() };
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
@@ -190,20 +190,20 @@
     return past.get(id) || [];
   }
   const best = xs => xs.filter(x => x.poss >= PEAK_POSS).reduce((a, x) => !a || x.npv > a.npv ? x : a, null);
-  const peaks = {};   // "best": each player's best finished season; "multi": every finished season; or one year
+  const peaks = {};   // "best": each player's best finished season; or one year
   function pool() {
     if (!peak()) return D.players;
-    const k = L.when || (L.multi ? "multi" : "best");
+    const k = L.when || "best";
     if (!peaks[k]) { pastOf(""); const out = peaks[k] = [];
       past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id], x = best(xs);
-        (L.when ? xs.filter(a => a.y === L.when) : L.multi ? xs : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] })); }); }
+        (L.when ? xs.filter(a => a.y === L.when) : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] })); }); }
     return peaks[k];
   }
   const least = () => !peak() ? MIN_POSS : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${DOUBT[L.when] ? `. It’s less certain, as ${DOUBT[L.when]}` : ""}.` : L.multi ? ` Every finished season since ${yrs(FIRST)}, so a player can appear more than once.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${DOUBT[L.when] ? `. It’s less certain, as ${DOUBT[L.when]}` : ""}.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -248,7 +248,6 @@
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
         ${peak() ? "" : `<div class="yrs" role="group" aria-label="Experience (pick either or both)">${YRS.map(([k, l, i]) => `<button type="button" class="yr" data-yr="${k}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${i}</svg></button>`).join("")}</div>`}
-        ${peak() ? `<div class="seg" id="pmulti" role="group" aria-label="Seasons per player"${L.when ? " hidden" : ""}><button type="button" data-multi="">Best per player</button><button type="button" data-multi="1">Multiple seasons</button></div>` : ""}
         <div class="dds">${gridTeam()}
         ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
@@ -256,12 +255,9 @@
     DDH.view = v => { L.mode = v; setDD("view", v); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1);
       app.querySelectorAll("#pbody tr:nth-child(-n+20) .num:not(.faint)").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 320)); };
     const whenBtns = [...app.querySelectorAll("[data-when]")], paintWhen = () => whenBtns.forEach(b => { const on = +b.dataset.when === L.when, row = b.parentNode; b.setAttribute("aria-pressed", on); if (on) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; });
-    whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); document.getElementById("pmulti").hidden = !!L.when; app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
+    whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
     paintWhen();
     if (peak()) wireSlide(app.querySelector(".seasons-wrap"));
-    const multiBtns = [...app.querySelectorAll("[data-multi]")], paintMulti = () => multiBtns.forEach(b => b.setAttribute("aria-pressed", !!b.dataset.multi === L.multi));
-    multiBtns.forEach(b => b.onclick = () => { L.multi = !!b.dataset.multi; paintMulti(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
-    paintMulti();
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
     posBtns.forEach(b => b.onclick = () => { const k = b.dataset.pos;
@@ -327,7 +323,7 @@
       return f(ps[0], 0).replace(/>/, `><div>${ps[1] ? f(ps[1], 0).replace(/^<td[^>]*>|<\/td>$/g, "") : ""}`).replace(/<\/td>$/, "</div></td>"); }).join("")}</tr>` : "";
     pbody.innerHTML = rowsOf(0, drawn) ||
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows ${peak() ? "seasons" : "players"} with ${least().toLocaleString()}+ possessions${peak() ? "" : "; use the search at the top of the page to find anyone else"}.</td></tr>`;
-    const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : peak() && !L.when && L.multi ? ["season", "seasons"] : ["player", "players"];
+    const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
     document.getElementById("pcount").textContent = `${rows.length.toLocaleString()} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
     document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     // pointing at a player fetches his profile photo

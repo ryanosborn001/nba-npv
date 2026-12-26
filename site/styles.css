@@ -729,4 +729,3 @@ span.tmtag:hover { color: var(--ink-2); }
 @media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
 @media (max-width: 760px) { .seasons-wrap { margin-top: 0; } }
 @media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }
-.seg[hidden] { display: none; }
