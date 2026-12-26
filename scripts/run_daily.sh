@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Daily NPV run, started by launchd (launchd/com.npv.daily.plist) at 6:10 pm Melbourne time,
+# Daily NPV run, started by launchd (launchd/com.npv.daily.plist) at 8:00 pm Melbourne time,
 # a few minutes after the NBA projections run. Logs go to logs/.
 PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
