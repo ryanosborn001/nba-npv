@@ -800,3 +800,28 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 .pg-tm .sec > * { min-width: 0; }
 @media (max-width: 760px) { :root .pg-tm .sec { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 761px) { :root .pg-tms .players-table :is(td, th):last-child, :root .roster :is(td, th):last-child { padding-right: 12px; } }
+
+/* ---------- the opening (intro.js) */
+[data-in] { overflow: hidden; scrollbar-gutter: stable; } [data-in="1"] body > *:not(#in) { visibility: hidden; }
+#in { position: fixed; inset: 0; z-index: 90; overflow: hidden; contain: strict; --bg0: #fff; --ink: #0b1026; --ink2: #4d5468; --blue: #1490e0; background: var(--bg0); color: var(--ink); font: 500 13px/1.45 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+[data-theme="dark"] #in { --bg0: #050608; --ink: #f1f3f8; --ink2: #a2a9ba; }
+#in.on { background: none; }
+#in {
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ln-top a { position: absolute; margin: 0; white-space: nowrap; text-decoration: none; }
+  .ln-top a:hover { color: var(--ink) !important; }
+  .ln-top a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 2px; }
+  .ln-who { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 30px; white-space: nowrap; opacity: 0; will-change: transform; pointer-events: none; }
+  .ln-who .n { font-size: 40px; line-height: 1.1; font-weight: 500; letter-spacing: -.01em; }
+  .ln-who .v { font-size: 104px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: right; }
+  .ln-who .p { width: 92px; height: 92px; flex: none; display: none; }
+  .ln-note { position: absolute; left: 40px; bottom: 30px; margin: 0; max-width: none; color: var(--ink2); font-size: 13px; line-height: 1.5; }
+  .ln-note .w { display: none; }
+  .ln-fly { position: absolute; margin: 0; transform-origin: 0 0; white-space: nowrap; pointer-events: none; text-decoration: none; }
+  @media (max-width: 760px) {
+    .ln-who { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .ln-who .v { font-size: 62px; text-align: left; } .ln-who .n { font-size: 27px; line-height: 1.2; } .ln-who .n span { display: block; }
+    .ln-who .p { width: 84px; height: 84px; order: 3; }
+    .ln-note { left: calc(27% + 16px); bottom: 14px; width: 128px; font-size: 12px; line-height: 1.4; } .ln-note .w { display: block; color: var(--ink); }
+  }
+}

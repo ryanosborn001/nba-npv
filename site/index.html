@@ -18,6 +18,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
   <link rel="manifest" href="site.webmanifest">
   <script>(function(){try{var t=localStorage.getItem("npv-theme");}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();</script>
+  <script>(function(){try{if(/^#?\/?$/.test(location.hash)&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!sessionStorage.getItem("npv-open")){sessionStorage.setItem("npv-open","1");document.documentElement.dataset.in="1";}}catch(e){}})();</script>
   <link rel="preconnect" href="https://a.espncdn.com">
   <link rel="preconnect" href="https://cdn.nba.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +66,7 @@
 
   <script src="data.js"></script>
   <script src="heads.js"></script>
+  <script src="intro.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

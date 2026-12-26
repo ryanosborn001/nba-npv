@@ -219,6 +219,9 @@
   }
   const posIn = (id, y) => { const x = pastOf(id).find(x => x.y === y); return x ? x.pos : (NPVPAST.players[id] || [])[1]; };   // the position he was listed at that season
   const best = xs => xs.filter(x => x.poss >= PEAK_POSS).reduce((a, x) => !a || x.npv > a.npv ? x : a, null);
+  // the season a row of Peak opens: the one it shows, or the best of its three
+  const seasonOf = p => !p.y ? 0 : L.three ? pastOf(p.id).filter(x => x.y > p.y - 3 && x.y <= p.y).reduce((a, x) => !a || x.npv > a.npv && x.poss >= YEAR_POSS || a.poss < YEAR_POSS ? x : a, null)?.y || 0 : p.y;
+  const playerHref = p => { const y = seasonOf(p); return `#/player/${p.id}${y ? "/" + y : ""}`; };
   const peaks = {};   // "best": each player's best finished season; or one year
   function pool() {
     if (!peak()) return D.players;
@@ -347,7 +350,7 @@
     }).join("")}</tr>`;
     const CELL = {
       rank: p => `<td class="r num faint c-rank">${rankOf.get(p)}</td>`,
-      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id, p.y, p.tm)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${p.when ? `<span class="tf">${esc(tmLong(p))}</span><span class="ts">${tmAb(p)}</span>` : esc(tmLong(p))}</small></span></span></td>`,
+      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id, p.y, p.tm)))}<span class="nmw"><a class="plink" href="${playerHref(p)}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${p.when ? `<span class="tf">${esc(tmLong(p))}</span><span class="ts">${tmAb(p)}</span>` : esc(tmLong(p))}</small></span></span></td>`,
       y: p => `<td class="c-y num">${p.when}</td>`,
       tm: p => `<td class="c-tm">${peak() ? `<a class="tmtag" href="${teamHref(p.tm)}">${tmAb(p)}</a>` : `<a class="tmtag" href="${teamHref(p.tm)}">${p.tm}</a>`}</td>`,
       g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
@@ -357,7 +360,7 @@
     const pbody = document.getElementById("pbody"), rowsOf = (a, b) => rows.slice(a, b).map((p, n) => `<tr data-id="${p.id}" data-key="${p.id}-${p.y || ""}">${cols.map(([k]) => CELL[k](p, a + n)).join("")}</tr>`).join("");
     let drawn = Math.max(40, L.need || 0); L.need = 0;
     L.more = n => { if (drawn >= rows.length || !pbody.isConnected) return false; pbody.insertAdjacentHTML("beforeend", rowsOf(drawn, drawn + n)); drawn += n; return drawn < rows.length; };
-    clearTimeout(L.fill); L.fill = setTimeout(function rest() { idle(() => { if (L.more(60)) L.fill = setTimeout(rest, 30); }); }, 600);
+    clearTimeout(L.fill); L.fill = setTimeout(function rest() { if (root.dataset.in) return void (L.fill = setTimeout(rest, 200)); idle(() => { if (L.more(15)) L.fill = setTimeout(rest, 40); }); }, 600);
     const pen = L.pen || (L.pen = document.createElement("canvas").getContext("2d")); pen.font = "500 16px " + getComputedStyle(document.body).fontFamily; const wide = new Map(), long = f => rows.reduce((m, p) => { const s = f(p); let n = wide.get(s); if (n === undefined) wide.set(s, n = pen.measureText(s).width); return n > m[0] ? [n, p] : m; }, [0, rows[0]])[1], bare = h => h.replace(/<[^>]*>/g, "");
     document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(tmLong)] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p) > rankOf.get(a) ? p : a)] : [long(p => bare(f(p, 0)))];
       return f(ps[0], 0).replace(/>/, `><div>${ps[1] ? f(ps[1], 0).replace(/^<td[^>]*>|<\/td>$/g, "") : ""}`).replace(/<\/td>$/, "</div></td>"); }).join("")}</tr>` : "";
@@ -365,9 +368,9 @@
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows ${peak() ? "seasons" : "players"} with ${least().toLocaleString()}+ possessions${peak() ? "" : "; use the search at the top of the page to find anyone else"}.</td></tr>`;
     const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
     document.getElementById("pcount").textContent = `${rows.length.toLocaleString()} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
-    document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
+    document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = tr.querySelector(".plink").hash; };
     // pointing at a player fetches his profile photo
-    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { const f = heroOf(tr.dataset.id); if (f) want(f); if (!thrifty() && byId[tr.dataset.id]) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
+    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { const f = heroOf(tr.dataset.id, +tr.querySelector(".plink").hash.split("/")[3]); if (f) want(f); if (!thrifty() && byId[tr.dataset.id]) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers(1);
     });
@@ -478,17 +481,18 @@
     paint();
   }
   // the photo at the top of his profile: this season's, or his best season's if he hasn't played
-  const topOf = xs => best(xs) || xs.reduce((a, x) => x.poss > a.poss ? x : a), heroOf = id => { if (byId[id]) return hs(id); const xs = window.NPVPAST ? pastOf(id) : []; return xs.length ? hs(id, topOf(xs).y, topOf(xs).tm) : ""; };
+  const topOf = xs => best(xs) || xs.reduce((a, x) => x.poss > a.poss ? x : a), heroOf = (id, y) => { const at = y && pastOf(id).find(x => x.y === y); if (at) return hs(id, y, at.tm); if (byId[id]) return hs(id); const xs = window.NPVPAST ? pastOf(id) : []; return xs.length ? hs(id, topOf(xs).y, topOf(xs).tm) : ""; };
+  const totOf = (x, xs) => { const r = rankNum(x, "npv"); return `<div class="tot"><div class="k">${best(xs) === x ? "Best season" : !best(xs) && topOf(xs) === x ? "Most-played season" : "Season"}, ${x.when}</div><div class="big">${sg(x.npv)}</div><div class="rk">NPV per 100 possessions</div>${r ? `<div class="${medal(r)}"><div class="rk">${rankTxt(r, x)}</div></div>` : ""}</div>`; };
   // someone who hasn't played this season
-  function renderPast(id) {
+  function renderPast(id, y) {
     const xs = pastOf(id), q = NPVPAST.players[id];
     if (!xs.length) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
-    const top = topOf(xs), z = xs[xs.length - 1];
+    const top = xs.find(x => x.y === y) || topOf(xs), z = xs[xs.length - 1];
     app.innerHTML = `<div class="pg pg-player" style="${once(top.tm, top.y) ? `--team:${once(top.tm, top.y)[5]}` : teamInk(top.tm)}"><div class="side">${back()}
         <div class="hero"><div class="shot" ${tagOf(q[0], top.tm, top.y)}>${photo(id, 0, q[0], top.tm, top.y, q[0])}</div>
           <div class="who"><h1>${esc(q[0])}</h1><p class="sub">${esc(tmLong(top))}<span>Last played ${z.when}</span></p>
             <a class="btn" href="#/onoff/${ooKey(new Set(xs.map(x => x.tm)).size === 1 ? z.tm : "ALL", xs[0].y, z.y)}/${id}">See his On/Off</a></div>
-          <div class="tot"><div class="k">${best(xs) ? "Best season" : "Most-played season"}, ${top.when}</div><div class="big">${sg(top.npv)}</div><div class="rk">NPV per 100 possessions</div>${rankNum(top, "npv") ? `<div class="${medal(rankNum(top, "npv"))}"><div class="rk">${rankTxt(rankNum(top, "npv"), top)}</div></div>` : ""}</div></div>
+          ${totOf(top, xs)}</div>
       </div><div class="main">${sec("Impact", `<div class="halves">${halves(top)}</div>`, IMPACT, "impact")}${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}<div class="ofyear" id="ofyear"></div></div></div>`;
     wireHalves(top); wireSeasons(xs, top.y, id, q[1]); drawYear(id, top.y, top.pos);
     document.title = q[0] + " · NPV";
@@ -496,35 +500,35 @@
   const POSN = { G: "guards", F: "forwards", C: "centres" };
   // the banner behind a player's photo, in his team's colour (black would disappear on the dark theme)
   const teamInk = tm => { const c = teamOf[tm].color; return `--team:${c === "#000000" ? "#2a3142" : c}`; };
-  function renderPlayer(id) {
+  function renderPlayer(id, y) {   // y: open on a past season, from Peak
     const p = byId[id];
-    const here = () => location.hash === "#/player/" + id;
-    if (!p) {
-      if (window.NPVPAST) return void renderPast(id);
+    const here = () => location.hash.startsWith("#/player/") && location.hash.split("/")[2] === id;
+    if (!p || y && y !== NOW && !window.NPVPAST) {
+      if (window.NPVPAST) return void renderPast(id, y);
       app.innerHTML = `<div class="stub">Loading…</div>`;
-      return seasonsLoad().then(() => { if (here()) renderPast(id); }, () => { if (here()) app.innerHTML = `<div class="stub">Couldn't load this player. <a href="#/players">Back to players</a></div>`; });
+      return seasonsLoad().then(() => { if (here()) renderPlayer(id, y); }, () => { if (here()) app.innerHTML = `<div class="stub">Couldn't load this player. <a href="#/players">Back to players</a></div>`; });
     }
-    const r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
-    app.innerHTML = `<div class="pg pg-player" style="${teamInk(p.tm)}"><div class="side">
+    const x = y && y !== NOW ? pastOf(id).find(x => x.y === y) : null, r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
+    app.innerHTML = `<div class="pg pg-player" style="${x && once(x.tm, y) ? `--team:${once(x.tm, y)[5]}` : teamInk((x || p).tm)}"><div class="side">
         ${back()}
-        <div class="hero"><div class="shot" ${tagOf(p.name, p.tm)}>${photo(p.id, 0, p.name, p.tm, 0, p.name)}</div>
-          <div class="who"><h1>${esc(p.name)}</h1><p class="sub"><a href="${teamHref(p.tm)}">${esc(teamName(p.tm))}</a>${p.pt ? `<span>Stats with ${esc(teamName(p.pt))}</span>` : ""}<span>${p.g} games</span><span>${p.poss.toLocaleString()} possessions</span></p>
-            ${r ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
+        <div class="hero"><div class="shot" ${x ? tagOf(p.name, x.tm, y) : tagOf(p.name, p.tm)}>${x ? photo(p.id, 0, p.name, x.tm, y, p.name) : photo(p.id, 0, p.name, p.tm, 0, p.name)}</div>
+          <div class="who"><h1>${esc(p.name)}</h1><p class="sub">${x ? esc(tmLong(x)) : `<a href="${teamHref(p.tm)}">${esc(teamName(p.tm))}</a>${p.pt ? `<span>Stats with ${esc(teamName(p.pt))}</span>` : ""}`}<span>${(x || p).g} games</span><span>${Math.round((x || p).poss).toLocaleString()} possessions</span></p>
+            ${r || x ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
             <a class="btn" href="#/onoff/${p.pt || p.tm}/${p.id}">See his On/Off</a></div>
-          <div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sg(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div></div>
+          ${x ? totOf(x, pastOf(id)) : `<div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sg(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div>`}</div>
       </div><div class="main">
-      ${sec("Impact", `<div class="halves">${halves(p)}</div>`, IMPACT, "impact")}
+      ${sec("Impact", `<div class="halves">${halves(x || p)}</div>`, IMPACT, "impact")}
       ${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}
       <div class="ofyear" id="ofyear"></div>
       ${sec("Shot chart", `<div id="shots" class="shots-wait"></div>`, `${yrs(NOW)} season. Bigger hexagons mean more shots. Colour compares his points per shot with the league from the same distance.`, "wide")}
       ${p.sal != null && p.val != null ? sec("Contract", `<div class="line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}</div>`, esc(M.season.replace("-", "–")) + " season.") : ""}
       </div></div>`;
     const oo = app.querySelector(".hero .btn"); ["pointerenter", "focus", "touchstart"].forEach(ev => oo.addEventListener(ev, () => { ooLoad(p.pt || p.tm).catch(() => {}); ooCareer(id).catch(() => {}); }, { once: true, passive: true }));
-    wireHalves(p); drawYear(id, NOW, p.pos);
+    wireHalves(x || p); drawYear(id, x ? y : NOW, (x || p).pos);
     const hist = () => { if (!here() || !document.getElementById("hist")) return;
-      const xs = [...pastOf(id), ...(p.poss ? [{ ...p, y: NOW, when: yrs(NOW), tm: p.pt || p.tm }] : [])]; if (xs.length) wireSeasons(xs, p.poss ? NOW : xs[xs.length - 1].y, id, p.pos); };
+      const xs = [...pastOf(id), ...(p.poss ? [{ ...p, y: NOW, when: yrs(NOW), tm: p.pt || p.tm }] : [])]; if (xs.length) wireSeasons(xs, x ? y : p.poss ? NOW : xs[xs.length - 1].y, id, p.pos); };
     if (window.NPVPAST) hist(); else seasonsLoad().then(hist, () => { const el = here() && document.getElementById("hist"); if (el) el.innerHTML = `<p class="muted">Couldn't load past seasons. Refresh to try again.</p>`; });
-    const put = () => { if (location.hash === "#/player/" + id && document.getElementById("shots")) drawShots(p); };
+    const put = () => { if (here() && document.getElementById("shots")) drawShots(p); };
     if ((window.NPVSHOTS || {})[p.tm]) put(); else shotsLoad(p.tm).then(put, () => { const e = document.getElementById("shots"); if (e) { e.className = ""; e.innerHTML = `<p class="muted">Couldn't load the shot chart. Refresh to try again.</p>`; } });
   }
 
@@ -748,7 +752,7 @@
     const better = t.net - t.nnet;
     app.innerHTML = `<div class="pg pg-player pg-tm" style="${teamInk(tm)}"><div class="side"><div class="crumbs"><a href="#/teams">Back to all teams</a></div>
         <div class="hero"><div class="crest"><span class="tlogo"><img class="sm" src="${crest(tm, "500")}" alt="" decoding="sync"><img src="${bigCrest(tm)}" alt="" decoding="sync" onload="this.previousSibling.remove()"></span></div>
-          <div class="who"><h1>${esc(t.full)}</h1><p class="sub"><span>${t.w}–${t.l}</span><span>${t.conf}ern Conference</span></p><a class="btn" href="#/onoff/${tm}">See On/Off</a></div>
+          <div class="who"><h1>${esc(t.full)}</h1><p class="sub"><span>${t.w}–${t.l}</span><span>${t.conf}ern Conference</span></p></div>
           <div class="tot">${t.pw != null ? `<div class="k">${tl("Projected record", TT.pw)}</div><div class="big">${rec(t)}</div>${tmRk(t, "pw")}` : `<div class="k">${tl("Net points per 100 possessions", TT.net)}</div><div class="big">${sg(t.net)}</div>${tmRk(t, "net")}`}</div></div>
       </div><div class="main">
       ${sec("Team impact", `<table class="tmx"><thead><tr><td></td><th scope="col">${tl("Results", "What has happened on the scoreboard, garbage time left out.")}</th><th scope="col">${tl("Players’ NPV", TT.nnet)}</th></tr></thead><tbody>${both("Offence", "off", "noff", TT.off)}${both("Defence", "def", "ndef", TT.def)}${both("Overall", "net", "nnet", TT.net)}</tbody></table>`,
@@ -769,7 +773,6 @@
     draw();
     const body = document.getElementById("tbody"); body.onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     body.onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { const f = heroOf(tr.dataset.id); if (f) want(f); } };
-    const oo = app.querySelector(".hero .btn"); ["pointerenter", "focus", "touchstart"].forEach(ev => oo.addEventListener(ev, () => { ooWarm(tm, true); }, { once: true, passive: true }));
   }
 
   function renderAbout() {
@@ -908,7 +911,7 @@
     const nav = page === "team" || page === "player" && from.startsWith("team/") ? "teams" : page === "player" ? from : page;
     document.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === nav ? "page" : "false"));
     const key = page === "player" || page === "team" ? page + "/" + arg : page === "onoff" ? "onoff/" + (arg || "").split("@")[0] : page;
-    if (page === "player") waitFor = renderPlayer(arg);
+    if (page === "player") waitFor = renderPlayer(arg, +arg2 || 0);
     else if (page === "peak") waitFor = renderPeak();
     else if (page === "onoff") waitFor = renderOnOff(arg, arg2, arg3);
     else if (page === "teams") renderTeams();
@@ -933,9 +936,10 @@
     later(ids.slice(0, 50).map(small));
     later(D.teams.map(t => logo(t.tm, dark ? "500-dark" : "500")));
     later(ids.slice(50).map(small));
-    if (!thrifty()) seasonsLoad().catch(() => {});
+    if (!thrifty()) seasonsLoad().then(() => idle(() => pastOf(""))).catch(() => {});   // and sorted by player, so the first look at Peak has nothing to wait for
     ooWarmAll();
   }
-  const soon = () => (window.requestIdleCallback || (f => setTimeout(f, 150)))(warm);
+  if (root.dataset.in && !window.NPVopen) delete root.dataset.in;   // the opening didn't load: show the page
+  const soon = () => Promise.resolve(window.NPVopen).then(() => (window.requestIdleCallback || (f => setTimeout(f, 150)))(warm));
   if (document.readyState === "complete") soon(); else window.addEventListener("load", soon, { once: true });
 })();
