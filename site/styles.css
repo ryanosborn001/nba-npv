@@ -745,10 +745,10 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 .shot:has(> .ini) { width: 250px !important; aspect-ratio: 1 !important; right: 76px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; }
 .shot .ini { font-size: 104px; font-weight: 400; letter-spacing: -.03em; background-color: rgba(255, 255, 255, .14) !important; }
 /* a photo that would show another team's shirt: just the face */
-:root .crop:not(.shot) img, :root .players-table tr:hover .crop img, :root .oo-players button:hover .crop img { transform: scale(1.5) translateY(10%); }
+:root .crop:not(.shot) img, :root .players-table tr:hover .crop img, :root .oo-players button:hover .crop img { transform: scale(1.64) translateY(11%); }
 :root .crop.hi:not(.shot) img, :root .players-table tr:hover .crop.hi img, :root .oo-players button:hover .crop.hi img { transform: scale(1.5) translateY(17%); }
 .shot.crop { width: 290px !important; aspect-ratio: 1 !important; right: 64px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; background: rgba(255, 255, 255, .14); }
-.shot.crop img { transform: scale(1.5) translateY(10%); } .shot.crop.hi img { transform: scale(1.5) translateY(17%); }
+.shot.crop img { transform: scale(1.64) translateY(11%); } .shot.crop.hi img { transform: scale(1.5) translateY(17%); }
 @media (max-width: 760px) {
   .shot.crop, .shot:has(> .ini) { width: 116px !important; right: 20px !important; top: auto; bottom: 140px !important; transform: none; border-radius: 18px; }
   .shot .ini { font-size: 48px; }
