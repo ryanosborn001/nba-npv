@@ -23,17 +23,16 @@
 
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
-  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, delay, easing: EASE, fill: "backwards" }); };
-  const settle = (els, step = 45, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], 520, from + Math.min(i, 6) * step));
+  const move = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 120), easing: EASE }); };   // short on purpose: nothing waits for an animation
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
   function glide(find, draw) {
     const was = new Map(); if (!calm.matches) find().forEach((el, k) => { const b = el.getBoundingClientRect(); if (onScreen(b)) was.set(k, b); });
     draw(); if (calm.matches) return;
-    let n = 0; const go = [];
+    const go = [];
     find().forEach((el, k) => { const b = el.getBoundingClientRect(); if (onScreen(b)) go.push([el, was.get(k), b]); });      // measure everything first, then move
     go.forEach(([el, a, b]) => {
-      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 380, Math.min(n++, 10) * 16); return; }
+      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 120); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
       const m = move(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 460); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
@@ -140,14 +139,11 @@
   window.addEventListener("scroll", hideTip, { passive: true });
 
   // theme, top bar, menu
-  let recolour = null;
   document.getElementById("theme").onclick = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     const flip = () => { document.documentElement.dataset.theme = t; };
-    // one fade of the whole page: every element's own colour transition is off while it runs (styles.css, data-recolour)
-    const root = document.documentElement, turn = recolour = {}, done = () => { if (recolour !== turn) return; delete root.dataset.recolour; if (root.dataset.vt === "theme") delete root.dataset.vt; };
-    root.dataset.recolour = "";
-    if (document.startViewTransition && !calm.matches) { root.dataset.vt = "theme"; const v = document.startViewTransition(flip); v.ready.catch(() => {}); v.finished.finally(done); } else { flip(); requestAnimationFrame(() => requestAnimationFrame(done)); }
+    // all colours turn at once: every element's own colour fade is off while it happens (styles.css, data-recolour)
+    const root = document.documentElement; root.dataset.recolour = ""; flip(); requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.recolour));
     try { localStorage.setItem("npv-theme", t); } catch (e) { /* private browsing */ }
   };
 
@@ -507,7 +503,6 @@
     const top = picked => `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${picked ? `<p class="oo-note" id="oonote" aria-live="polite">${esc(ooSay())}</p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
     // not fetched yet: show the team's heading straight away, the players follow
     if (!ooReady.has(tm)) app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`;
-    const cold = !ooReady.has(tm);
     return ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id], { garbage: true }).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
@@ -523,7 +518,7 @@
       const wire = () => app.querySelectorAll(".oo-players button").forEach(x => { if (pics.has(x.dataset.id)) x.querySelector(".pic").replaceWith(pics.get(x.dataset.id)); x.onclick = () => {
         const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
         location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) toTop = true; }; });
-      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); if (cold) settle(app.querySelectorAll(".main")); return; }
+      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); return; }
       const table = () => {
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id, ooOpts()) : ONOFF_CALC.states(tm, [a.id], ooOpts()), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
@@ -630,34 +625,15 @@
   function ink() { const a = nav.querySelector('[aria-current="page"]'); line.style.opacity = a ? 1 : 0; if (a) line.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`; }
   window.addEventListener("resize", ink); if (document.fonts) document.fonts.ready.then(ink);
   // the tabs and the logo always start at the top, even when that page is already open
-  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
+  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo(0, 0); else toTop = true; }));
 
-  // moving between pages: the photo or logo that was clicked travels to its place on the next page, and the rest settles in around it
-  const shown = sel => { const el = [...document.querySelectorAll(sel)].find(x => { const b = x.getBoundingClientRect(); return onScreen(b) && b.bottom > 40; }); return el || null; };
+  // pages swap straight away: no fades or slides between them, so a click answers at once
   const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak"].includes(p) ? p : p === "about" ? p : "players", a, ids: [b, c].filter(Boolean) }; };
-  // where a player's photo, or a team's logo, sits on a page
-  const spot = (v, id, tm, landing) => tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[href="#/onoff/${tm}"] .tlogo img`))
-    : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av${landing ? "" : " img"}`) : v.p === "player" ? shown(".hero .shot")
-    : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
-  let at = location.hash;
   function travel() {
     ooTake();
-    const A = cut(at), B = cut(location.hash); at = location.hash;
     if (lastPage) spots.set(lastPage, window.scrollY); if (["players", "peak"].includes(lastPage)) L.need = inView();
-    if (!document.startViewTransition || document.hidden) { const w = route(); settle([app.firstElementChild].filter(Boolean)); return w; }
-    const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : "";
-    const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
-    const kind = same ? "pick" : tm || (id && A.p !== B.p) ? "open" : "page", tag = (el, n) => { if (el) el.style.viewTransitionName = n; return el; };
-    const from = calm.matches || !(id || tm) || (A.p === B.p && !same && !tm) ? null : tag(spot(A, id, tm), "carried"); let to = null;
-    root.dataset.vt = kind; delete root.dataset.gone; root.dataset.way = B.p === "player" ? "in" : "out";
-    const v = document.startViewTransition(async () => {
-      const w = route(); if (w) await Promise.race([w, new Promise(ok => setTimeout(ok, 80))]);
-      if (from) { from.style.viewTransitionName = ""; to = tag(spot(B, id, tm, 1), "carried"); if (!to) root.dataset.gone = ""; }   // nowhere to land: it leaves with the rest of the page
-      if (B.p === "player" && kind !== "pick") { settle(app.querySelectorAll(".hero .who, .hero .tot"), 60, 60); settle(app.querySelectorAll(".main > .sec"), 60, 120); }
-    });
-    v.ready.catch(() => {}); v.finished.finally(() => { if (from) from.style.viewTransitionName = ""; if (to) to.style.viewTransitionName = ""; if (running === v) delete root.dataset.vt; }); running = v;
+    return route();
   }
-  let running = null;
   // old addresses still work: a team page opens that team's On/Off, everything else that was removed opens Players
   function route() {
     let waitFor, [page, arg, arg2, arg3] = location.hash.replace(/^#\/?/, "").split("/");
@@ -682,7 +658,7 @@
   }
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
   window.addEventListener("hashchange", travel);
-  ooTake(); at = location.hash; route();
+  ooTake(); route();
 
   // once the first page is up, get everything else ready in the background: the list's photos, team logos, then On/Off
   function warm() {
