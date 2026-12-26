@@ -24,6 +24,8 @@
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
   const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 240), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
+  // anything that travels across the screen: starts gently, slows gently, and lands exactly where the real thing sits
+  const GLIDE = "cubic-bezier(.45, 0, .15, 1)", travelTo = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, easing: GLIDE, fill: "backwards" }); };
   const settle = (els, step = 18, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 240, from + Math.min(i, 5) * step));
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
@@ -36,7 +38,7 @@
       if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220, Math.min(n++, 10) * 8); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
-      const m = move(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 460); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
+      const m = travelTo(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 340); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
     });
   }
 
@@ -170,7 +172,7 @@
     return pct >= 0.95 ? "Elite" : pct >= 0.8 ? "Very good" : pct >= 0.6 ? "Above average" : pct >= 0.4 ? "Average" : pct >= 0.2 ? "Below average" : "Poor";
   }
   const medal = r => r === 1 ? "m-gold" : r === 2 ? "m-silver" : r === 3 ? "m-bronze" : "";
-  const rankTxt = (r, p) => !r ? "Under 500 poss." : r <= 10 ? ordinal(r) + " in the league" : ordinal(r) + " of " + (p ? poolFor(p).length : N500);
+  const rankTxt = (r, p) => !r ? "Under 500 poss." : `<b>${ordinal(r)}</b> ` + (r <= 10 ? "in the league" : "of " + (p ? poolFor(p).length : N500));
   function banners() { return [].concat(M.warnings || []).map(w => `<div class="banner"><span class="ic">!</span><span>${esc(w)}</span></div>`).join(""); }
   function seg(name, opts, cur) {
     return `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) =>
@@ -178,13 +180,13 @@
   }
 
   // ---------------- players
-  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0 }), LISTS = { players: fresh(), peak: fresh() };
+  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0, three: false }), LISTS = { players: fresh(), peak: fresh() };
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 2004, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 2004, PEAK_POSS = 2000, YEAR_POSS = 500, PEAK_POSS3 = 6000, YEAR_POSS3 = 1500, yrs3 = y => `${y - 3}–${String(y).slice(2)}`, yrs = y => `${y - 1}–${String(y).slice(2)}`;
   const DOUBT = { 2004: "it’s the first season tracked", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
-  const seasonsLoad = () => ooScript("seasons.js?v=" + FIRST);
+  const seasonsLoad = () => ooScript("seasons.js?v=" + FIRST), threeLoad = () => ooScript("three.js");   // three.js: three seasons rated together, made by scripts/build_three.py
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
   const ONCE = [["OKC", 0, 2008, "SEA", "Seattle SuperSonics", "#00653a"], ["BKN", 0, 2012, "NJN", "New Jersey Nets", "#002a60"], ["NOP", 2006, 2007, "NOK", "New Orleans/Oklahoma City Hornets", "#00778b"],
     ["NOP", 0, 2013, "NOH", "New Orleans Hornets", "#00778b"], ["CHA", 2005, 2014, "CHA", "Charlotte Bobcats", "#b8481a"]];
@@ -199,17 +201,25 @@
   const peaks = {};   // "best": each player's best finished season; or one year
   function pool() {
     if (!peak()) return D.players;
+    if (L.three) return pool3();
     const k = L.when || "best";
     if (!peaks[k]) { pastOf(""); const out = peaks[k] = [];
       past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id], x = best(xs);
         (L.when ? xs.filter(a => a.y === L.when) : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] })); }); }
     return peaks[k];
   }
-  const least = () => !peak() ? MIN_POSS : L.when ? YEAR_POSS : PEAK_POSS;
+  // the same for three seasons in a row (y = the last of them)
+  function pool3() {
+    const k = "three" + (L.when || "best"); if (peaks[k]) return peaks[k];
+    const top = new Map(), one = ([id, tm, g, poss, oe, op, de, dp, npv], y) => ({ y, id, tm, g, poss, oe, op, de, dp, npv, off: oe + op, def: de + dp, ppg: poss / g, when: yrs3(y) });
+    (L.when ? [L.when] : Object.keys(NPV3).map(Number)).forEach(y => NPV3[y].forEach(r => { if (!L.when && r[3] < PEAK_POSS3) return; const b = top.get(r[0]); if (!b || r[8] > b.npv) top.set(r[0], one(r, y)); }));
+    return peaks[k] = [...top.values()].map(a => { const b = byId[a.id], q = NPVPAST.players[a.id]; return { ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] }; });
+  }
+  const least = () => !peak() ? MIN_POSS : L.three ? (L.when ? YEAR_POSS3 : PEAK_POSS3) : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? DOUBT[L.when] ? ` This season is less certain, as ${DOUBT[L.when]}.` : "" : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() && L.three ? (L.when ? " Three seasons rated together as one sample, against everyone who played in them." : ` Every player’s best three seasons in a row since ${yrs(FIRST)}, rated together as one sample.`) : peak() ? (L.when ? DOUBT[L.when] ? ` This season is less certain, as ${DOUBT[L.when]}.` : "" : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -233,8 +243,9 @@
         const cols = getComputedStyle(d.querySelector(".dd-menu")).gridTemplateColumns.split(" ").length, step = /Up|Down/.test(e.key) ? (i === 0 ? 1 : cols) : 1; e.preventDefault(); e.stopPropagation(); it[Math.max(0, Math.min(it.length - 1, i + k * step))].focus(); });
   }
   // choosing a season, from the title of the Peak page
+  const whenMenu = () => L.three ? Array.from({ length: NOW - FIRST - 2 }, (_, i) => NOW - 1 - i) : Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i);
   const gridWhen = () => `<div class="dd sgrid" data-dd="when"><button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="cur"></span>${CHEV}</button>
-      <div class="dd-menu" role="listbox" aria-label="Season"><button type="button" class="every" role="option" data-v="0">All seasons</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" role="option" data-v="${y}">${yrs(y)}</button>`).join("")}</div></div>`;
+      <div class="dd-menu" role="listbox" aria-label="Season"><button type="button" class="every" role="option" data-v="0">All seasons</button>${whenMenu().map(y => `<button type="button" role="option" data-v="${y}">${L.three ? yrs3(y) : yrs(y)}</button>`).join("")}</div></div>`;
   function wireTeam() {
     DDH.team = pickTeam; const d = app.querySelector(".tgrid"); d.querySelector(".tclear").onclick = () => { closeDD(d); pickTeam("ALL"); d.querySelector(".dd-btn").focus({ preventScroll: true }); };
       // arrow keys follow the grid
@@ -254,7 +265,7 @@
     renderList();
   }
   function renderList() {
-    app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head">${peak() ? `<div class="ttl"><h1>Peak</h1>${gridWhen()}</div>` : "<h1>Players</h1>"}<span class="count" id="pcount"></span></div>
+    app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head">${peak() ? `<div class="ttl"><h1>Peak</h1>${gridWhen()}</div><div class="seg spans" role="group" aria-label="Seasons rated together">${[["", "1yr NPV"], ["1", "3yr NPV"]].map(([v, l]) => `<button type="button" data-span="${v}" aria-pressed="${!!v === L.three}">${l}</button>`).join("")}</div>` : "<h1>Players</h1>"}<span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
@@ -266,7 +277,11 @@
       </div><div class="main">${peak() ? "" : banners()}<div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="psize" aria-hidden="true"></tbody><tbody id="pbody"></tbody></table></div></div></div>`;
     DDH.view = v => { L.mode = v; setDD("view", v); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1);
       app.querySelectorAll("#pbody tr:nth-child(-n+20) .num:not(.faint)").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 320)); };
-    if (peak()) { const d = app.querySelector(".sgrid"), name = v => v ? yrs(v) : "All seasons";
+    if (peak()) { const d = app.querySelector(".sgrid"), name = v => v ? (L.three ? yrs3(v) : yrs(v)) : "All seasons";
+      app.querySelectorAll("[data-span]").forEach(b => { b.onclick = () => { const on = !!b.dataset.span; if (on === L.three) return;
+          const go = () => { if (!peak() || !b.isConnected) return; L.three = on; L.when = 0; renderList(); const x = app.querySelector(`[data-span="${b.dataset.span}"]`); x.focus({ preventScroll: true }); app.querySelectorAll(".lede, .sgrid .cur, #pcount, .table-wrap").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 220)); };
+          if (on && !window.NPV3) threeLoad().then(go, () => { app.querySelector(".lede").textContent = "Couldn't load the 3yr numbers. Click again to retry."; }); else go(); };
+        if (b.dataset.span) ["pointerenter", "focus", "touchstart"].forEach(ev => b.addEventListener(ev, () => { threeLoad().catch(() => {}); }, { once: true, passive: true })); });
       const paint = () => { d.querySelector(".cur").textContent = name(L.when); d.querySelector(".dd-btn").setAttribute("aria-label", "Season: " + name(L.when)); d.querySelectorAll(".dd-menu button").forEach(b => b.setAttribute("aria-selected", +b.dataset.v === L.when)); };
       DDH.when = v => { L.when = +v; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paint(); move(d.querySelector(".cur"), [{ opacity: 0 }, { opacity: 1 }], 260); app.querySelector(".lede").textContent = lede(); fillPlayers(1); d.querySelector(".dd-btn").focus({ preventScroll: true }); };
       gridKeys(d); paint(); }
@@ -406,14 +421,37 @@
   const IMPACT = "Points added per 100 possessions compared with a league-average player.";
   const gridMine = xs => `<div class="dd sgrid mine" data-dd="mine"><button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="cur"></span>${CHEV}</button>
       <div class="dd-menu" role="listbox" aria-label="Season">${xs.slice().reverse().map(x => `<button type="button" role="option" data-v="${x.y}">${x.when}</button>`).join("")}</div></div>`;
+  // per game and season stats for the season being looked at. Past seasons: stats/<year>.js, made by backtest/16_profile_past.R
+  const statsLoad = y => ooScript(`stats/${y}.js`);
+  let lgNow = 0; const lgTS = () => lgNow || (lgNow = (() => { let a = 0, b = 0; D.players.forEach(p => { const x = p.box, ts = p.st && p.st.ts; if (x && ts) { a += x.pts * x.g; b += x.pts * x.g / ts; } }); return a / b; })());   // the league's true shooting this season
+  function statsOf(id, y) {
+    if (y === NOW) { const p = byId[id]; return p && p.box && p.box.g ? { b: p.box, st: p.st, pc: p.pc, lg: lgTS() } : null; }
+    const S = (window.NPVSTATS || {})[y], q = S && S.p[id]; if (!q) return null; const zip = (ks, v) => Object.fromEntries(ks.map((k, i) => [k, v[i]]));
+    return { b: zip(["min", "pts", "reb", "ast", "stl", "blk", "tov"], q[0]), st: zip(S.k, q[1]), pc: q[2].some(v => v != null) ? zip(S.k, q[2]) : null, lg: S.ts };
+  }
+  function yearSecs(d, y, pos) {
+    if (!d) return "";
+    const { b, st, pc, lg } = d, n = (v, l, tip = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, tip)}</span>`, f = v => v == null ? "–" : (+v).toFixed(1);
+    const val = k => st[k] == null ? "–" : k === "sm" ? sg(st[k]) : st[k].toFixed(st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
+    const row = ([k, l, tip, style]) => { const q = pc && pc[k], tone = q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : "";
+      return `<div><dt>${tl(l, tip)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
+    const has = st && st.ts != null, r = has ? st.ts - lg : 0, who = `${POSN[pos] || "players"} in ${yrs(y)}`;
+    return sec("Per game", `<div class="line">${["min", "pts", "reb", "ast", "stl", "blk", "tov"].map(k => n(f(b[k]), k)).join("")}${has ? n(f(st.ts) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${who}: ${pc.ts}.` : "")) + n(sg(r), "rTS", `Relative true shooting: his true shooting minus the league average that season (${lg.toFixed(1)}%). Plus is better than average.`, cls(r)) : ""}</div>`, `${yrs(y)} season.`)
+      + (st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, `${yrs(y)} season.${pc ? ` Percentiles are against other ${who}.` : ""}`, "wide") : "");
+  }
+  function drawYear(id, y, pos, fade) {
+    const el = document.getElementById("ofyear"); if (!el) return; el.dataset.y = y;
+    const put = () => { if (!el.isConnected || +el.dataset.y !== y) return; el.innerHTML = yearSecs(statsOf(id, y), y, pos); if (fade) el.querySelectorAll(".line b, .stcard dd").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
+    if (y === NOW || (window.NPVSTATS || {})[y]) put(); else statsLoad(y).then(put, () => { if (el.isConnected && +el.dataset.y === y) el.innerHTML = sec("Per game", `<p class="muted">Couldn't load this season's stats. Pick the season again to retry.</p>`); });
+  }
   // the season menu next to Impact and the table of seasons below it, kept in step
-  function wireSeasons(xs, y) {
+  function wireSeasons(xs, y, id, pos) {
     const h = app.querySelector(".impact .sec-h h2"), box = app.querySelector(".impact .halves"), hist = document.getElementById("hist");
     h.insertAdjacentHTML("afterend", gridMine(xs)); const d = app.querySelector(".mine"); gridKeys(d);
     hist.innerHTML = seasonTable(xs, y); hist.closest(".sec").querySelector(".sec-h p").textContent = histNote(xs);
     const paint = () => { const x = xs.find(x => x.y === y); d.querySelector(".cur").textContent = x.when; d.querySelector(".dd-btn").setAttribute("aria-label", "Season: " + x.when);
       d.querySelectorAll(".dd-menu button").forEach(b => b.setAttribute("aria-selected", +b.dataset.v === y)); hist.querySelectorAll("tbody tr").forEach(r => r.classList.toggle("on", +r.dataset.y === y)); };
-    const go = v => { if (+v === y) return; y = +v; const x = xs.find(x => x.y === y); box.innerHTML = halves(x); wireHalves(x); paint(); app.querySelectorAll(".impact .big, .impact .mid, .impact .rk, .mine .cur").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
+    const go = v => { if (+v === y) return; y = +v; const x = xs.find(x => x.y === y); box.innerHTML = halves(x); wireHalves(x); paint(); drawYear(id, y, pos, 1); app.querySelectorAll(".impact .big, .impact .mid, .impact .rk, .mine .cur").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
     DDH.mine = v => { go(v); d.querySelector(".dd-btn").focus({ preventScroll: true }); };
     hist.querySelectorAll("tbody tr").forEach(r => r.onclick = () => { go(r.dataset.y); const s = app.querySelector(".impact"), t = s.getBoundingClientRect().top; if (t < 60) window.scrollBy({ top: t - 80, behavior: calm.matches ? "auto" : "smooth" }); });
     paint();
@@ -426,10 +464,10 @@
     app.innerHTML = `<div class="pg pg-player" style="${once(top.tm, top.y) ? `--team:${once(top.tm, top.y)[5]}` : teamInk(top.tm)}"><div class="side">${back()}
         <div class="hero"><div class="shot">${photo(id, hs(id), q[0])}</div>
           <div class="who"><h1>${esc(q[0])}</h1><p class="sub">${esc(tmLong(top))}<span>Last played ${z.when}</span></p>
-            <a class="btn" href="#/onoff/${ooKey("ALL", xs[0].y, z.y)}/${id}">See his On/Off</a></div>
+            <a class="btn" href="#/onoff/${ooKey(new Set(xs.map(x => x.tm)).size === 1 ? z.tm : "ALL", xs[0].y, z.y)}/${id}">See his On/Off</a></div>
           <div class="tot"><div class="k">${best(xs) ? "Best season" : "Most-played season"}, ${top.when}</div><div class="big">${sg(top.npv)}</div><div class="rk">NPV per 100 possessions</div>${rankNum(top, "npv") ? `<div class="${medal(rankNum(top, "npv"))}"><div class="rk">${rankTxt(rankNum(top, "npv"), top)}</div></div>` : ""}</div></div>
-      </div><div class="main">${sec("Impact", `<div class="halves">${halves(top)}</div>`, IMPACT, "impact")}${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}</div></div>`;
-    wireHalves(top); wireSeasons(xs, top.y);
+      </div><div class="main">${sec("Impact", `<div class="halves">${halves(top)}</div>`, IMPACT, "impact")}${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}<div class="ofyear" id="ofyear"></div></div></div>`;
+    wireHalves(top); wireSeasons(xs, top.y, id, q[1]); drawYear(id, top.y, q[1]);
     document.title = q[0] + " · NPV";
   }
   const POSN = { G: "guards", F: "forwards", C: "centres" };
@@ -443,10 +481,7 @@
       app.innerHTML = `<div class="stub">Loading…</div>`;
       return seasonsLoad().then(() => { if (here()) renderPast(id); }, () => { if (here()) app.innerHTML = `<div class="stub">Couldn't load this player. <a href="#/players">Back to players</a></div>`; });
     }
-    const b = p.box || {}, r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
-    const pc = p.pc, val = k => p.st[k] == null ? "–" : k === "sm" ? sg(p.st[k]) : p.st[k].toFixed(p.st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
-    const row = ([k, l, t, style]) => { const q = pc && pc[k], tone = q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : "";
-      return `<div><dt>${tl(l, t)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
+    const r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
     app.innerHTML = `<div class="pg pg-player" style="${teamInk(p.tm)}"><div class="side">
         ${back()}
         <div class="hero"><div class="shot">${photo(p.id, hs(p.id), p.name)}</div>
@@ -457,14 +492,14 @@
       </div><div class="main">
       ${sec("Impact", `<div class="halves">${halves(p)}</div>`, IMPACT, "impact")}
       ${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}
-      ${b.g ? sec("Per game", `<div class="line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${pc.ts}.` : "")) : ""}</div>`) : ""}
-      ${p.st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, "", "wide") : ""}
-      ${sec("Shot chart", `<div id="shots" class="shots-wait"></div>`, "Bigger hexagons mean more shots. Colour compares his points per shot with the league from the same distance.", "wide")}
+      <div class="ofyear" id="ofyear"></div>
+      ${sec("Shot chart", `<div id="shots" class="shots-wait"></div>`, `${yrs(NOW)} season. Bigger hexagons mean more shots. Colour compares his points per shot with the league from the same distance.`, "wide")}
       ${p.sal != null && p.val != null ? sec("Contract", `<div class="line">${n(money(p.sal), "salary", TIP.sal)}${n(money(p.val), "value of his season", TIP.val)}${n((p.sur > 0 ? "+" : "") + money(p.sur), "difference", TIP.sur, p.sur >= 0 ? "pos" : "neg")}</div>`, esc(M.season.replace("-", "–")) + " season.") : ""}
       </div></div>`;
-    wireHalves(p);
+    const oo = app.querySelector(".hero .btn"); ["pointerenter", "focus", "touchstart"].forEach(ev => oo.addEventListener(ev, () => { ooLoad(p.pt || p.tm).catch(() => {}); ooCareer(id).catch(() => {}); }, { once: true, passive: true }));
+    wireHalves(p); drawYear(id, NOW, p.pos);
     const hist = () => { if (!here() || !document.getElementById("hist")) return;
-      const xs = [...pastOf(id), ...(p.poss ? [{ ...p, y: NOW, when: yrs(NOW), tm: p.pt || p.tm }] : [])]; if (xs.length) wireSeasons(xs, p.poss ? NOW : xs[xs.length - 1].y); };
+      const xs = [...pastOf(id), ...(p.poss ? [{ ...p, y: NOW, when: yrs(NOW), tm: p.pt || p.tm }] : [])]; if (xs.length) wireSeasons(xs, p.poss ? NOW : xs[xs.length - 1].y, id, p.pos); };
     if (window.NPVPAST) hist(); else seasonsLoad().then(hist, () => { const el = here() && document.getElementById("hist"); if (el) el.innerHTML = `<p class="muted">Couldn't load past seasons. Refresh to try again.</p>`; });
     const put = () => { if (location.hash === "#/player/" + id && document.getElementById("shots")) drawShots(p); };
     if ((window.NPVSHOTS || {})[p.tm]) put(); else shotsLoad(p.tm).then(put, () => { const e = document.getElementById("shots"); if (e) { e.className = ""; e.innerHTML = `<p class="muted">Couldn't load the shot chart. Refresh to try again.</p>`; } });
@@ -501,12 +536,11 @@
     de: "D-Eff: how many fewer points opponents score per scoring opportunity than against an average team, per 100 possessions.",
     dp: "D-Poss: how many fewer scoring opportunities opponents get than against an average team (forced turnovers, defensive rebounds), in points per 100 possessions."
   };
-  // the switches above the table; they stay as set until the page is reloaded, and a copied link carries them (#/onoff/BOS/123~l3p)
+  // the switches above the table; they stay as set until the page is reloaded, and older links can carry them (#/onoff/BOS/123~l3p)
   const OO_SET = { low: true, luck: false, pad: false };
   const OO_SW = [["low", "Low leverage", "Includes garbage time: a margin over 20 with 5 minutes or less left in the 4th quarter or overtime."],
     ["luck", "3PT luck adjusted", "Each three counts for what its shooter usually makes instead of whether it went in, for the team and its opponents. The 3P% shown is the expected one."],
     ["pad", "Padded", "Mixes in 3,000 possessions of the team's overall results, so small samples move most of the way to the team's average. The more a player has played, the less it matters."]];
-  const ooFlags = () => { const f = (OO_SET.low ? "" : "l") + (OO_SET.luck ? "3" : "") + (OO_SET.pad ? "p" : ""); return f ? "~" + f : ""; };
   const ooOpts = () => ({ garbage: OO_SET.low, luck: OO_SET.luck, pad: OO_SET.pad });
   const ooSay = Y => [ooSpan(Y), OO_SET.low ? "low leverage included" : "low leverage removed", OO_SET.luck && "3PT luck adjusted", OO_SET.pad && "padded for sample size", "plus is good"].filter(Boolean).join(" · ");
   // seasons in an address: BOS = this season, BOS@2008 = 2007-08, BOS@2008-2013 = 2007-08 to 2012-13, ALL@2008-2013 = one player with every team he had
@@ -530,10 +564,10 @@
   const ooHas = (tm, Y) => span(Y.y0, Y.y1).filter(y => played(tm, y)).every(y => ooReady.has(y === NOW ? tm : tm + y));
   const ooList = (tm, Y) => span(Y.y0, Y.y1).filter(y => played(tm, y)).map(y => ({ y, tm, data: y === NOW ? ONOFF : ONOFFP[y] }));
   // one player's on and off totals for every season and team; this season is added here
-  const ooMine = {}, ooCareer = id => ooMine[id] || (ooMine[id] = Promise.all([ooScript("onoff_calc.js"), ooScript("onoff_past/league.js"), seasonsLoad(), pastSome(id).then(k => k ? ooScript(`onoff_past/p/${id}.js`) : 0), byId[id] ? ooLoad(byId[id].pt || byId[id].tm) : 0]).then(() => {
+  const ooDone = {}, ooMine = {}, ooCareer = id => ooMine[id] || (ooMine[id] = Promise.all([ooScript("onoff_calc.js"), ooScript("onoff_past/league.js"), seasonsLoad(), pastSome(id).then(k => k ? ooScript(`onoff_past/p/${id}.js`) : 0), byId[id] ? ooLoad(byId[id].pt || byId[id].tm) : 0]).then(() => {
     const p = byId[id], tm = p && (p.pt || p.tm), now = p && ONOFF.teams[tm] && ONOFF_CALC.roster(tm).some(x => x.id === id) ? [ONOFF_CALC.entry(tm, id, ONOFF, NOW)].filter(Boolean) : [];
     if (now.length) ONOFFL.s[NOW] = ONOFF_CALC.leagueOf(ONOFF);
-    return [...((window.ONOFFC || {})[id] || []), ...now].sort((a, b) => a.y - b.y); }).catch(e => { delete ooMine[id]; throw e; }));
+    return ooDone[id] = [...((window.ONOFFC || {})[id] || []), ...now].sort((a, b) => a.y - b.y); }).catch(e => { delete ooMine[id]; throw e; }));
   const pastSome = id => seasonsLoad().then(() => pastOf(id).length);
   // fetch a team before it's opened: its numbers, and with photos = true its headshots too
   const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => want(hsm(p.id, 200))); }).catch(() => { /* it's tried again when the team is opened */ });
@@ -565,15 +599,20 @@
     ooWarmAll();
   }
   // quick ways to a player's other seasons: his years with each team, and his whole career
+  let flying = null;   // a promise while a picture is on its way
+  let ooPrev = null;   // { id, key } the seasons he was on before a button was used
   function ooLinks(id, tm, Y, here) {
-    ooCareer(id).then(E => {
+    const draw = E => {
       const el = document.getElementById("oomore"); if (!el || !here() || !E.length) return;
       const by = new Set(E.map(e => e.tm)), spells = [];   // years in a row with one team make one button
       E.forEach(e => { const q = spells.find(q => q[0] === e.tm && e.y - q[2] <= 1); if (q) q[2] = e.y; else spells.push([e.tm, e.y, e.y]); });
       const ys = E.map(e => e.y), L = spells.map(([t, p, q]) => [t, p, q, `${spells.length > 6 ? tmAb({ tm: t, y: q }) : asOf(t, q).name.split(" ").pop()} ${p === q ? yrs(p) : `${p - 1}–${String(q).slice(2)}`}`]);
       if (E.length > 1) L.push(["ALL", ys[0], ys[ys.length - 1], by.size > 1 || spells.length > 1 ? (ys[0] === FIRST ? `All teams since ${yrs(FIRST)}` : "Career, all teams") : ""]);
-      el.innerHTML = L.filter(x => x[3]).map(([t, p, q, l]) => `<a href="#/onoff/${ooKey(t, p, q)}/${id}"${t === tm && p === Y.y0 && q === Y.y1 ? ` aria-current="true"` : ""}>${esc(l)}</a>`).join("");
-    }).catch(() => { /* the page works without them */ });
+      const z = E[E.length - 1], now = ooKey(tm, Y.y0, Y.y1), is = ([t, p, q]) => t === tm && p === Y.y0 && q === Y.y1, back = ooPrev && ooPrev.id === id && ooPrev.key !== now ? ooPrev.key : ooKey(z.tm, z.y, z.y);
+      el.innerHTML = L.filter(x => x[3]).map(x => `<a href="#/onoff/${is(x) ? back : ooKey(x[0], x[1], x[2])}/${id}"${is(x) ? ` aria-current="true" title="Click again to go back"` : ""}>${esc(x[3])}${is(x) && back !== now ? X : ""}</a>`).join("");
+      if (!L.some(is)) ooPrev = { id, key: now };
+    };
+    if (ooDone[id]) draw(ooDone[id]); else ooCareer(id).then(E => (flying || Promise.resolve()).then(() => { const b = app.querySelector("#oo > .main"), y = b && b.getBoundingClientRect().top; draw(E); if (b && b.isConnected) { const d = y - b.getBoundingClientRect().top; if (Math.abs(d) > 1) travelTo(b, [{ transform: `translateY(${d}px)` }, { transform: "none" }], 300); } })).catch(() => { /* the page works without them */ });
   }
   function renderOnOff(arg, ia, ib) {
     const Y = ooArg(arg), tm = Y.tm, one = tm === "ALL" && ia;   // one = one player's seasons with every team he had
@@ -581,10 +620,12 @@
     const here = () => location.hash.split("/")[2] === (arg || ""), many = Y.y1 > Y.y0;
     const who = one ? (byId[ia] ? byId[ia].name : window.NPVPAST && NPVPAST.players[ia] ? NPVPAST.players[ia][0] : "") : "", team = one ? { name: who, color: "#5b6b86" } : asOf(tm, Y.y1), color = team.color;
     const go = (y0, y1) => { location.hash = `#/onoff/${ooKey(tm, y0, y1)}${location.hash.split("/").slice(3).map(x => "/" + x).join("")}`; };
-    const top = picked => `<div class="crumbs oo-crumbs">${one ? `<a href="#/player/${ia}">Back to his profile</a>` : `<a href="#/onoff/${many ? "" : ooKey("", Y.y0, Y.y0)}">Back to all teams</a>`}</div><div class="oo-head"><h1>${one ? "" : `<img class="tl-logo lt" src="${logo(tm, "500", Y.y1)}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark", Y.y1)}" alt="">`}${esc(team.name)}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${ooWhen(Y)}${picked ? `<p class="oo-note" id="oonote" aria-live="polite">${esc(ooSay(Y))}</p><p class="oo-more" id="oomore"></p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
+    const top = picked => `<div class="crumbs oo-crumbs">${one ? `<a href="#/player/${ia}">Back to his profile</a>` : `<a href="#/onoff/${many ? "" : ooKey("", Y.y0, Y.y0)}">Back to all teams</a>`}</div><div class="oo-head"><h1>${one ? "" : `<img class="tl-logo lt" src="${logo(tm, "500", Y.y1)}" alt="" decoding="sync"><img class="tl-logo dk" src="${logo(tm, "500-dark", Y.y1)}" alt="" decoding="sync">`}${esc(team.name)}</h1></div>${ooWhen(Y)}${picked ? `<p class="oo-note" id="oonote" aria-live="polite">${esc(ooSay(Y))}</p><p class="oo-more" id="oomore"></p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
     // not fetched yet: show the team's heading straight away, the players follow
     if (one || !ooHas(tm, Y)) { app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`; ooWire(Y, go); }
-    return (one ? ooCareer(ia) : ooGet(tm, Y)).then(mine => {
+    const early = !!app.querySelector(".oo-wait");
+    const links = ia && !ib && !one ? Promise.race([ooCareer(ia).catch(() => {}), new Promise(r => setTimeout(r, 250))]) : 0;   // his other seasons, if they come quickly
+    return (one ? ooCareer(ia) : links ? Promise.all([ooGet(tm, Y), links]) : ooGet(tm, Y)).then(mine => early && flying ? flying.then(() => mine) : mine).then(mine => {
       if (!here()) return;
       if (one && !mine.length) { app.innerHTML = `<div class="stub">No on/off numbers for this player. <a href="#/onoff">Back to On/Off</a></div>`; return; }
       if (one && !who) { if (NPVPAST.players[ia]) renderOnOff(arg, ia); return; }   // his name has arrived with the past seasons
@@ -635,7 +676,6 @@
         document.getElementById("oogames").innerHTML = g; document.getElementById("oonote").textContent = ooSay(Y);
         card.querySelectorAll("td:not(.l) b, td:not(.l) small").forEach(c => move(c, [{ opacity: .25 }, { opacity: 1 }], 240));
       }; });
-      document.getElementById("oocopy").onclick = e => { if (navigator.clipboard) navigator.clipboard.writeText(location.href + ooFlags()); const say = s => { e.target.textContent = s; move(e.target, [{ opacity: .3 }, { opacity: 1 }], 260); }; say("Link copied"); setTimeout(() => say("Copy link"), 1600); };
     }).catch(e => { console.error(e); if (here()) { const el = document.getElementById("oo"); if (el) el.innerHTML = `<div class="stub">The on/off numbers didn't load. Refresh the page to try again.</div>`; } });
   }
 
@@ -648,6 +688,7 @@
       <p><b>How it works.</b> Every play is matched to the ten players on the floor, and a regression separates each player's effect from his teammates' and opponents'. Each player starts from what his own stats suggest, and his on-court results count for more the more he plays. Each play from last season counts ${Math.round(M.prev_weight * 100)}% as much as one from this season.</p>
       <p><b>How far to trust it.</b> Tested on 2003–04 to 2024–25, it predicted the rest of a season better than team averages did (correlation 0.46 against 0.39). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
       <p><b>Inside each factor.</b> On a player's page, each factor opens to show its pieces, such as rim finishing or steals. They're worked out the same way as the factor and add up to it.</p>
+      <p><b>3yr NPV,</b> on the Peak page, rates three seasons in a row as one sample, with every play counting the same. Players are compared with everyone who played in those three seasons.</p>
       <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing. Low-leverage minutes can be switched on or off there.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
       <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. Past seasons go back to 2003–04, the first with nearly complete play-by-play, and cover the regular season only. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
@@ -710,7 +751,7 @@
   window.addEventListener("scroll", () => { const y = Math.max(0, window.scrollY), d = y - lastY; if (Math.abs(d) < 6) return; lastY = y; root.classList.toggle("bar-up", d > 0 && y > 140 && !bar.contains(document.activeElement)); }, { passive: true });
   bar.addEventListener("focusin", () => root.classList.remove("bar-up"));
   function ink() { const a = nav.querySelector('[aria-current="page"]'); line.style.opacity = a ? 1 : 0; if (a) line.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`; }
-  window.addEventListener("resize", ink); if (document.fonts) document.fonts.ready.then(ink);
+  window.addEventListener("resize", ink); if (window.ResizeObserver) new ResizeObserver(ink).observe(nav); if (document.fonts) document.fonts.ready.then(ink);
   // the tabs and the logo always start at the top, even when that page is already open
   document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
 
@@ -722,13 +763,25 @@
     : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av${landing ? "" : " img"}`) : v.p === "player" ? shown(".hero .shot")
     : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
   let at = location.hash, flight = null;
-  // el: a copy of the picture as it was; it moves from its old place (a) to the new one (b), matched by height so the face stays in proportion
-  function fly(el, a, land) {
-    const b = land.getBoundingClientRect(), k = a.height / b.height, box = document.createElement("div");
-    box.className = "flyer"; box.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`; box.append(el); document.body.append(box); land.style.opacity = 0;
-    const end = () => { if (flight !== end) return; flight = null; land.style.opacity = ""; box.remove(); }; flight = end;
-    const m = move(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], 240);
-    if (m) { m.onfinish = m.oncancel = end; setTimeout(end, 400); } else end();
+  // The flying picture is an exact copy of the one it lands on, at its final size, so nothing shifts when the real one takes over.
+  // a = where it starts, src = the picture that was there (kept if it's the sharper of the two)
+  const LOOK = ["width", "height", "border-radius", "overflow", "background-color", "background-image", "object-fit", "object-position", "transform", "filter", "opacity", "position", "inset", "display", "mask-image", "mask-composite", "-webkit-mask-image", "-webkit-mask-composite"];
+  const dress = (to, from) => { const c = getComputedStyle(from); LOOK.forEach(k => to.style.setProperty(k, c.getPropertyValue(k))); to.style.transition = to.style.animation = "none"; };
+  function fly(a, src, land) {
+    const b = land.getBoundingClientRect(), tag = land.matches("img"), copy = land.cloneNode(true), box = document.createElement("div"); if (!b.width || !a.width) return;
+    const own = getComputedStyle(land), w = parseFloat(own.width) || b.width, h = parseFloat(own.height) || b.height, k = a.height / h;   // its true size, fractions included
+    const ims = tag ? [land] : [...land.querySelectorAll("img")], cps = tag ? [copy] : [...copy.querySelectorAll("img")]; dress(copy, land); if (!tag) ims.forEach((m, i) => dress(cps[i], m));
+    Object.assign(copy.style, { width: w + "px", height: h + "px", margin: 0, ...(tag ? { position: "static", transform: "none" } : { position: "relative", inset: "auto" }) });
+    if (cps.length && a.height > h && src) cps[cps.length - 1].src = src;   // going from big to small: keep the sharp one on the way
+    cps.forEach(m => { m.removeAttribute("loading"); m.decoding = "sync"; });
+    box.className = "flyer"; box.setAttribute("aria-hidden", "true"); box.style.cssText = `left:${b.left + (b.width - w) / 2}px;top:${b.top + (b.height - h) / 2}px;width:${w}px;height:${h}px`; box.append(copy); document.body.append(box); land.style.visibility = "hidden";
+    let ok; flying = new Promise(r => { ok = r; });
+    const y0 = window.scrollY, follow = () => { box.style.marginTop = y0 - window.scrollY + "px"; };   // stays with the page if it's scrolled mid-flight
+    window.addEventListener("scroll", follow, { passive: true });
+    const end = () => { if (flight !== end) return; flight = flying = null; window.removeEventListener("scroll", follow); land.style.visibility = ""; box.remove(); ok(); }; flight = end;
+    const far = Math.hypot(a.left - b.left, a.top - b.top), ms = Math.round(Math.min(420, 320 + far / 8));
+    const m = travelTo(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], ms);
+    if (m) { m.onfinish = m.oncancel = end; setTimeout(end, ms + 250); } else end();
   }
   function travel() {
     if (flight) flight();
@@ -738,13 +791,18 @@
     if (calm.matches || document.hidden) return route();
     const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : "";
     const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
-    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = img && el.getBoundingClientRect(), pic = img && img.cloneNode();
-    if (pic) { ["id", "class", "loading", "onload", "onerror", "style"].forEach(x => pic.removeAttribute(x)); pic.decoding = "sync"; }
-    const here = at, was = app.firstElementChild, landed = () => { const land = pic && spot(B, id, tm, 1); if (land) fly(pic, a, land); };
-    const arrive = () => { if (at !== here) return; settle(B.p === "player" ? app.querySelectorAll(".hero .who, .hero .tot, .main > .sec") : [app.firstElementChild].filter(Boolean)); landed(); };
-    let w;
-    if (same) { glide(() => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), () => { w = route(); }); landed(); }
-    else { w = route(); if (w && w.then && app.firstElementChild === was) w.then(arrive, () => {}); else arrive(); }   // some pages arrive a moment later
+    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = img && el.getBoundingClientRect(), src = img && (img.currentSrc || img.src);
+    const here = at, was = app.firstElementChild;
+    const parts = () => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), old = same ? new Map([...parts()].map(([q, x]) => [q, x.getBoundingClientRect()])) : null;
+    // everything is measured where it will finally sit, before anything on the new page starts to move
+    const arrive = () => { if (at !== here) return;
+      const land = img && spot(B, id, tm, 1), blocks = same ? [...parts()].map(([q, x]) => [x, old.get(q), x.getBoundingClientRect()]) : [];
+      if (land) fly(a, src, land);
+      if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 340); });
+      else if (B.p === "player") settle(app.querySelectorAll(".hero .who, .hero .tot, .main > .sec"));
+      else if (land) move(app.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], 240);   // only fades: a page that slid would carry the landing spot with it
+      else settle([app.firstElementChild].filter(Boolean)); };
+    const w = route(); if (w && w.then && (app.firstElementChild === was || img && !spot(B, id, tm, 1))) w.then(arrive, () => {}); else arrive();   // some pages, or the picture's place on them, arrive a moment later
     return w;
   }
   // old addresses still work: a team page opens that team's On/Off, everything else that was removed opens Players
