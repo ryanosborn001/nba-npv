@@ -69,7 +69,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
                games = length(unique(credits$game_id)), replacement = r1(M$replacement), prev_weight = M$prev_weight,
                values = lapply(M$values$V, r1), swing = r1(M$values$swing), home = r1(M$fit$home),
                contract = if (!is.null(CV)) lapply(attr(CV, "meta"), function(x) round(x, 2)),
-               warnings = grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE))
+               warnings = I(grep("^Points:", RUN$warnings, value = TRUE, invert = TRUE)))   # I(): stays a list even with one entry
   # recent-game windows: per player [games, possessions, poss per game, O-Eff, O-Poss, D-Eff, D-Poss, NPV]
   recent <- if (length(RC)) lapply(RC, function(X) {
     X <- X[games > 0]
