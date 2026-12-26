@@ -169,11 +169,11 @@
   }
 
   // ---------------- players
-  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "" }), LISTS = { players: fresh(), peak: fresh() };
+  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0 }), LISTS = { players: fresh(), peak: fresh() };
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 2018, PEAK_POSS = 2000, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 2018, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
   const seasonsLoad = () => ooScript("seasons.js");
   let past = null;   // id -> his finished seasons, oldest first
   function pastOf(id) {
@@ -181,17 +181,18 @@
     return past.get(id) || [];
   }
   const best = xs => xs.filter(x => x.poss >= PEAK_POSS).reduce((a, x) => !a || x.npv > a.npv ? x : a, null);
-  let peaks = null;   // everyone's best finished season
+  const peaks = {};   // 0: everyone's best finished season; otherwise everyone in that season
   function pool() {
     if (!peak()) return D.players;
-    if (!peaks) { pastOf(""); peaks = []; past.forEach((xs, id) => { const x = best(xs), b = byId[id], q = NPVPAST.players[id]; if (x) peaks.push({ ...x, name: b ? b.name : q[0], pos: b && b.pos || q[1] }); }); }
-    return peaks;
+    if (!peaks[L.when]) { pastOf(""); const out = peaks[L.when] = [];
+      past.forEach((xs, id) => { const x = L.when ? xs.find(a => a.y === L.when) : best(xs), b = byId[id], q = NPVPAST.players[id]; if (x) out.push({ ...x, name: b ? b.name : q[0], pos: b && b.pos || q[1] }); }); }
+    return peaks[L.when];
   }
-  const least = () => peak() ? PEAK_POSS : MIN_POSS;
+  const least = () => !peak() ? MIN_POSS : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? ` Every player’s best finished season since ${yrs(FIRST)}.` : ""}`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${L.when === FIRST ? ", which is less certain as it’s the first one tracked" : ""}.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -231,6 +232,7 @@
   function renderList() {
     app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head"><h1>${peak() ? "Peak" : "Players"}</h1><span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
+      ${peak() ? `<div class="seasons" role="group" aria-label="Season"><button type="button" data-when="0">Best season</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" data-when="${y}">${yrs(y)}</button>`).join("")}</div>` : ""}
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
@@ -241,6 +243,9 @@
       </div><div class="main">${peak() ? "" : banners()}<div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="psize" aria-hidden="true"></tbody><tbody id="pbody"></tbody></table></div></div></div>`;
     DDH.view = v => { L.mode = v; setDD("view", v); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1);
       app.querySelectorAll("#pbody tr:nth-child(-n+20) .num:not(.faint)").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 320)); };
+    const whenBtns = [...app.querySelectorAll("[data-when]")], paintWhen = () => whenBtns.forEach(b => { const on = +b.dataset.when === L.when, row = b.parentNode; b.setAttribute("aria-pressed", on); if (on) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; });
+    whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
+    paintWhen();
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
     posBtns.forEach(b => b.onclick = () => { const k = b.dataset.pos;
@@ -271,7 +276,7 @@
     const dg = L.mode === "game" ? 2 : 1;
     // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
     const F4 = [["oe", "O-Eff", TIP.oe], ["op", "O-Poss", TIP.op], ["de", "D-Eff", TIP.de], ["dp", "D-Poss", TIP.dp]], TOT = [["off", "Offence", TIP.off], ["def", "Defence", TIP.def]],
-      ID = [["rank", "#"], ["name", "Player"]], PL = [...(peak() ? [["y", "Season"]] : []), ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg]], N = [["npv", "NPV", TIP.npv]];
+      ID = [["rank", "#"], ["name", "Player"]], PL = [...(peak() && !L.when ? [["y", "Season"]] : []), ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg]], N = [["npv", "NPV", TIP.npv]];
     const cols = phone.matches ? [...ID, ...N, ...TOT, ...F4, ...PL] : [...ID, ...PL, ...F4, ...TOT, ...N];
     document.getElementById("phead").innerHTML = `<tr>${cols.map(([k, l, t]) => {
       if (k === "rank") return `<th class="r c-rank">#</th>`;
@@ -282,7 +287,7 @@
     }).join("")}</tr>`;
     const CELL = {
       rank: p => `<td class="r num faint c-rank">${rankOf.get(p.id)}</td>`,
-      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when ? p.when + " · " : ""}${esc(teamName(p.tm))}</small></span></span></td>`,
+      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${esc(teamName(p.tm))}</small></span></span></td>`,
       y: p => `<td class="c-y num">${p.when}</td>`,
       tm: p => `<td class="c-tm">${peak() ? `<span class="tmtag">${p.tm}</span>` : `<a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a>`}</td>`,
       g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
@@ -322,26 +327,20 @@
     ["Playmaking and defence", [["ast", "AST%", "Share of teammates' made shots he assisted while on court."],
       ["tov", "TOV%", "Turnovers per 100 plays he finishes. A high percentile means few turnovers."], ["orb", "OREB%", "Share of available offensive rebounds he took while on court."], ["drb", "DREB%", "Share of available defensive rebounds he took while on court."],
       ["stl", "STL%", "Steals per 100 opponent possessions while he's on court."], ["blk", "BLK%", "Share of opponents' twos he blocked while on court."]]]];
-  // what each factor is made of (R/22_elements.R): [piece, label, what it is, his own number that goes with it]
-  const stat = (k, l, d = 1) => p => p.st && p.st[k] != null ? `${l} ${p.st[k].toFixed(d)}${k === "sq" ? "" : "%"}` : "";
+  // what each factor is made of (R/22_elements.R)
   const MADE = {
-    oe: [["shots", "Shot quality", "Does his team get shots from better spots with him on court? Each spot is worth what the league averages from there.", stat("sq", "His shot quality")],
-      ["line", "Getting to the line", "How often his team’s chances end in free throws, valued at the league’s average free-throw %.", stat("ftr", "His FT rate")],
-      ["rim", "Finishing at the rim", "Shots made within 4 feet, compared with what the league makes there.", stat("rim_pct", "His rim FG%")],
-      ["mid", "Mid-range", "The same for every other two, floaters and short jumpers included.", stat("mid_pct", "His mid FG%")],
-      ["three", "Three-point shooting", "Threes made, compared with what the league makes from the same spots.", stat("fg3", "His 3P%")],
-      ["ft", "Free-throw shooting", "Free throws made, compared with the league average.", stat("ft", "His FT%")]],
-    op: [["stolen", "Turnovers stolen", "Turnovers the other team steals. These cost the most, because they lead to fast breaks.", stat("tov", "His TOV%, all turnovers")],
-      ["other", "Other turnovers", "Offensive fouls, travels, passes out of bounds and shot-clock violations."],
-      ["reb", "Offensive rebounds", "Extra chances won after a miss. A rebound counts for more when it’s less expected.", stat("orb", "His OREB%")]],
-    de: [["shots", "Shot quality allowed", "Are opponents pushed into worse spots with him on court? Each spot is worth what the league averages from there."],
-      ["line", "Keeping them off the line", "How rarely opponents’ chances end in free throws."],
-      ["rim", "Rim defence", "How much worse opponents finish within 4 feet than the league does.", stat("blk", "His BLK%")],
-      ["mid", "Mid-range defence", "The same for every other two, floaters and short jumpers included."],
-      ["three", "Three-point defence", "How much worse opponents shoot threes. Half of it is treated as luck and left out."]],
-    dp: [["stolen", "Steals", "Turnovers his team steals. These are worth the most, because they lead to fast breaks.", stat("stl", "His STL%")],
-      ["other", "Other forced turnovers", "Charges, travels, passes out of bounds and shot-clock violations by the opponent."],
-      ["reb", "Defensive rebounds", "Ending the opponent’s chance after a miss, rather than giving them another.", stat("drb", "His DREB%")]] };
+    oe: ["Shot quality", "Getting to the line", "Finishing at the rim", "Mid-range", "Three-point shooting", "Free-throw shooting"],
+    op: ["Turnovers stolen", "Other turnovers", "Offensive rebounds"],
+    de: ["Shot quality allowed", "Keeping them off the line", "Rim defence", "Mid-range defence", "Three-point defence"],
+    dp: ["Steals", "Other forced turnovers", "Defensive rebounds"] };
+  // percentile in the league, among the same players as the ranks (500+ possessions)
+  const elPool = {};
+  function elPct(p, k, i) {
+    if (p.poss < 500) return null;
+    const xs = elPool[k + i] || (elPool[k + i] = D.players.filter(x => x.poss >= 500 && x.el && x.el[k]).map(x => x.el[k][i])), v = p.el[k][i];
+    const below = xs.filter(x => x < v).length, same = xs.filter(x => x === v).length;
+    return Math.min(99, Math.max(1, Math.round(100 * (below + same / 2) / xs.length)));
+  }
   // round the pieces so that what's shown adds up to the factor as shown
   function tidy(xs, total) {
     const t = xs.map(x => x * 10), out = t.map(Math.floor); let left = Math.round(+total.toFixed(1) * 10) - out.reduce((a, x) => a + x, 0);
@@ -349,8 +348,9 @@
     return left ? xs : out.map(x => x / 10);
   }
   const madeOf = (p, k, l) => { const v = tidy(p.el[k], p[k]);
-    return `<p>${TIP[k].replace(/^[^:]+: (.)/, (m, c) => c.toUpperCase())}</p><ul>${MADE[k].map(([, name, what, own], i) => { const o = own ? own(p) : ""; return `<li><div><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span></div><small>${what}${o ? ` <em>${o}.</em>` : ""}</small></li>`; }).join("")}</ul>
-      <p><b>How it’s worked out.</b> Each piece is found the same way as ${l}: his team’s results with him on court, adjusted for teammates and opponents, starting from what his own stats suggest. Together they add up to ${sg(p[k])}. A single piece is less certain than the total.</p>`; };
+    return `<div class="made-h"><span>Made up of</span><span>percentile</span></div><ul>${MADE[k].map((name, i) => { const q = elPct(p, k, i);
+      return `<li><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>
+      <p>Found the same way as ${l}: his team’s results with him on court, adjusted for teammates and opponents, starting from his own stats. The pieces add up to ${sg(p[k])}.</p>`; };
   // his NPV season by season
   function history(rows) {
     const top = Math.max(6, ...rows.map(x => Math.abs(x.npv))), c = v => `<td class="r num hx ${cls(v)}">${sg(v)}</td>`;
@@ -399,7 +399,7 @@
             <a class="btn" href="#/onoff/${p.pt || p.tm}/${p.id}">See his On/Off</a></div>
           <div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sg(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div></div>
       </div><div class="main">
-      ${sec("Impact", `<div class="halves">${half("off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]])}${half("def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]])}</div>`, `Points added per 100 possessions compared with a league-average player.${open ? " Select a factor to see what it’s made of." : ""}`)}
+      ${sec("Impact", `<div class="halves">${half("off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]])}${half("def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]])}</div>`, `Points added per 100 possessions compared with a league-average player.`)}
       ${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}
       ${b.g ? sec("Per game", `<div class="line">${n(b.min, "min")}${n(b.pts, "pts")}${n(b.reb, "reb")}${n(b.ast, "ast")}${n(b.stl, "stl")}${n(b.blk, "blk")}${n(b.tov, "tov")}${p.st && p.st.ts != null ? n(p.st.ts.toFixed(1) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${POSN[p.pos]}: ${pc.ts}.` : "")) : ""}</div>`) : ""}
       ${p.st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, "", "wide") : ""}

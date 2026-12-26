@@ -688,17 +688,21 @@ span.tmtag:hover { color: var(--ink-2); }
 .h-f button[aria-expanded="true"] .k { color: var(--ink); }
 .h-f button .tl { cursor: pointer; }
 .made { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
-.made p { margin: 0; }
-.made p b { color: var(--ink); font-weight: 500; }
-.made ul { list-style: none; margin: 14px 0 16px; padding: 0; }
-.made li { padding: 11px 0; border-top: 1px solid var(--line); }
-.made li div { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; color: var(--ink); }
-.made li b { font-weight: 500; }
+.made p { margin: 0; font-size: 13.5px; }
+.made-h { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); }
+.made ul { list-style: none; margin: 10px 0 16px; padding: 0; }
+.made li { display: flex; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); }
+.made li b { flex: 1; font-weight: 500; }
 .made li span { font-variant-numeric: tabular-nums; font-weight: 500; }
-.made li span.pos { color: var(--pos); }
-.made li span.neg { color: var(--neg); }
-.made small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.45; }
-.made em { font-style: normal; color: var(--ink); white-space: nowrap; }
+.made li .pc { width: 52px; text-align: right; font-size: 14px; color: var(--ink-3); }
+.made li .pos { color: var(--pos); }
+.made li .neg { color: var(--neg); }
+.seasons { display: flex; gap: 24px; grid-column: 1 / -1; min-width: 0; margin: 24px 0 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.seasons::-webkit-scrollbar { display: none; }
+.seasons button { flex: none; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.seasons button:hover { color: var(--ink); }
+.seasons button:focus-visible { outline-offset: -2px; }
+.seasons button[aria-pressed="true"] { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
 .hist { width: 100%; }
 .hist th { position: static; background: transparent; }
 .hist th:first-child, .hist td:first-child { padding-left: 0; }
@@ -714,4 +718,5 @@ span.tmtag:hover { color: var(--ink-2); }
 .hist .hb .dn { right: 50%; background: var(--neg); border-radius: 3px 0 0 3px; }
 #hist { min-height: 120px; }
 @media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
+@media (max-width: 760px) { .seasons { margin-top: 0; } }
 @media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }
