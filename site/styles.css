@@ -75,6 +75,10 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .ptools .dds { display: inline-flex; gap: 8px; margin-left: auto; }
 .yrs { display: inline-flex; gap: 6px; }
+.yrs[hidden] { display: none; }
+.c-when { white-space: nowrap; color: var(--ink-2); }
+[data-dd="when"] .dd-menu { max-height: min(540px, 60vh); scrollbar-width: thin; }
+@media (max-width: 760px) { [data-dd="when"] .dd-menu { max-height: 44vh; } .ptools .tgrid { order: -1; } }
 .yr { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s; }
 .yr svg { width: 20px; height: 20px; }
 .yr:hover { border-color: var(--ink); }
@@ -127,14 +131,14 @@ th .arrow.up { border-top-width: 0; border-bottom: 3.5px solid currentColor; }
 th[aria-sort] { color: var(--ink); }
 th[aria-sort] .arrow { opacity: 1; }
 td.signed { font-weight: 600; }
-td a.plink { text-decoration: none; font-weight: 500; }
+td .plink { text-decoration: none; font-weight: 500; }
 td a.plink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pcell { display: flex; align-items: center; gap: 10px; }
 .av { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--soft); overflow: hidden; }
 .av img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.2) translateY(6%); }
 .av.lg { width: 36px; height: 36px; }
 .tmtag { color: var(--ink-2); font-size: 13px; text-decoration: none; }
-.tmtag:hover { color: var(--ink); }
+a.tmtag:hover { color: var(--ink); }
 .players-table td { padding: 7px 10px; }
 .players-table td.side-col-cell, .players-table th.side-col-cell { background: color-mix(in srgb, var(--soft) 60%, var(--surface)); }
 .players-table tbody tr:hover td { background: var(--soft); }
@@ -391,7 +395,7 @@ main { padding-top: 0; padding-bottom: 96px; }
 :root .players-table th { font-size: 13.5px; padding: 14px 10px; }
 :root .players-table .av { width: 46px; height: 46px; border-radius: 10px; }
 :root .pcell { gap: 16px; }
-:root td a.plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+:root td .plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 :root .players-table td.c-npv { font-size: 20px; font-weight: 500; }
 :root .players-table tr .av img { transition: transform .5s var(--e); }
 :root .players-table tr:hover .av img { transform: scale(1.32) translateY(6%); }

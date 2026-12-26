@@ -169,12 +169,38 @@
   }
 
   // ---------------- players
-  const L = { sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "" };
+  const L = { sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: "now" };
   const MIN_POSS = 250;   // the table only lists players with this many possessions
+  // which season the table shows: now, last3, best1, best3 or a past season's year. Past seasons are in seasons.js (scripts/build_past_seasons.R), fetched when first needed
+  const NOW = 2000 + +M.season.slice(-2), span = (a, b) => `${a - 1}–${String(b).slice(2)}`, FIRST = 2018;
+  const WHEN = [["now", span(NOW, NOW)], ["last3", "Last 3 years"], { grp: `Peak since ${span(FIRST, FIRST)}` }, ["best1", "Best season"], ["best3", "Best 3 years"], { grp: "Past seasons" }, ...Array.from({ length: NOW - FIRST }, (_, i) => [String(NOW - 1 - i), span(NOW - 1 - i, NOW - 1 - i)])];
+  const seasonsLoad = () => ooScript("seasons.js");
+  const least = () => ({ last3: 2000, best1: 2000, best3: 6000 })[L.when] || MIN_POSS, peak = () => /^best/.test(L.when);
+  const pools = {};
+  function pool() {
+    if (L.when === "now") return D.players;
+    if (pools[L.when]) return pools[L.when];
+    const P = NPVPAST, row = (y, [id, tm, g, poss, oe, op, de, dp, npv]) => ({ y, id, tm, g, poss, oe, op, de, dp, npv });
+    const year = y => (P.seasons[y] || []).map(x => row(y, x)), all = new Map(), add = x => { const a = all.get(x.id); if (a) a.push(x); else all.set(x.id, [x]); };
+    // several seasons together: each counts by its possessions; the team is the one he played most for
+    const join = xs => { const n = xs.reduce((t, x) => t + x.poss, 0), o = { id: xs[0].id, y: xs[xs.length - 1].y, y0: xs[0].y, poss: n, g: xs.reduce((t, x) => t + x.g, 0), tm: xs.reduce((a, x) => x.poss > a.poss ? x : a).tm };
+      ["oe", "op", "de", "dp", "npv"].forEach(k => { o[k] = xs.reduce((t, x) => t + x[k] * x.poss, 0) / n; }); return o; };
+    let out;
+    if (L.when === "last3") {
+      [NOW - 2, NOW - 1].forEach(y => year(y).forEach(add)); D.players.forEach(p => { if (p.poss) add({ ...p, y: NOW }); });
+      out = [...all.values()].map(xs => { const o = join(xs); if (byId[o.id]) o.tm = byId[o.id].tm; return o; });
+    } else if (peak()) {   // finished seasons only, one line per player
+      for (let y = FIRST; y < NOW; y++) year(y).forEach(add);
+      const wide = L.when === "best3" ? 3 : 1; out = [];
+      all.forEach(xs => { let top = null; for (let y = FIRST + wide - 1; y < NOW; y++) { const q = xs.filter(x => x.y > y - wide && x.y <= y); if (!q.length) continue; const o = join(q); o.y = y; o.y0 = y - wide + 1; if (o.poss >= least() && (!top || o.npv > top.npv)) top = o; } if (top) out.push(top); });
+    } else out = year(+L.when);
+    out.forEach(p => { const b = byId[p.id], q = P.players[p.id]; p.name = b ? b.name : q[0]; p.pos = b && b.pos || q && q[1]; p.ppg = p.poss / p.g; p.off = p.oe + p.op; p.def = p.de + p.dp; if (peak()) p.when = span(p.y0, p.y); });
+    return pools[L.when] = out;
+  }
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${({ last3: " The last three seasons together, weighted by possessions.", best1: ` Each player’s best finished season since ${span(FIRST, FIRST)}.`, best3: ` Each player’s best three seasons in a row since ${span(FIRST, FIRST)}, weighted by possessions.`, [FIRST]: " The first season tracked, so these ratings are less certain." })[L.when] || ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -203,19 +229,28 @@
   function renderPlayers(preset) {
     if (preset === "off" || preset === "def") { L.sort = preset; L.dir = -1; L.yr = []; }
     if (preset === "rookies") { L.yr = [1]; L.sort = "npv"; L.dir = -1; }
-    if (preset) { L.pos = []; history.replaceState(null, "", "#/players"); }
+    if (preset) { L.pos = []; L.when = "now"; history.replaceState(null, "", "#/players"); }
     app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head"><h1>Players</h1><span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
         <div class="yrs" role="group" aria-label="Experience (pick either or both)">${YRS.map(([k, l, i]) => `<button type="button" class="yr" data-yr="${k}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${i}</svg></button>`).join("")}</div>
-        <div class="dds">${gridTeam()}
+        <div class="dds">${dd("when", "", WHEN, L.when)}
+        ${gridTeam()}
         ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
-      </div><div class="main">${banners()}<div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="psize" aria-hidden="true"></tbody><tbody id="pbody"></tbody></table></div></div></div>`;
+      </div><div class="main"><div id="pnote">${banners()}</div><div class="table-wrap"><table class="players-table"><thead id="phead"></thead><tbody id="psize" aria-hidden="true"></tbody><tbody id="pbody"></tbody></table></div></div></div>`;
     DDH.view = v => { L.mode = v; setDD("view", v); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1);
       app.querySelectorAll("#pbody tr:nth-child(-n+20) .num:not(.faint)").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 320)); };
+    // rookies, sophomores and data notices are about this season only
+    const paintWhen = () => { const now = L.when === "now"; app.querySelector(".yrs").hidden = !now; document.getElementById("pnote").hidden = !now; };
+    DDH.when = async v => { if (v === L.when) return; const ask = L.ask = {};
+      setDD("when", v);
+      if (v !== "now") try { await seasonsLoad(); } catch (e) { if (L.ask === ask) setDD("when", L.when); return; }
+      if (L.ask !== ask || !document.getElementById("pbody")) return;
+      L.when = v; if (v !== "now") L.yr = []; if (L.sort === "when" && !peak()) { L.sort = "npv"; L.dir = -1; }
+      paintWhen(); paintYr(); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1); };
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
     posBtns.forEach(b => b.onclick = () => { const k = b.dataset.pos;
@@ -224,7 +259,7 @@
     paintPos();
     const yrBtns = [...app.querySelectorAll("[data-yr]")], paintYr = () => yrBtns.forEach(b => b.setAttribute("aria-pressed", L.yr.includes(+b.dataset.yr)));
     yrBtns.forEach(b => b.onclick = () => { const k = +b.dataset.yr; L.yr = L.yr.includes(k) ? L.yr.filter(x => x !== k) : [...L.yr, k]; paintYr(); fillPlayers(1); });
-    paintYr();
+    paintYr(); paintWhen();
     document.getElementById("pfind").oninput = e => { L.find = e.target.value; fillPlayers(1); };
     wireTeam();
     fillPlayers();
@@ -237,28 +272,29 @@
   // moving = 1 when a filter or sort changed the list the visitor is looking at
   function fillPlayers(moving) { if (moving) L.need = inView(); if (moving) glide(rowsNow, drawPlayers); else drawPlayers(); }
   function drawPlayers() {
-    const list = D.players.filter(p => p.poss >= MIN_POSS && (L.team === "ALL" || p.tm === L.team) && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos)));
+    const list = pool().filter(p => p.poss >= least() && (L.team === "ALL" || p.tm === L.team) && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos)));
     const by = (k, dir) => (a, b) => { const x = lv(a, k), y = lv(b, k);
       if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
     // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
-    const alpha = ["name", "tm"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p.id, i + 1]));
+    const alpha = ["name", "tm", "when"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p.id, i + 1]));
     const rows = list.filter(p => !L.find || fold(p.name).includes(fold(L.find))).sort(by(L.sort, L.dir));
     const dg = L.mode === "game" ? 2 : 1;
     // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
     const F4 = [["oe", "O-Eff", TIP.oe], ["op", "O-Poss", TIP.op], ["de", "D-Eff", TIP.de], ["dp", "D-Poss", TIP.dp]], TOT = [["off", "Offence", TIP.off], ["def", "Defence", TIP.def]],
-      ID = [["rank", "#"], ["name", "Player"]], PL = [["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg]], N = [["npv", "NPV", TIP.npv]];
+      ID = [["rank", "#"], ["name", "Player"]], PL = [...(peak() ? [["when", L.when === "best3" ? "Seasons" : "Season"]] : []), ["tm", "Team"], ["g", "G", TIP.g], ["ppg", "Poss/G", TIP.ppg]], N = [["npv", "NPV", TIP.npv]];
     const cols = phone.matches ? [...ID, ...N, ...TOT, ...F4, ...PL] : [...ID, ...PL, ...F4, ...TOT, ...N];
     document.getElementById("phead").innerHTML = `<tr>${cols.map(([k, l, t]) => {
       if (k === "rank") return `<th class="r c-rank">#</th>`;
-      const r = ["name", "tm"].includes(k) ? "" : " r", sc = ["off", "def"].includes(k) ? " side-col-cell" : "";
+      const r = ["name", "tm", "when"].includes(k) ? "" : " r", sc = ["off", "def"].includes(k) ? " side-col-cell" : "";
       const aria = L.sort === k ? ` aria-sort="${L.dir < 0 ? "descending" : "ascending"}"` : "";
       const tip = L.mode === "game" && PG.includes(k) ? t + " Shown per game: the per-100 rate scaled by the possessions he plays a game." : t;
       return `<th class="sortable${r}${sc} c-${k}" data-sort="${k}"${aria}><span class="thl">${tl(l, t && tip)}<span class="arrow${L.dir < 0 ? "" : " up"}"></span></span></th>`;
     }).join("")}</tr>`;
     const CELL = {
       rank: p => `<td class="r num faint c-rank">${rankOf.get(p.id)}</td>`,
-      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${esc(teamName(p.tm))}</small></span></span></td>`,
-      tm: p => `<td class="c-tm"><a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a></td>`,
+      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw">${byId[p.id] ? `<a class="plink" href="#/player/${p.id}">${esc(p.name)}</a>` : `<span class="plink">${esc(p.name)}</span>`}<small>${p.when ? p.when + " · " : ""}${esc(teamName(p.tm))}</small></span></span></td>`,
+      when: p => `<td class="c-when num">${p.when}</td>`,
+      tm: p => `<td class="c-tm">${L.when === "now" ? `<a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a>` : `<span class="tmtag">${p.tm}</span>`}</td>`,
       g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
       npv: p => `<td class="r num signed c-npv ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td>` };
     ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
@@ -271,12 +307,12 @@
     document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(p => teamName(p.tm))] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p.id) > rankOf.get(a.id) ? p : a)] : [long(p => bare(f(p, 0)))];
       return f(ps[0], 0).replace(/>/, `><div>${ps[1] ? f(ps[1], 0).replace(/^<td[^>]*>|<\/td>$/g, "") : ""}`).replace(/<\/td>$/, "</div></td>"); }).join("")}</tr>` : "";
     pbody.innerHTML = rowsOf(0, drawn) ||
-      `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows players with ${MIN_POSS}+ possessions; use the search at the top of the page to find anyone else.</td></tr>`;
+      `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows players with ${least().toLocaleString()}+ possessions${L.when === "now" ? "; use the search at the top of the page to find anyone else" : ""}.</td></tr>`;
     const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
-    document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${MIN_POSS}+ possessions`;
-    document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
+    document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
+    document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && byId[tr.dataset.id] && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     // pointing at a player fetches his profile photo
-    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { want(hs(tr.dataset.id)); if (!thrifty()) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
+    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr && byId[tr.dataset.id]) { want(hs(tr.dataset.id)); if (!thrifty()) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers(1);
     });

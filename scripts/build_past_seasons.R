@@ -1,0 +1,32 @@
+# Past seasons for the Players table's season picker: writes site/seasons.js (2017-18 up to last season; this season comes from data.js).
+# Run by hand once a season is over, from the project folder:
+#   Rscript scripts/build_past_seasons.R "<folder with targets_YYYY.csv>" "<backtest folder>"
+# Ratings: targets_YYYY.csv (today's weightings on every season). Teams, games and positions: the parsed games' box scores.
+suppressPackageStartupMessages({ library(data.table); library(jsonlite) })
+a <- commandArgs(TRUE); TG <- a[1]; BT <- a[2]; YEARS <- 2018:2026
+one <- function(y) {
+  R <- fread(file.path(TG, sprintf("targets_%d.csv", y)), colClasses = list(character = "id"), encoding = "UTF-8")
+  g <- as.data.table(readRDS(file.path(BT, sprintf("data/cache/games_%d.rds", y))))[completed == TRUE & cup_final == FALSE, game_id]
+  f <- file.path(BT, "data/cache/games", paste0(g, ".rds")); f <- f[file.exists(f)]
+  X <- lapply(f, readRDS); B <- rbindlist(lapply(X, function(x) x$box[, .(game_id, id, tm, pos, min)]))
+  # on court for a possession, or minutes in the box score (ESPN has no minutes for some teams in 2017-18)
+  C <- rbindlist(lapply(X, function(x) { k <- x$chances; rbind(data.table(game_id = k$game_id, tm = k$off, id = unlist(k[, paste0("o", 1:5), with = FALSE])), data.table(game_id = k$game_id, tm = k$def, id = unlist(k[, paste0("d", 1:5), with = FALSE]))) }))[!is.na(id), .N, by = .(game_id, tm, id)]
+  T <- merge(C, B[!is.na(min) & min > 0, .(game_id, id, tm, min)], by = c("game_id", "id", "tm"), all = TRUE)
+  G <- T[, .(g = uniqueN(game_id)), by = id]; T <- T[, .(n = sum(N, na.rm = TRUE)), by = .(id, tm)][order(-n)]   # traded players: the team they played most for
+  R[, tm := T$tm[match(id, T$id)]][, g := G$g[match(id, G$id)]]
+  R[, pos := B[!is.na(pos), .N, by = .(id, pos)][order(-N)][match(R$id, id), pos]]
+  R[, note := sprintf("%d: %d games, %d players, no team or games: %d", y, length(f), nrow(R), R[is.na(tm) | is.na(g), .N])]
+  R[!is.na(tm) & poss > 0]
+}
+cl <- parallel::makeCluster(5); parallel::clusterExport(cl, c("TG", "BT")); invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages(library(data.table))))
+A <- rbindlist(parallel::parLapplyLB(cl, YEARS, one), fill = TRUE); parallel::stopCluster(cl); cat(unique(A$note), sep = "\n")
+# one name and one position (G, F or C) per player: the latest, with the hand-picked list in positions.csv on top
+P <- A[order(-season)][, .(name = name[1], pos = na.omit(pos)[1]), by = id]
+P[, pos := fcase(grepl("C$", pos), "C", grepl("G", pos), "G", grepl("F", pos), "F", default = NA_character_)]
+H <- fread("positions.csv", colClasses = "character"); k <- intersect(c("id", "espn_id"), names(H))[1]
+P[id %in% H[[k]], pos := H$pos[match(id, H[[k]])]]
+r2 <- function(x) round(x, 2)
+S <- lapply(split(A, by = "season"), function(d) lapply(seq_len(nrow(d)), function(i) with(d[i], list(id, tm, g, round(poss), r2(o_eff), r2(o_poss), r2(d_eff), r2(d_poss), r2(npv)))))
+out <- list(players = setNames(lapply(seq_len(nrow(P)), function(i) list(P$name[i], P$pos[i])), P$id), seasons = S)
+con <- file("site/seasons.js", "wb"); writeLines(enc2utf8(paste0("window.NPVPAST = ", toJSON(out, auto_unbox = TRUE, na = "null", digits = NA), ";")), con, useBytes = TRUE); close(con)
+cat(nrow(P), "players,", nrow(A), "player-seasons,", round(file.size("site/seasons.js") / 1024), "KB; no position:", sum(is.na(P$pos)), "\n"); print(table(P$pos))
