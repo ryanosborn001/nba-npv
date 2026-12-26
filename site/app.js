@@ -60,17 +60,16 @@
   const face0 = (id, w) => { const q = OWN[id] || window.NPVPAST && NPVPAST.photos[id]; return typeof q === "string" ? q : q ? `https://cdn.nba.com/headshots/nba/latest/${w ? "260x190" : "1040x760"}/${q}.png`
     : w ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}` : `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`; };   // small copies load far faster
   const NBAT = Object.fromEntries("ATL BOS CLE NOP CHI DAL DEN GSW HOU LAC LAL MIA MIL MIN BKN NYK ORL IND PHI PHX POR SAC SAS OKC TOR UTA MEM WAS DET CHA".split(" ").map((t, i) => [t, 1610612737 + i])), worn = {};
-  const dated = id => worn[id] || !window.NPVPAST ? worn[id] || [] : worn[id] = (([n, ...t]) => !n ? [] : t.flatMap(x => x.slice(3).split(",").flatMap(q => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => ({ n, tm: x.slice(0, 3), y: 2000 + a + i })); })))((NPVPAST.dated[id] || "").split(" "));
-  // the picture for a player in a season: [address, cropped to the face?]. In that team's shirt if there is one (the nearest season he wore it),
-  // otherwise his usual photo, cropped to the face when it would show another team's shirt. "" = no picture
-  const picks = {};
+  const dated = id => worn[id] || !window.NPVPAST ? worn[id] || [] : worn[id] = (([n, ...t]) => !n ? [] : t.flatMap(x => x.slice(3).split(",").flatMap(q => { const [ys, hd] = q.split(":"), [a, b = a] = ys.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => ({ n, tm: x.slice(0, 3), y: 2000 + a + i, h: parseInt(hd[i], 36) })); })))((NPVPAST.dated[id] || "").split(" "));
+  // the picture for a player in a season: [address, how far to move it so every head sits at the same height]. In that team's shirt if there is one
+  // (the nearest season he wore it), otherwise his usual photo. "" = no picture
+  const picks = {}, HEAD = window.NPVHEADS || {}, lift = h => `--y:${(h == null || isNaN(h) ? -3 : h < 1 ? 0 : Math.max(-13, 7 - 1.13 * h)).toFixed(1)}%`;   // h = the top of his head in the photo, in % (measured by scripts/build_heads.py)
   function pic(id, y, tm, w) {
-    if (!y || y === NOW || !window.NPVPAST) return [window.NPVPAST && NPVPAST.bare.includes(id) && !OWN[id] ? "" : face0(id, w), ""];
+    const bare = window.NPVPAST && NPVPAST.bare.includes(id) && !OWN[id], usual = () => [face0(id, w), lift(parseInt(HEAD[id], 36))];
+    if (!y || y === NOW || !window.NPVPAST) return bare ? ["", ""] : usual();
     const k = id + y + tm; let x = picks[k];
-    if (!x) { const D = dated(id), near = xs => xs.reduce((a, b) => !a || Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a, null), old = once(tm, y), own = !old && near(D.filter(d => d.tm === tm)), xs = pastOf(id), bare = NPVPAST.bare.includes(id);
-      const last = byId[id] ? byId[id].tm : xs.length ? xs[xs.length - 1].tm : "";
-      x = picks[k] = own ? [own, ""] : bare ? (D.length ? [near(D), "crop hi"] : ["", ""]) : [0, tm === last && !old ? "" : NPVPAST.photos[id] ? "crop hi" : "crop"]; }
-    return [x[0] ? `https://cdn.nba.com/headshots/nba/${NBAT[x[0].tm]}/${x[0].y - 1}/${w ? "260x190" : "1040x760"}/${x[0].n}.png` : x[0] === "" ? "" : face0(id, w), x[1]];
+    if (x === undefined) { const D = dated(id), near = xs => xs.reduce((a, b) => !a || Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a, null); x = picks[k] = !once(tm, y) && near(D.filter(d => d.tm === tm)) || (bare ? near(D) : null); }
+    return x ? [`https://cdn.nba.com/headshots/nba/${NBAT[x.tm]}/${x.y - 1}/${w ? "260x190" : "1040x760"}/${x.n}.png`, lift(x.h)] : bare ? ["", ""] : usual();
   }
   const hs = (id, y, tm) => pic(id, y, tm)[0], hsm = (id, w, y, tm) => pic(id, y, tm, w)[0];
   // Photos and logos are fetched ahead of time and held here, so a page that needs one can show it in its first frame.
@@ -91,11 +90,11 @@
   const tint = (tm, y) => { const c = tm && teamOf[tm] ? (once(tm, y) || [])[5] || teamOf[tm].color : "#5b6b86"; return c === "#000000" ? "#2a3142" : c; };
   const inits = n => n.replace(/ (jr\.?|sr\.?|i{2,3}|iv|v)$/i, "").split(/[ -]/).map(w => w[0]).filter((c, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase();
   const ini = (n, tm, y) => `<b class="ini" style="background-color:${tint(tm, y)}" aria-hidden="true">${esc(inits(n))}</b>`;
-  window.NPVnone = im => { const h = im.parentElement; im.remove(); if (h && !h.querySelector("img, .ini")) { h.insertAdjacentHTML("beforeend", ini(h.dataset.n || "", h.dataset.tm, +h.dataset.y || 0)); h.classList.remove("crop", "hi"); } };
+  window.NPVnone = im => { const h = im.parentElement; im.remove(); if (h && !h.querySelector("img, .ini")) { h.insertAdjacentHTML("beforeend", ini(h.dataset.n || "", h.dataset.tm, +h.dataset.y || 0)); } };
   const tagOf = (n, tm, y) => `data-n="${esc(n)}" data-tm="${tm || ""}" data-y="${y || ""}"`;   // kept on the frame in case the picture fails
-  const av = (p, lg, wait) => { const [u, c] = pic(p.id, p.y, p.tm, 144); return `<span class="av${lg ? " lg" : ""} ${c}" ${tagOf(p.name, p.tm, p.y)}>${u ? `<img src="${u}" alt="" decoding="sync"${wait ? ` loading="lazy"` : ""} onerror="NPVnone(this)">` : ini(p.name, p.tm, p.y)}</span>`; };
+  const av = (p, lg, wait) => { const [u, c] = pic(p.id, p.y, p.tm, 144); return `<span class="av${lg ? " lg" : ""}" ${tagOf(p.name, p.tm, p.y)}>${u ? `<img src="${u}" style="${c}" alt="" decoding="sync"${wait ? ` loading="lazy"` : ""} onerror="NPVnone(this)">` : ini(p.name, p.tm, p.y)}</span>`; };
   // a bigger photo: until it has arrived the small one stands in, so the space is never blank
-  const photo = (id, w, n, tm, y, alt = "") => { const u = hsm(id, w, y, tm), s = small(id, y, tm); return !u ? ini(n, tm, y) : `${ready(u) || s === u ? "" : `<img class="lo" src="${s}" alt="" decoding="sync" onerror="NPVnone(this)">`}<img src="${u}" alt="${esc(alt)}" decoding="sync" onload="NPVphoto(this)" onerror="NPVnone(this)">`; };
+  const photo = (id, w, n, tm, y, alt = "") => { const [u, c] = pic(id, y, tm, w), s = small(id, y, tm); return !u ? ini(n, tm, y) : `${ready(u) || s === u ? "" : `<img class="lo" src="${s}" style="${c}" alt="" decoding="sync" onerror="NPVnone(this)">`}<img src="${u}" style="${c}" alt="${esc(alt)}" decoding="sync" onload="NPVphoto(this)" onerror="NPVnone(this)">`; };
   window.NPVphoto = im => { const b = im.previousElementSibling; if (!b) return; const m = move(im, [{ opacity: 0 }, { opacity: 1 }], 160); if (m) m.onfinish = () => b.remove(); else b.remove(); };
   const ARW = `<svg class="arw" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg>`;
 
@@ -485,7 +484,7 @@
     if (!xs.length) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
     const top = topOf(xs), z = xs[xs.length - 1];
     app.innerHTML = `<div class="pg pg-player" style="${once(top.tm, top.y) ? `--team:${once(top.tm, top.y)[5]}` : teamInk(top.tm)}"><div class="side">${back()}
-        <div class="hero"><div class="shot ${pic(id, top.y, top.tm)[1]}" ${tagOf(q[0], top.tm, top.y)}>${photo(id, 0, q[0], top.tm, top.y, q[0])}</div>
+        <div class="hero"><div class="shot" ${tagOf(q[0], top.tm, top.y)}>${photo(id, 0, q[0], top.tm, top.y, q[0])}</div>
           <div class="who"><h1>${esc(q[0])}</h1><p class="sub">${esc(tmLong(top))}<span>Last played ${z.when}</span></p>
             <a class="btn" href="#/onoff/${ooKey(new Set(xs.map(x => x.tm)).size === 1 ? z.tm : "ALL", xs[0].y, z.y)}/${id}">See his On/Off</a></div>
           <div class="tot"><div class="k">${best(xs) ? "Best season" : "Most-played season"}, ${top.when}</div><div class="big">${sg(top.npv)}</div><div class="rk">NPV per 100 possessions</div>${rankNum(top, "npv") ? `<div class="${medal(rankNum(top, "npv"))}"><div class="rk">${rankTxt(rankNum(top, "npv"), top)}</div></div>` : ""}</div></div>
@@ -663,7 +662,7 @@
       const url = `#/onoff/${arg}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const grid = one ? "" : `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic ${pic(p.id, ...at1(p))[1]}" ${tagOf(p.name, tm, Y.y1)} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
+      const grid = one ? "" : `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" ${tagOf(p.name, tm, Y.y1)} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
       // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
       // photos already on screen are kept, so they don't blink when the page redraws
       const pics = new Map([...app.querySelectorAll(".oo-players button")].map(x => [x.dataset.id, x.querySelector(".pic")]));
@@ -674,7 +673,7 @@
       const table = () => {
       const R = one ? ONOFF_CALC.career(mine.filter(x => x.y >= Y.y0 && x.y <= Y.y1), ONOFFL, ooOpts()) : ONOFF_CALC.range(list, sel.map(p => p.id), ooOpts()); if (!R || !R.games.together) return [`<p class="stub">${b ? "They weren't on the team together" : "He didn't play"} in ${ooSpan(Y)}. Try other seasons.</p>`, ""];
       const Q = R.states, st = b ? { both: Q["11"], onlyA: Q["10"], onlyB: Q["01"], neither: Q["00"] } : { on: R.states["1"], off: R.states["0"] };
-      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in ${pic(p.id, ...at1(p))[1]}" ${tagOf(p.name, ...at1(p).reverse())} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
+      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" ${tagOf(p.name, ...at1(p).reverse())} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
       const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
@@ -790,7 +789,7 @@
   let at = location.hash, flight = null;
   // The flying picture is an exact copy of the one it lands on, at its final size, so nothing shifts when the real one takes over.
   // a = where it starts, src = the picture that was there (kept if it's the sharper of the two)
-  const LOOK = ["width", "height", "border-radius", "overflow", "background-color", "background-image", "object-fit", "object-position", "transform", "filter", "opacity", "position", "inset", "display", "mask-image", "mask-composite", "-webkit-mask-image", "-webkit-mask-composite"];
+  const LOOK = ["width", "height", "border-radius", "overflow", "background-color", "background-image", "object-fit", "object-position", "transform", "transform-origin", "filter", "opacity", "position", "inset", "display", "mask-image", "mask-composite", "-webkit-mask-image", "-webkit-mask-composite"];
   const dress = (to, from) => { const c = getComputedStyle(from); LOOK.forEach(k => to.style.setProperty(k, c.getPropertyValue(k))); to.style.transition = to.style.animation = "none"; };
   function fly(a, src, land) {
     const b = land.getBoundingClientRect(), tag = land.matches("img"), copy = land.cloneNode(true), box = document.createElement("div"); if (!b.width || !a.width) return;

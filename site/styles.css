@@ -130,7 +130,7 @@ td a.plink { text-decoration: none; font-weight: 500; }
 td a.plink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pcell { display: flex; align-items: center; gap: 10px; }
 .av { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--soft); overflow: hidden; }
-.av img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.2) translateY(6%); }
+.av img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform-origin: 50% 0; transform: translateY(var(--y, -3%)) scale(1.13); }
 .av.lg { width: 36px; height: 36px; }
 .tmtag { color: var(--ink-2); font-size: 13px; text-decoration: none; }
 .tmtag:hover { color: var(--ink); }
@@ -215,7 +215,7 @@ table.oo td small.tp { font-size: 11px; font-weight: 400; color: var(--ink-3); w
 .oo-face { width: 100px; text-align: center; }
 .oo-face .pic { position: relative; display: block; width: 58px; height: 58px; margin: 0 auto 2px; border-radius: 50%; border: 2px solid var(--ink); }
 .oo-face .in { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--team) 16%, var(--soft)); }
-.oo-face .in img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.15) translateY(7%); }
+.oo-face .in img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform-origin: 50% 0; transform: translateY(var(--y, -3%)) scale(1.13); }
 .oo-face.off .pic { border-color: transparent; }
 .oo-face.off .in { filter: grayscale(1); opacity: .3; }
 .oo-face .pic i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .03em; color: var(--ink); }
@@ -244,7 +244,7 @@ table.oo tr.diff td.l b { font-size: 14px; }
 .oo-players { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 6px; }
 .oo-players button { border: 0; background: none; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; text-align: center; min-width: 0; }
 .oo-players .pic { display: block; width: 68px; height: 68px; margin: 0 auto 5px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--team) 16%, var(--soft)); box-shadow: 0 0 0 2px transparent; transition: box-shadow .15s; }
-.oo-players .pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.15) translateY(7%); }
+.oo-players .pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform-origin: 50% 0; transform: translateY(var(--y, -3%)) scale(1.13); }
 .oo-players .pic:empty { display: grid; place-items: center; }
 .oo-players .pic:empty::before { content: attr(data-i); font-size: 17px; font-weight: 600; color: var(--ink-3); }
 .oo-players button:hover .pic { box-shadow: 0 0 0 2px var(--line-strong); }
@@ -393,7 +393,7 @@ main { padding-top: 0; padding-bottom: 96px; }
 :root td a.plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 :root .players-table td.c-npv { font-size: 20px; font-weight: 500; }
 :root .players-table tr .av img { transition: transform .2s var(--e); }
-:root .players-table tr:hover .av img { transform: scale(1.32) translateY(6%); }
+:root .players-table tr:hover .av img { transform: translateY(var(--y, -3%)) scale(1.2); }
 :root .input, :root .dd-btn, :root .seg, :root .yr { border-radius: 8px; background: transparent; }
 :root .seg button { background: transparent; }
 :root .seg button[aria-pressed="true"], :root .yr[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -539,7 +539,7 @@ main { padding-top: 0; padding-bottom: 96px; }
 .oo-players .pic img { transition: transform .14s var(--e); }
 .iconbtn svg { transition: transform .14s var(--e); }
 @media (hover: hover) {
-  .oo-players button:hover .pic img { transform: scale(1.24) translateY(7%); }
+  .oo-players button:hover .pic img { transform: translateY(var(--y, -3%)) scale(1.2); }
   #theme:hover svg { transform: rotate(28deg); }
   /* point at a team and the rest step back */
   .oo-teams a { transition: opacity .14s var(--e); }
@@ -744,13 +744,8 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 .av .ini, .pic .ini, .in .ini { font-size: 15px; } .oo-players .ini { font-size: 24px; } .oo-face .ini { font-size: 18px; } :root .palette .av .ini { font-size: 12px; }
 .shot:has(> .ini) { width: 250px !important; aspect-ratio: 1 !important; right: 76px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; }
 .shot .ini { font-size: 104px; font-weight: 400; letter-spacing: -.03em; background-color: rgba(255, 255, 255, .14) !important; }
-/* a photo that would show another team's shirt: just the face */
-:root .crop:not(.shot) img, :root .players-table tr:hover .crop img, :root .oo-players button:hover .crop img { transform: scale(1.64) translateY(11%); }
-:root .crop.hi:not(.shot) img, :root .players-table tr:hover .crop.hi img, :root .oo-players button:hover .crop.hi img { transform: scale(1.5) translateY(17%); }
-.shot.crop { width: 290px !important; aspect-ratio: 1 !important; right: 64px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; background: rgba(255, 255, 255, .14); }
-.shot.crop img { transform: scale(1.64) translateY(11%); } .shot.crop.hi img { transform: scale(1.5) translateY(17%); }
 @media (max-width: 760px) {
-  .shot.crop, .shot:has(> .ini) { width: 116px !important; right: 20px !important; top: auto; bottom: 140px !important; transform: none; border-radius: 18px; }
+  .shot:has(> .ini) { width: 116px !important; right: 20px !important; top: auto; bottom: 140px !important; transform: none; border-radius: 18px; }
   .shot .ini { font-size: 48px; }
 }
 /* tablets and narrow windows: the team moves under the name, so every column fits */
