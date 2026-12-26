@@ -26,7 +26,7 @@ The dashboard has three sections, with light and dark modes and search (`/` or �
 - **Peak:** every player's best finished season since 2003–04, or any one season, with the same filters. The 3yr NPV tab rates three seasons in a row as one sample. Player pages also show each past season's NPV, league ranks, per-game numbers and season stats, with percentiles against players at the same position that season.
 - **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither, for any season or range of seasons since 2003–04: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted, so a traded player stays with the team he played those minutes for.
 
-A short About page is linked from the footer. Earlier pages (Home, Compare, Contracts, Standings, Teams) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
+A short About page is linked from the footer. **Teams** shows every team's record, projected record, playoff chances and offence and defence this season, from its results and from its players' NPV, with a page for each team. Earlier pages (Home, Compare, Contracts, Standings and the old Teams pages) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
 
 > Play-by-play, box scores, schedules and headshots: ESPN's public data. Older headshots: NBA. Salaries and positions: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
@@ -65,7 +65,7 @@ A short About page is linked from the footer. Earlier pages (Home, Compare, Cont
 
 **Recent games** (`R/16_recent.R`; not shown on the site at the moment). The method can rate the last 10, 15 or 20 games: every game since the date by which the median team has played that many. The four models are refitted on those games only, with each player's season rating as his prior and a light penalty (a quarter of the cross-validated strength), so a regular's rating moves by up to about 2 points over 10 games. It shows who is running hot or cold against his season level, not a fresh rating from scratch.
 
-**10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and were tested with NPV on past seasons (see "Where it's weak"). The projections still run every night but aren't shown on the site at the moment.
+**10. Win projections** (`R/15_wins.R`, `wins/`). Each remaining game gets an expected home margin: a × the two teams' players' NPV (offence O-Eff + O-Poss, defence D-Eff + D-Poss, weighted by each player's expected playing share that night, with ESPN's injury report and `wins/overrides.csv` applied) + b × their schedule-adjusted results so far + home court + rest. The rest of the season is simulated 10,000 times from today's records, with NBA tiebreakers and the play-in, giving projected records, 80% ranges, seed and playoff odds. Each player's wins added = (rating − replacement level) × possessions ÷ 100 ÷ points per win (the same figure as the contract values). The game-model weights in `wins/params.json` were fitted with a different player rating and were tested with NPV on past seasons (see "Where it's weak"). They're shown on the Teams tab (`R/23_teams.R`).
 
 ## How well does it hold up?
 
@@ -126,7 +126,8 @@ R/11_publish.R             commit and push of docs/
 R/12_player_info.R         ESPN experience and contract details (cached weekly)
 R/13_contract.R            contract value and surplus
 R/14_oncourt.R             on-court effects on each factor's team stats (stored full site)
-R/15_wins.R                win projections (runs the model in wins/ with NPV ratings; stored full site)
+R/15_wins.R                win projections (runs the model in wins/ with NPV ratings)
+R/23_teams.R               numbers for the Teams tab and team pages
 R/16_recent.R              last 10 / 15 / 20 games ratings (not on the site at the moment)
 R/17_onoff.R               lineup results per team for the On/Off page
 R/18_profile.R             season stats for the player pages, with percentiles by position
