@@ -374,7 +374,7 @@
     return `<div class="made-h"><span>Made up of</span><span>percentile</span></div><ul>${MADE[k].map((name, i) => { const q = elPct(p, k, i);
       return `<li><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>`; };
   // his ratings season by season, each with where it ranked that year; a click on a season opens it under Impact
-  function history(rows, on) {
+  function seasonTable(rows, on) {
     const top = Math.max(6, ...rows.map(x => Math.abs(x.npv)));
     const c = (x, k) => { const q = rankNum(x, k); return `<td class="r num hv"><b class="${cls(x[k])}">${sg(x[k])}</b><small class="${medal(q)}"><span class="rk">${q ? ordinal(q) : "–"}</span></small></td>`; };
     return `<div class="table-wrap"><table class="hist"><thead><tr><th>Season</th><th>Team</th><th class="r hx">G</th><th class="r hx">Poss</th><th class="r">Offence</th><th class="r">Defence</th><th class="hb"></th><th class="r">NPV</th></tr></thead><tbody>${rows.slice().reverse().map(x => {
@@ -407,7 +407,7 @@
   function wireSeasons(xs, y) {
     const h = app.querySelector(".impact .sec-h h2"), box = app.querySelector(".impact .halves"), hist = document.getElementById("hist");
     h.insertAdjacentHTML("afterend", gridMine(xs)); const d = app.querySelector(".mine"); gridKeys(d);
-    hist.innerHTML = history(xs, y); hist.closest(".sec").querySelector(".sec-h p").textContent = histNote(xs);
+    hist.innerHTML = seasonTable(xs, y); hist.closest(".sec").querySelector(".sec-h p").textContent = histNote(xs);
     const paint = () => { const x = xs.find(x => x.y === y); d.querySelector(".cur").textContent = x.when; d.querySelector(".dd-btn").setAttribute("aria-label", "Season: " + x.when);
       d.querySelectorAll(".dd-menu button").forEach(b => b.setAttribute("aria-selected", +b.dataset.v === y)); hist.querySelectorAll("tbody tr").forEach(r => r.classList.toggle("on", +r.dataset.y === y)); };
     const go = v => { if (+v === y) return; y = +v; const x = xs.find(x => x.y === y); box.innerHTML = halves(x); wireHalves(x); paint(); app.querySelectorAll(".impact .big, .impact .mid, .impact .rk, .mine .cur").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
@@ -565,9 +565,10 @@
   function ooLinks(id, tm, Y, here) {
     ooCareer(id).then(E => {
       const el = document.getElementById("oomore"); if (!el || !here() || !E.length) return;
-      const by = new Map(); E.forEach(e => { const q = by.get(e.tm) || [e.y, e.y]; q[1] = e.y; by.set(e.tm, q); });
-      const ys = E.map(e => e.y), L = [...by].map(([t, [p, q]]) => [t, p, q, `${by.size > 6 ? tmAb({ tm: t, y: q }) : asOf(t, q).name.split(" ").pop()} ${p === q ? yrs(p) : `${p - 1}–${String(q).slice(2)}`}`]);
-      if (E.length > 1) L.push(["ALL", ys[0], ys[ys.length - 1], by.size > 1 ? "Career, all teams" : ""]);
+      const by = new Set(E.map(e => e.tm)), spells = [];   // years in a row with one team make one button
+      E.forEach(e => { const q = spells.find(q => q[0] === e.tm && e.y - q[2] <= 1); if (q) q[2] = e.y; else spells.push([e.tm, e.y, e.y]); });
+      const ys = E.map(e => e.y), L = spells.map(([t, p, q]) => [t, p, q, `${spells.length > 6 ? tmAb({ tm: t, y: q }) : asOf(t, q).name.split(" ").pop()} ${p === q ? yrs(p) : `${p - 1}–${String(q).slice(2)}`}`]);
+      if (E.length > 1) L.push(["ALL", ys[0], ys[ys.length - 1], by.size > 1 || spells.length > 1 ? (ys[0] === FIRST ? `All teams since ${yrs(FIRST)}` : "Career, all teams") : ""]);
       el.innerHTML = L.filter(x => x[3]).map(([t, p, q, l]) => `<a href="#/onoff/${ooKey(t, p, q)}/${id}"${t === tm && p === Y.y0 && q === Y.y1 ? ` aria-current="true"` : ""}>${esc(l)}</a>`).join("");
     }).catch(() => { /* the page works without them */ });
   }
@@ -582,7 +583,8 @@
     if (one || !ooHas(tm, Y)) { app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`; ooWire(Y, go); }
     return (one ? ooCareer(ia) : ooGet(tm, Y)).then(mine => {
       if (!here()) return;
-      if (one && !who) return void renderOnOff(arg, ia);   // his name has arrived with the past seasons
+      if (one && !mine.length) { app.innerHTML = `<div class="stub">No on/off numbers for this player. <a href="#/onoff">Back to On/Off</a></div>`; return; }
+      if (one && !who) { if (NPVPAST.players[ia]) renderOnOff(arg, ia); return; }   // his name has arrived with the past seasons
       const list = one ? [] : ooList(tm, Y), sum = new Map();
       list.forEach(x => { const m = ONOFF_CALC.minutes(x.tm, x.data); ONOFF_CALC.roster(x.tm, x.data).forEach(p => { const q = sum.get(p.id) || { ...p, min: 0 }; q.name = p.name; q.min += m[p.id] || 0; sum.set(p.id, q); }); });
       if (one) sum.set(ia, { id: ia, name: who, min: 1 });
