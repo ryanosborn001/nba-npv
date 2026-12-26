@@ -7,7 +7,21 @@
    luck            true = three-point luck taken out: each three counts for what its shooter usually makes (e3, in tenths of a make), at both ends
    pad             true = padded for sample size: PAD possessions of the team's overall result are mixed into every state at both ends
    Only games inside every chosen player's time with the team are ever counted.
-   ONOFF_CALC.states(team, [ids], opts) is the general form; its keys are strings such as "110" (first two on, third off). */
+   ONOFF_CALC.states(team, [ids], opts) is the general form; its keys are strings such as "110" (first two on, third off).
+
+   Several seasons (past seasons: onoff_past/, see backtest/13_onoff_past.R and 14_onoff_players.R):
+   ONOFF_CALC.range([{data, tm, y}, ...], [ids], opts)   data = ONOFFP[y] or ONOFF; any mix of seasons and teams, one player or two
+   ONOFF_CALC.career(entries, league, opts)              one player from his small file: entries = any of ONOFFC[id], league = ONOFFL
+     -> the same shape as states(), plus seasons: [years counted]. A season where a chosen player was not on that team is skipped.
+     Every state also has lgO and lgD: the league rating its offence and defence are compared with (ortg - lgO = oEff + oPoss, lgD - drtg = dEff + dPoss).
+   ONOFF_CALC.minutes(tm, data)       {id: minutes on court, garbage time included}
+   ONOFF_CALC.entry(tm, id, data, y)  a career entry made from a team file (null if he was never on the team)
+   ONOFF_CALC.leagueOf(data)          one season for league.s[y]
+
+   How seasons are added up: counts are summed, so a season weighs as much as its possessions. The scoring level changed a lot from 2004 to 2026,
+   so each season is compared with its own league average first, and those gaps are averaged by the possessions of that state in that season.
+   That keeps the sums exact: rating minus the possession-weighted league rating = eff + vol. league (one number for the whole table) weighs
+   the seasons by all of the team's possessions in the span. Padding: PAD possessions of the team's overall result over the whole span, once, not per season. */
 (function (root) {
   "use strict";
   const KEYS = ["poss", "sc", "tov", "orb", "drb", "fga", "fgm", "a3", "m3", "ra", "rm", "fta", "ftm", "tech", "e3"];
@@ -101,6 +115,84 @@
     return { games: R.games, league: R.league, states: { both: s["11"], onlyA: s["10"], onlyB: s["01"], neither: s["00"], all: R.all } };
   }
   const roster = (tm, data) => unpack(data || root.ONOFF, tm).players.map(p => ({ id: p[0], name: p[1] }));
-  const API = { pair, states, roster };
+
+  // ---------- several seasons. A part = one season for one team: {y, L: its league, g: [games in the window, all chosen played], missed, Z: counts per state, M: seconds missed per state}
+  const plus = (a, b) => { a.secs += b.secs; for (const c of KEYS) { a.O[c] += b.O[c]; a.D[c] += b.D[c]; } };
+  const OPT = { garbage: false, onlyBothPlayed: false, tech: true, luck: false, pad: false };
+  // one state (m; -1 = the whole team, never padded) at one end over the seasons: rating from the summed counts, gaps season by season
+  function sideMany(P, m, h, tot, all, o, sign) {
+    const f = o.pad && m >= 0 && all[h].poss > 0 ? PAD / all[h].poss : 0, use = (s, a) => { let z = s; if (f) { z = {}; for (const k of KEYS) z[k] = s[k] + f * a[k]; } return o.luck ? noLuck(z) : z; };
+    const s = use(tot[h], all[h]), t = side(s, P[0].L, o.tech, sign), w = { rtg: 0, eff: 0, vol: 0, n: 0 };
+    for (const p of P) {
+      const c = use(m < 0 ? p.all[h] : p.Z[m][h], p.all[h]), n = c.poss; if (!(n > 0)) continue;
+      const L = p.L, scpp = c.sc / n, ppsc = c.sc > 0 ? points(c, o.tech) / c.sc : L.ppsc;       // no scoring chance at all that season: says nothing about eff
+      const eff = 100 * (ppsc - L.ppsc) * (scpp + L.scpp) / 2, vol = 100 * (scpp - L.scpp) * (ppsc + L.ppsc) / 2;
+      w.n += n; w.rtg += n * L.rtg; w.eff += n * eff; w.vol += n * vol;
+    }
+    const ok = t.rtg !== null && t.ppsc !== null && w.n > 0;
+    t.eff = ok ? sign * w.eff / w.n : null; t.vol = ok ? sign * w.vol / w.n : null; t.lg = w.n > 0 ? w.rtg / w.n : null;
+    return t;
+  }
+  function combine(P, k, o) {
+    const full = (1 << k) - 1, all = zero(), out = {}, league = {};
+    for (const p of P) { p.all = zero(); p.Z.forEach(z => plus(p.all, z)); plus(all, p.all); }
+    const Q = P.length ? P : [{ L: { rtg: null, ppsc: null, scpp: null }, all: zero(), Z: Array.from({ length: full + 1 }, zero) }];
+    const fin = (m, z) => { const t = sideMany(Q, m, "O", z, all, o, 1), d = sideMany(Q, m, "D", z, all, o, -1);
+      return { min: z.secs / 60, possO: z.O.poss, possD: z.D.poss, ortg: t.rtg, drtg: d.rtg, net: t.rtg === null || d.rtg === null ? null : t.rtg - d.rtg,
+        oEff: t.eff, oPoss: t.vol, dEff: d.eff, dPoss: d.vol, lgO: t.lg, lgD: d.lg, team: t, opp: d }; };
+    for (let m = 0; m <= full; m++) {
+      const z = zero(); let miss = 0, key = ""; for (const p of P) { plus(z, p.Z[m]); miss += p.M[m]; }
+      for (let q = 0; q < k; q++) key += (m >> q) & 1;
+      out[key] = fin(m, z); out[key].minMissed = miss / 60;
+    }
+    const n = P.reduce((s, p) => s + p.all.O.poss + p.all.D.poss, 0);
+    if (P.length) for (const c in P[0].L) league[c] = P.reduce((s, p) => s + (n > 0 ? (p.all.O.poss + p.all.D.poss) / n : 1 / P.length) * p.L[c], 0);
+    const games = { together: 0, allPlayed: 0, missed: Array(k).fill(0) };
+    for (const p of P) { games.together += p.g[0]; games.allPlayed += p.g[1]; p.missed.forEach((v, q) => { games.missed[q] += v; }); }
+    return { states: out, all: fin(-1, all), league, games, seasons: [...new Set(P.map(p => p.y))].sort((a, b) => a - b) };
+  }
+  const yearOf = (D, y) => y || D.y || 1 + parseInt(D.season, 10);
+  function range(list, ids, opts) {
+    const o = Object.assign({}, OPT, opts), P = [], k = ids.length, raw = Object.assign({}, o, { luck: false, pad: false });
+    if (new Set(ids.map(String)).size !== k) throw new Error("Choose different players");
+    for (const { data, tm, y } of list) {
+      const D = data || root.ONOFF; if (!D.teams[tm]) continue;
+      const U = unpack(D, tm); if (ids.some(id => U.ix[String(id)] === undefined)) continue;
+      const R = states(tm, ids, raw, D); if (!R.games.together) continue;                       // never on the team at the same time
+      const S = []; for (let m = 0; m < 1 << k; m++) { let key = ""; for (let q = 0; q < k; q++) key += (m >> q) & 1; S.push(R.states[key]); }
+      P.push({ y: yearOf(D, y), L: league(D, o), g: [R.games.together, R.games.allPlayed], missed: R.games.missed, M: S.map(s => Math.round(s.minMissed * 60)), Z: S.map(s => ({ secs: Math.round(s.min * 60), O: s.team.counts, D: s.opp.counts })) });
+    }
+    return combine(P, k, o);
+  }
+  const leagueOf = D => [D.lg[0], D.lg[1]];
+  function career(entries, lg, opts) {
+    const o = Object.assign({}, OPT, opts), K = lg.k, P = [];
+    const put = (z, a) => { if (!a) return; K.forEach((n, i) => { if (n === "secs") z.secs += a[i]; else z[n.slice(-1)][n.slice(0, -1)] += a[i]; }); };
+    for (const e of entries) {
+      if (!lg.s[e.y]) throw new Error("No league totals for " + e.y);
+      const on = zero(), off = zero(), miss = zero(), G = o.garbage ? [0, 1] : [0];
+      for (const g of G) { put(on, e.c[g]); put(off, e.c[2 + g]); put(miss, e.c[4 + g]); }
+      if (!o.onlyBothPlayed) plus(off, miss);
+      P.push({ y: e.y, L: league({ lgk: K, lg: lg.s[e.y] }, o), g: e.g, missed: [e.g[0] - e.g[1]], Z: [off, on], M: [o.onlyBothPlayed ? 0 : miss.secs, 0] });
+    }
+    return combine(P, 1, o);
+  }
+  function entry(tm, id, data, y) {
+    const D = data || root.ONOFF; if (!D.teams[tm] || unpack(D, tm).ix[String(id)] === undefined) return null;
+    const get = (garbage, onlyBothPlayed) => states(tm, [id], { garbage, onlyBothPlayed }, D), v = [get(false, false), get(true, false), get(false, true), get(true, true)];
+    if (!v[0].games.together) return null;
+    const flat = s => D.lgk.map(n => n === "secs" ? Math.round(s.min * 60) : (n.endsWith("O") ? s.team : s.opp).counts[n.slice(0, -1)]), less = (a, b) => a.map((q, i) => q - b[i]);
+    const on = [flat(v[0].states["1"]), flat(v[1].states["1"])], off = v.map(r => flat(r.states["0"]));
+    return { y: yearOf(D, y), tm, g: [v[0].games.together, v[0].games.allPlayed],
+      c: [on[0], less(on[1], on[0]), off[2], less(off[3], off[2]), less(off[0], off[2]), less(less(off[1], off[3]), less(off[0], off[2]))] };
+  }
+  function minutes(tm, data) {
+    const U = unpack(data || root.ONOFF, tm), s = new Float64Array(U.nl), p = new Float64Array(U.players.length), out = {};
+    for (let r = 0; r < U.n; r++) s[U.lineup[r]] += U.secs[r];
+    for (let i = 0; i < U.five.length; i++) if (U.five[i] < p.length) p[U.five[i]] += s[Math.floor(i / 5)];   // 90 = nobody (a gap in an old lineup)
+    U.players.forEach((q, i) => { out[q[0]] = p[i] / 60; });
+    return out;
+  }
+  const API = { pair, states, roster, range, career, entry, leagueOf, minutes };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.ONOFF_CALC = API;
 })(typeof window !== "undefined" ? window : globalThis);

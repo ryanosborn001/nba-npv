@@ -51,7 +51,7 @@ lineups_for_game <- function(ev, box) {
       cur <- c(cur, p)
     }
     while (length(cur) < 5) {
-      cand <- setdiff(box[box$tm == tm, id], cur)
+      cand <- setdiff(box$id[box$tm == tm], cur)
       if (!length(cand)) break
       cur <- c(cur, cand[which.min(vapply(cand, next_on, 0, i = i))])
     }
