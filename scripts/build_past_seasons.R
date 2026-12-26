@@ -1,15 +1,15 @@
-# Past seasons for the Peak page and the NPV history on player pages: writes site/seasons.js (2017-18 up to last season; this season comes from data.js).
+# Past seasons for the Peak page and the NPV history on player pages: writes site/seasons.js (2003-04 up to last season; this season comes from data.js).
 # Run by hand once a season is over, from the project folder:
 #   Rscript scripts/build_past_seasons.R "<folder with targets_YYYY.csv>" "<backtest folder>"
 # Ratings: targets_YYYY.csv (today's weightings on every season). Teams, games and positions: the parsed games' box scores.
 suppressPackageStartupMessages({ library(data.table); library(jsonlite) })
-a <- commandArgs(TRUE); TG <- a[1]; BT <- a[2]; YEARS <- 2018:2026
+a <- commandArgs(TRUE); TG <- a[1]; BT <- a[2]; YEARS <- 2004:2026
 one <- function(y) {
   R <- fread(file.path(TG, sprintf("targets_%d.csv", y)), colClasses = list(character = "id"), encoding = "UTF-8")
   g <- as.data.table(readRDS(file.path(BT, sprintf("data/cache/games_%d.rds", y))))[completed == TRUE & cup_final == FALSE, game_id]
   f <- file.path(BT, "data/cache/games", paste0(g, ".rds")); f <- f[file.exists(f)]
   X <- lapply(f, readRDS); B <- rbindlist(lapply(X, function(x) x$box[, .(game_id, id, tm, pos, min)]))
-  # on court for a possession, or minutes in the box score (ESPN has no minutes for some teams in 2017-18)
+  # on court for a possession, or minutes in the box score (ESPN has no minutes for some teams before 2018-19)
   C <- rbindlist(lapply(X, function(x) { k <- x$chances; rbind(data.table(game_id = k$game_id, tm = k$off, id = unlist(k[, paste0("o", 1:5), with = FALSE])), data.table(game_id = k$game_id, tm = k$def, id = unlist(k[, paste0("d", 1:5), with = FALSE]))) }))[!is.na(id), .N, by = .(game_id, tm, id)]
   T <- merge(C, B[!is.na(min) & min > 0, .(game_id, id, tm, min)], by = c("game_id", "id", "tm"), all = TRUE)
   G <- T[, .(g = uniqueN(game_id)), by = id]; T <- T[, .(n = sum(N, na.rm = TRUE)), by = .(id, tm)][order(-n)]   # traded players: the team they played most for
