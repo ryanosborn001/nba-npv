@@ -33,5 +33,7 @@ P[id %in% H[[k]], pos := H$pos[match(id, H[[k]])]]
 r2 <- function(x) round(x, 2)
 S <- lapply(split(A, by = "season"), function(d) lapply(seq_len(nrow(d)), function(i) with(d[i], list(id, tm, g, round(poss), r2(o_eff), r2(o_poss), r2(d_eff), r2(d_poss), r2(npv)))))
 out <- list(players = setNames(lapply(seq_len(nrow(P)), function(i) list(P$name[i], P$pos[i])), P$id), seasons = S)
+# players ESPN has no photo of: the NBA's id for his headshot, or 1 = a free-to-use photo in photos/ (made with scripts/build_photos.py)
+if (file.exists("data/photos/photos.json")) { ph <- jsonlite::fromJSON("data/photos/photos.json", simplifyVector = FALSE); out$photos <- c(ph$nba, lapply(ph$own, function(x) 1L)); out$photos <- out$photos[names(out$photos) %in% names(out$players)] }
 con <- file("site/seasons.js", "wb"); writeLines(enc2utf8(paste0("window.NPVPAST = ", toJSON(out, auto_unbox = TRUE, na = "null", digits = NA), ";")), con, useBytes = TRUE); close(con)
 cat(nrow(P), "players,", nrow(A), "player-seasons,", round(file.size("site/seasons.js") / 1024), "KB; no position:", sum(is.na(P$pos)), "\n"); print(table(P$pos))

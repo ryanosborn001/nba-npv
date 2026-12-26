@@ -717,3 +717,5 @@ span.tmtag:hover { color: var(--ink-2); }
 .oo-more a { text-decoration: none; }
 /* old team logos were drawn for white paper: a thin light edge keeps dark lettering readable at night */
 [data-theme="dark"] img.dk[src^="logos/"] { filter: drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff); }
+/* photos that aren't cut-outs melt into the banner instead of sitting on it as a box */
+.shot:has(img[src^="photos/"]) { -webkit-mask-image: linear-gradient(to right, transparent 2px, #000 42%), linear-gradient(to bottom, transparent, #000 20%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 2px, #000 42%), linear-gradient(to bottom, transparent, #000 20%); mask-composite: intersect; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }

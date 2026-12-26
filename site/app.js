@@ -400,7 +400,7 @@
     app.querySelectorAll("[data-made]").forEach(b => b.onclick = () => {
       const k = b.dataset.made, box = document.getElementById(b.getAttribute("aria-controls")), on = b.getAttribute("aria-expanded") !== "true";
       b.parentNode.querySelectorAll("[data-made]").forEach(x => x.setAttribute("aria-expanded", x === b && on)); box.hidden = !on; if (!on) return;
-      const show = () => { box.innerHTML = p.el ? madeOf(p, k) : "No breakdown for this season."; move(box, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 320); };
+      const show = () => { box.innerHTML = p.el ? madeOf(p, k) : "No breakdown for this season."; move(box, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 220); };
       if (p.el || !old) show(); else piecesLoad(p.y).then(() => { if (b.isConnected && b.getAttribute("aria-expanded") === "true") show(); }, () => { box.textContent = "Couldn't load the breakdown. Click again to retry."; }); });
   }
   const IMPACT = "Points added per 100 possessions compared with a league-average player.";
