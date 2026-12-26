@@ -12,6 +12,9 @@
   const cls = v => v > 0.05 ? "pos" : v < -0.05 ? "neg" : "";
   const money = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
   const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // names as typed into a search: no accents, apostrophes or full stops, so "oneal" finds O'Neal; every word typed must be in the name
+  const plain = t => fold(t).replace(/['’‘.]/g, "").replace(/-/g, " ");
+  const named = typed => { const ws = plain(typed).split(/\s+/).filter(Boolean); return name => { const n = plain(name); return ws.every(w => n.includes(w)); }; };
   const ordinal = r => r + (r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] || "th");
   const teamName = tm => { const t = teamOf[tm]; return t ? t.city + " " + t.name : tm; };
   const fmtDate = s => { const d = new Date(s + "T12:00:00"); return isNaN(d) ? s : d.toLocaleDateString("en-AU", { day: "numeric", month: "short" }); };
@@ -239,7 +242,7 @@
   function renderList() {
     app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head"><h1>${peak() ? "Peak" : "Players"}</h1><span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
-      ${peak() ? `<div class="seasons" role="group" aria-label="Season"><button type="button" data-when="0">All seasons</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" data-when="${y}">${yrs(y)}</button>`).join("")}</div>` : ""}
+      ${peak() ? `<div class="seasons-wrap"><button type="button" class="sarw prev" data-slide="-1" tabindex="-1" aria-label="Later seasons">${CHEV}</button><div class="seasons" role="group" aria-label="Season"><button type="button" data-when="0">All seasons</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" data-when="${y}">${yrs(y)}</button>`).join("")}</div><button type="button" class="sarw next" data-slide="1" tabindex="-1" aria-label="Earlier seasons">${CHEV}</button></div>` : ""}
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
@@ -254,6 +257,7 @@
     const whenBtns = [...app.querySelectorAll("[data-when]")], paintWhen = () => whenBtns.forEach(b => { const on = +b.dataset.when === L.when, row = b.parentNode; b.setAttribute("aria-pressed", on); if (on) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; });
     whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); document.getElementById("pmulti").hidden = !!L.when; app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
     paintWhen();
+    if (peak()) wireSlide(app.querySelector(".seasons-wrap"));
     const multiBtns = [...app.querySelectorAll("[data-multi]")], paintMulti = () => multiBtns.forEach(b => b.setAttribute("aria-pressed", !!b.dataset.multi === L.multi));
     multiBtns.forEach(b => b.onclick = () => { L.multi = !!b.dataset.multi; paintMulti(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
     paintMulti();
@@ -270,6 +274,14 @@
     wireTeam();
     fillPlayers();
   }
+  // the row of seasons is wider than the page: arrows and faded edges show there is more, and the arrows move along it
+  function wireSlide(wrap) {
+    const row = wrap.querySelector(".seasons"), paint = () => { wrap.classList.toggle("more-l", row.scrollLeft > 2); wrap.classList.toggle("more-r", row.scrollLeft < row.scrollWidth - row.clientWidth - 2); };
+    wrap.querySelectorAll("[data-slide]").forEach(b => b.onclick = () => row.scrollBy({ left: +b.dataset.slide * row.clientWidth * .7, behavior: calm.matches ? "auto" : "smooth" }));
+    row.addEventListener("scroll", paint, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(paint).observe(row);
+    paint();
+  }
   const idle = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 0);
   // how many rows are needed to fill the screen where the visitor is now
   const inView = () => { const b = document.getElementById("pbody"); if (!b || window.scrollY < 200) return 0; const q = b.getBoundingClientRect(); return Math.ceil((window.innerHeight - q.top) / (q.height / b.rows.length)) + 20; };
@@ -283,7 +295,7 @@
       if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
     // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
     const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p, i + 1]));
-    const rows = list.filter(p => !L.find || fold(p.name).includes(fold(L.find))).sort(by(L.sort, L.dir));
+    const found = named(L.find), rows = list.filter(p => !L.find || found(p.name)).sort(by(L.sort, L.dir));
     const dg = L.mode === "game" ? 2 : 1;
     // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
     const F4 = [["oe", "O-Eff", TIP.oe], ["op", "O-Poss", TIP.op], ["de", "D-Eff", TIP.de], ["dp", "D-Poss", TIP.dp]], TOT = [["off", "Offence", TIP.off], ["def", "Defence", TIP.def]],
@@ -582,9 +594,10 @@
       html = `<div class="hd">Top players</div>`;
     } else {
       const T = D.teams.filter(t => fold(t.city + " " + t.name + " " + t.tm).includes(s)).slice(0, 3).map(t => ["#/onoff/" + t.tm, t]);
-      // names with a word that starts with what was typed come first, then the players with the most possessions
-      const starts = n => n.split(/[\s-]+/).some(w => w.startsWith(s)) || n.startsWith(s), hit = xs => xs.map(p => [p, fold(p.name)]).filter(x => x[1].includes(s)).sort((a, b) => starts(b[1]) - starts(a[1]) || b[0].poss - a[0].poss).map(x => x[0]);
-      const P = hit(D.players).concat(hit(retired())).sort((a, b) => starts(fold(b.name)) - starts(fold(a.name))).slice(0, 40).map(p => ["#/player/" + p.id, p]);
+      // names with a word that starts with what was typed come first, then the players with the most possessions since the first season tracked
+      const found = named(s), first = plain(s).split(/\s+/)[0], starts = n => plain(n).split(" ").some(w => w.startsWith(first));
+      const career = p => p.span ? p.poss : p.poss + (window.NPVPAST ? pastOf(p.id).reduce((a, x) => a + x.poss, 0) : 0);
+      const P = D.players.concat(retired()).filter(p => found(p.name)).map(p => [p, (plain(p.name).includes(plain(s)) ? 2 : 0) + +starts(p.name), career(p)]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 40).map(([p]) => ["#/player/" + p.id, p]);
       pHits = P.concat(T);
     }
     pAct = Math.min(pAct, Math.max(0, pHits.length - 1));
