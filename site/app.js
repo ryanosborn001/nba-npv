@@ -178,7 +178,7 @@
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
   const NOW = 2000 + +M.season.slice(-2), FIRST = 2014, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
   const DOUBT = { 2004: "it’s the first season tracked", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
-  const seasonsLoad = () => ooScript("seasons.js");
+  const seasonsLoad = () => ooScript("seasons.js?v=" + FIRST);
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
   const ONCE = [["OKC", 0, 2008, "SEA", "Seattle SuperSonics", "#00653a"], ["BKN", 0, 2012, "NJN", "New Jersey Nets", "#002a60"], ["NOP", 2006, 2007, "NOK", "New Orleans/Oklahoma City Hornets", "#00778b"],
     ["NOP", 0, 2013, "NOH", "New Orleans Hornets", "#00778b"], ["CHA", 2005, 2014, "CHA", "Charlotte Bobcats", "#b8481a"]];
