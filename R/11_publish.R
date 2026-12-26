@@ -5,7 +5,7 @@ publish_site <- function() {
   run <- function(...) system2("git", c(...), stdout = TRUE, stderr = TRUE)
   run("add", CFG$paths$site_dir)
   if (!length(run("diff", "--cached", "--name-only"))) { log_msg("Publish: no changes"); return(invisible()) }
-  run("commit", "-m", shQuote(sprintf("Daily update %s", format(Sys.Date()))))
+  run("commit", "-m", shQuote(sprintf("Daily update %s", format(Sys.Date())), type = if (.Platform$OS.type == "windows") "cmd" else "sh"))
   out <- run("push")
   if (!is.null(attr(out, "status"))) warn_data("Publish: push failed") else log_msg("Publish: committed and pushed the site")
 }
