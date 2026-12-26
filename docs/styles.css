@@ -696,7 +696,17 @@ span.tmtag:hover { color: var(--ink-2); }
 .made li .pc { width: 52px; text-align: right; font-size: 14px; color: var(--ink-3); }
 .made li .pos { color: var(--pos); }
 .made li .neg { color: var(--neg); }
-.seasons { display: flex; gap: 24px; grid-column: 1 / -1; min-width: 0; margin: 24px 0 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.seasons-wrap { position: relative; grid-column: 1 / -1; min-width: 0; margin: 24px 0 0; border-bottom: 1px solid var(--line); }
+.seasons { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; }
+.more-l .seasons { -webkit-mask-image: linear-gradient(90deg, transparent 28px, #000 80px); mask-image: linear-gradient(90deg, transparent 28px, #000 80px); }
+.more-r .seasons { -webkit-mask-image: linear-gradient(270deg, transparent 28px, #000 80px); mask-image: linear-gradient(270deg, transparent 28px, #000 80px); }
+.more-l.more-r .seasons { -webkit-mask-image: linear-gradient(90deg, transparent 28px, #000 80px, #000 calc(100% - 80px), transparent calc(100% - 28px)); mask-image: linear-gradient(90deg, transparent 28px, #000 80px, #000 calc(100% - 80px), transparent calc(100% - 28px)); }
+.seasons-wrap .sarw { position: absolute; top: 0; bottom: 0; z-index: 1; display: none; place-items: center; width: 28px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.seasons-wrap .sarw:hover { color: var(--ink); }
+.sarw.prev { left: 0; } .sarw.next { right: 0; }
+.sarw.prev svg { transform: rotate(90deg); } .sarw.next svg { transform: rotate(-90deg); }
+.sarw svg { width: 14px; height: 14px; }
+.more-l .sarw.prev, .more-r .sarw.next { display: grid; }
 .seasons::-webkit-scrollbar { display: none; }
 .seasons button { flex: none; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .seasons button:hover { color: var(--ink); }
@@ -717,6 +727,6 @@ span.tmtag:hover { color: var(--ink-2); }
 .hist .hb .dn { right: 50%; background: var(--neg); border-radius: 3px 0 0 3px; }
 #hist { min-height: 120px; }
 @media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
-@media (max-width: 760px) { .seasons { margin-top: 0; } }
+@media (max-width: 760px) { .seasons-wrap { margin-top: 0; } }
 @media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }
 .seg[hidden] { display: none; }
