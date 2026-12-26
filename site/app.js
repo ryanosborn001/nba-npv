@@ -176,7 +176,8 @@
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 2004, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 2014, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const DOUBT = { 2004: "it’s the first season tracked", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   const seasonsLoad = () => ooScript("seasons.js");
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
   const ONCE = [["OKC", 0, 2008, "SEA", "Seattle SuperSonics", "#00653a"], ["BKN", 0, 2012, "NJN", "New Jersey Nets", "#002a60"], ["NOP", 2006, 2007, "NOK", "New Orleans/Oklahoma City Hornets", "#00778b"],
@@ -202,7 +203,7 @@
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${L.when === FIRST ? ", which is less certain as it’s the first one tracked" : ""}.` : L.multi ? ` Every finished season since ${yrs(FIRST)}, so a player can appear more than once.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${DOUBT[L.when] ? `. It’s less certain, as ${DOUBT[L.when]}` : ""}.` : L.multi ? ` Every finished season since ${yrs(FIRST)}, so a player can appear more than once.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -380,7 +381,7 @@
       const w = 50 * Math.abs(x.npv) / top;
       return `<tr class="${x.poss < 500 ? "few" : ""}"><td class="num">${x.when}</td><td><span class="tmtag">${tmAb(x)}</span></td><td class="r num">${x.g}</td><td class="r num hx">${Math.round(x.poss).toLocaleString()}</td>${c(x.oe)}${c(x.op)}${c(x.de)}${c(x.dp)}<td class="hb"><div><i class="${x.npv < 0 ? "dn" : "up"}" style="width:${w.toFixed(1)}%"></i></div></td><td class="r num hn ${cls(x.npv)}">${sg(x.npv)}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
-  const histNote = rows => `NPV per 100 possessions in each season since ${yrs(FIRST)}.${rows.some(x => x.poss < 500) ? " Faded seasons have under 500 possessions." : ""}${rows.some(x => x.y === FIRST) ? ` ${yrs(FIRST)} is less certain, as it’s the first season tracked.` : ""}`;
+  const histNote = rows => `NPV per 100 possessions in each season since ${yrs(FIRST)}.${rows.some(x => x.poss < 500) ? " Faded seasons have under 500 possessions." : ""}${rows.filter(x => DOUBT[x.y]).map(x => ` ${yrs(x.y)} is less certain, as ${DOUBT[x.y]}.`).join("")}`;
   const back = () => `<div class="crumbs"><a href="#/${from === "peak" ? "peak" : "players"}">Back to ${from === "peak" ? "Peak" : "all players"}</a></div>`;
   const sec = (h, body, note = "", c = "") => `<section class="sec ${c}"><div class="sec-h"><h2>${h}</h2>${note ? `<p>${note}</p>` : ""}</div><div class="sec-b">${body}</div></section>`;
   // someone who hasn't played this season: his history only

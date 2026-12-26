@@ -3,7 +3,7 @@
 #   Rscript scripts/build_past_seasons.R "<folder with targets_YYYY.csv>" "<backtest folder>"
 # Ratings: targets_YYYY.csv (today's weightings on every season). Teams, games and positions: the parsed games' box scores.
 suppressPackageStartupMessages({ library(data.table); library(jsonlite) })
-a <- commandArgs(TRUE); TG <- a[1]; BT <- a[2]; YEARS <- 2004:2026
+a <- commandArgs(TRUE); TG <- a[1]; BT <- a[2]; YEARS <- as.integer(sub("\\D*(\\d{4}).*", "\\1", list.files(TG, "^targets_\\d{4}\\.csv$"))); YEARS <- YEARS[YEARS <= 2026]
 one <- function(y) {
   R <- fread(file.path(TG, sprintf("targets_%d.csv", y)), colClasses = list(character = "id"), encoding = "UTF-8")
   g <- as.data.table(readRDS(file.path(BT, sprintf("data/cache/games_%d.rds", y))))[completed == TRUE & cup_final == FALSE, game_id]
