@@ -23,8 +23,8 @@
 
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
-  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, delay, easing: EASE, fill: "backwards" }); };
-  const settle = (els, step = 45, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], 520, from + Math.min(i, 6) * step));
+  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 240), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
+  const settle = (els, step = 18, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 240, from + Math.min(i, 5) * step));
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
   function glide(find, draw) {
@@ -33,7 +33,7 @@
     let n = 0; const go = [];
     find().forEach((el, k) => { const b = el.getBoundingClientRect(); if (onScreen(b)) go.push([el, was.get(k), b]); });      // measure everything first, then move
     go.forEach(([el, a, b]) => {
-      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 380, Math.min(n++, 10) * 16); return; }
+      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220, Math.min(n++, 10) * 8); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
       const m = move(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 460); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
@@ -176,7 +176,7 @@
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 2014, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 2004, PEAK_POSS = 2000, YEAR_POSS = 500, yrs = y => `${y - 1}–${String(y).slice(2)}`;
   const DOUBT = { 2004: "it’s the first season tracked", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   const seasonsLoad = () => ooScript("seasons.js?v=" + FIRST);
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
@@ -507,7 +507,6 @@
     const top = picked => `<div class="crumbs oo-crumbs"><a href="#/onoff">Back to all teams</a></div><div class="oo-head"><h1><img class="tl-logo lt" src="${logo(tm, "500")}" alt=""><img class="tl-logo dk" src="${logo(tm, "500-dark")}" alt="">${esc(teamName(tm))}</h1>${picked ? `<button type="button" class="btn ghost sm" id="oocopy">Copy link</button>` : ""}</div>${picked ? `<p class="oo-note" id="oonote" aria-live="polite">${esc(ooSay())}</p>` : `<p class="oo-sub">Pick one player to see the team with him on and off the floor, or two to see them together and apart.</p>`}`;
     // not fetched yet: show the team's heading straight away, the players follow
     if (!ooReady.has(tm)) app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`;
-    const cold = !ooReady.has(tm);
     return ooLoad(tm).then(() => {
       if (!here()) return;
       const all = ONOFF_CALC.roster(tm).map(p => ({ ...p, short: surname(p.name), min: ONOFF_CALC.states(tm, [p.id], { garbage: true }).states["1"].min })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
@@ -523,7 +522,7 @@
       const wire = () => app.querySelectorAll(".oo-players button").forEach(x => { if (pics.has(x.dataset.id)) x.querySelector(".pic").replaceWith(pics.get(x.dataset.id)); x.onclick = () => {
         const id = x.dataset.id, ids = sel.map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids.slice(0, 1), id];
         location.hash = `#/onoff/${tm}${next.map(i => "/" + i).join("")}`; if (window.scrollY > 60) toTop = true; }; });
-      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); if (cold) settle(app.querySelectorAll(".main")); return; }
+      if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); return; }
       const table = () => {
       const R = b ? ONOFF_CALC.pair(tm, a.id, b.id, ooOpts()) : ONOFF_CALC.states(tm, [a.id], ooOpts()), st = b ? R.states : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" style="--team:${teamOf[tm].color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
@@ -564,11 +563,11 @@
       <p>It's the sum of four factors: how many chances a team gets and how many points it makes from each one, on both ends of the floor. Plus is always good.</p>
       <ul>${PARTS.map(([k, l]) => `<li><b>${l}:</b> ${TIP[k].replace(/^[^:]+: /, "")}</li>`).join("")}</ul>
       <p><b>How it works.</b> Every play is matched to the ten players on the floor, and a regression separates each player's effect from his teammates' and opponents'. Each player starts from what his own stats suggest, and his on-court results count for more the more he plays. Each play from last season counts ${Math.round(M.prev_weight * 100)}% as much as one from this season.</p>
-      <p><b>How far to trust it.</b> On past seasons it predicted later results better than team averages did (correlation 0.47 against 0.37). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
+      <p><b>How far to trust it.</b> Tested on 2003–04 to 2024–25, it predicted the rest of a season better than team averages did (correlation 0.46 against 0.39). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
       <p><b>Inside each factor.</b> On a player's page, each factor opens to show its pieces, such as rim finishing or steals. They're worked out the same way as the factor and add up to it.</p>
       <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing. Low-leverage minutes can be switched on or off there.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
-      <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
+      <p>Garbage time is removed from NPV. Updated every night from ESPN's public play-by-play. Past seasons go back to 2003–04, the first with nearly complete play-by-play, and cover the regular season only. The full method is <a href="https://github.com/ryanosborn001/nba-npv#how-it-works">on GitHub</a>.</p>
       <p class="by">Created by Ryan Osborn</p></div></div>`;
   }
 
@@ -632,32 +631,39 @@
   // the tabs and the logo always start at the top, even when that page is already open
   document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
 
-  // moving between pages: the photo or logo that was clicked travels to its place on the next page, and the rest settles in around it
+  // moving between pages: the new page is put up at once, then eases in; the photo or logo that was clicked flies to its place on top of it
   const shown = sel => { const el = [...document.querySelectorAll(sel)].find(x => { const b = x.getBoundingClientRect(); return onScreen(b) && b.bottom > 40; }); return el || null; };
   const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak"].includes(p) ? p : p === "about" ? p : "players", a, ids: [b, c].filter(Boolean) }; };
   // where a player's photo, or a team's logo, sits on a page
   const spot = (v, id, tm, landing) => tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[href="#/onoff/${tm}"] .tlogo img`))
     : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av${landing ? "" : " img"}`) : v.p === "player" ? shown(".hero .shot")
     : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
-  let at = location.hash;
+  let at = location.hash, flight = null;
+  // el: a copy of the picture as it was; it moves from its old place (a) to the new one (b), matched by height so the face stays in proportion
+  function fly(el, a, land) {
+    const b = land.getBoundingClientRect(), k = a.height / b.height, box = document.createElement("div");
+    box.className = "flyer"; box.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`; box.append(el); document.body.append(box); land.style.opacity = 0;
+    const end = () => { if (flight !== end) return; flight = null; land.style.opacity = ""; box.remove(); }; flight = end;
+    const m = move(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], 240);
+    if (m) { m.onfinish = m.oncancel = end; setTimeout(end, 400); } else end();
+  }
   function travel() {
+    if (flight) flight();
     ooTake();
     const A = cut(at), B = cut(location.hash); at = location.hash;
     if (lastPage) spots.set(lastPage, window.scrollY); if (["players", "peak"].includes(lastPage)) L.need = inView();
-    if (!document.startViewTransition || document.hidden) { const w = route(); settle([app.firstElementChild].filter(Boolean)); return w; }
+    if (calm.matches || document.hidden) return route();
     const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : "";
     const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
-    const kind = same ? "pick" : tm || (id && A.p !== B.p) ? "open" : "page", tag = (el, n) => { if (el) el.style.viewTransitionName = n; return el; };
-    const from = calm.matches || !(id || tm) || (A.p === B.p && !same && !tm) ? null : tag(spot(A, id, tm), "carried"); let to = null;
-    root.dataset.vt = kind; delete root.dataset.gone; root.dataset.way = B.p === "player" ? "in" : "out";
-    const v = document.startViewTransition(async () => {
-      const w = route(); if (w) await Promise.race([w, new Promise(ok => setTimeout(ok, 80))]);
-      if (from) { from.style.viewTransitionName = ""; to = tag(spot(B, id, tm, 1), "carried"); if (!to) root.dataset.gone = ""; }   // nowhere to land: it leaves with the rest of the page
-      if (B.p === "player" && kind !== "pick") { settle(app.querySelectorAll(".hero .who, .hero .tot"), 60, 60); settle(app.querySelectorAll(".main > .sec"), 60, 120); }
-    });
-    v.ready.catch(() => {}); v.finished.finally(() => { if (from) from.style.viewTransitionName = ""; if (to) to.style.viewTransitionName = ""; if (running === v) delete root.dataset.vt; }); running = v;
+    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = img && el.getBoundingClientRect(), pic = img && img.cloneNode();
+    if (pic) { ["id", "class", "loading", "onload", "onerror", "style"].forEach(x => pic.removeAttribute(x)); pic.decoding = "sync"; }
+    const here = at, was = app.firstElementChild, landed = () => { const land = pic && spot(B, id, tm, 1); if (land) fly(pic, a, land); };
+    const arrive = () => { if (at !== here) return; settle(B.p === "player" ? app.querySelectorAll(".hero .who, .hero .tot, .main > .sec") : [app.firstElementChild].filter(Boolean)); landed(); };
+    let w;
+    if (same) { glide(() => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), () => { w = route(); }); landed(); }
+    else { w = route(); if (w && w.then && app.firstElementChild === was) w.then(arrive, () => {}); else arrive(); }   // some pages arrive a moment later
+    return w;
   }
-  let running = null;
   // old addresses still work: a team page opens that team's On/Off, everything else that was removed opens Players
   function route() {
     let waitFor, [page, arg, arg2, arg3] = location.hash.replace(/^#\/?/, "").split("/");
