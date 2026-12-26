@@ -277,6 +277,7 @@ spread_factor <- function(X, y, prior, pf, lam_cv, wts, b, n, idx) {
 
 # fix: for recent-game windows, each player's season rating (raw units: id, o, d) replaces the box prior;
 #   the window's lineups then move him from there at the plain cross-validated strength, with no spread step.
+KEEP <- new.env()
 lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL, fix = NULL) {
   ncur <- nrow(S)
   if (!is.null(Sp) && PREV_W > 0) {
@@ -352,6 +353,9 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
          else if (same_y) spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[np + 1:np], n_def, np + 1:np)
          else spread_factor(X, y_def, prior, pf, lam_d / FINAL_MULT_DEF, wts, b_def[np + 1:np], n_def, np + 1:np)
   b_off[1:np] <- so$b; b_def[np + 1:np] <- sd_$b
+  # kept for R/22_elements.R, which splits each factor into its pieces with exactly these settings
+  if (is.null(fix)) KEEP[[label]] <- list(X = X, wts = wts, np = np, players = players, D = D, f_off = f_off, f_def = f_def, n_off = n_off, n_def = n_def, low = low, w = w,
+                                          pf = pf, lam0 = lam0, lam = lam, lam_d = lam_d, ks = c(so$k, sd_$k), scale = scale)
   out <- data.table(id = players, o = 100 * scale * b_off[1:np], d = -100 * scale * b_def[np + 1:np],
                     o_prior = 100 * scale * pr$po, d_prior = 100 * scale * pr$pd,
                     o_raw = b_off[1:np], d_raw = -b_def[np + 1:np], n_off = n_off, n_def = n_def,

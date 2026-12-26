@@ -1,4 +1,4 @@
-# Past seasons for the Players table's season picker: writes site/seasons.js (2017-18 up to last season; this season comes from data.js).
+# Past seasons for the Peak page and the NPV history on player pages: writes site/seasons.js (2017-18 up to last season; this season comes from data.js).
 # Run by hand once a season is over, from the project folder:
 #   Rscript scripts/build_past_seasons.R "<folder with targets_YYYY.csv>" "<backtest folder>"
 # Ratings: targets_YYYY.csv (today's weightings on every season). Teams, games and positions: the parsed games' box scores.

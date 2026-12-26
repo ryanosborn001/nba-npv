@@ -75,10 +75,6 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .ptools .dds { display: inline-flex; gap: 8px; margin-left: auto; }
 .yrs { display: inline-flex; gap: 6px; }
-.yrs[hidden] { display: none; }
-.c-when { white-space: nowrap; color: var(--ink-2); }
-[data-dd="when"] .dd-menu { max-height: min(540px, 60vh); scrollbar-width: thin; }
-@media (max-width: 760px) { [data-dd="when"] .dd-menu { max-height: 44vh; } .ptools .tgrid { order: -1; } }
 .yr { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s; }
 .yr svg { width: 20px; height: 20px; }
 .yr:hover { border-color: var(--ink); }
@@ -131,14 +127,14 @@ th .arrow.up { border-top-width: 0; border-bottom: 3.5px solid currentColor; }
 th[aria-sort] { color: var(--ink); }
 th[aria-sort] .arrow { opacity: 1; }
 td.signed { font-weight: 600; }
-td .plink { text-decoration: none; font-weight: 500; }
+td a.plink { text-decoration: none; font-weight: 500; }
 td a.plink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pcell { display: flex; align-items: center; gap: 10px; }
 .av { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--soft); overflow: hidden; }
 .av img { width: 100%; height: 100%; object-fit: cover; object-position: center 10%; transform: scale(1.2) translateY(6%); }
 .av.lg { width: 36px; height: 36px; }
 .tmtag { color: var(--ink-2); font-size: 13px; text-decoration: none; }
-a.tmtag:hover { color: var(--ink); }
+.tmtag:hover { color: var(--ink); }
 .players-table td { padding: 7px 10px; }
 .players-table td.side-col-cell, .players-table th.side-col-cell { background: color-mix(in srgb, var(--soft) 60%, var(--surface)); }
 .players-table tbody tr:hover td { background: var(--soft); }
@@ -395,7 +391,7 @@ main { padding-top: 0; padding-bottom: 96px; }
 :root .players-table th { font-size: 13.5px; padding: 14px 10px; }
 :root .players-table .av { width: 46px; height: 46px; border-radius: 10px; }
 :root .pcell { gap: 16px; }
-:root td .plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+:root td a.plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 :root .players-table td.c-npv { font-size: 20px; font-weight: 500; }
 :root .players-table tr .av img { transition: transform .5s var(--e); }
 :root .players-table tr:hover .av img { transform: scale(1.32) translateY(6%); }
@@ -680,3 +676,42 @@ path.h1 { fill: var(--h1); } path.h2 { fill: var(--h2); } path.h3 { fill: var(--
 .oo-sw[aria-checked="true"] i::after { transform: translateX(14px); }
 @media (max-width: 640px) { .oo-bar { gap: 4px 16px; } .oo-sws { gap: 0 10px; } .oo-sw { min-height: 40px; gap: 6px; font-size: 12px; } .oo-sw i { width: 28px; } .oo-sw[aria-checked="true"] i::after { transform: translateX(10px); } }
 @media (prefers-reduced-motion: reduce) { .oo-sw, .oo-sw i, .oo-sw i::after { transition: none; } }
+
+/* Peak, NPV history and what each factor is made of */
+.c-y { white-space: nowrap; color: var(--ink-2); }
+span.tmtag:hover { color: var(--ink-2); }
+.h-f button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.h-f button .k { display: flex; align-items: center; gap: 7px; }
+.h-f button .k svg { flex: none; color: var(--ink-3); transition: transform .3s var(--e); }
+.h-f button:hover .k svg, .h-f button[aria-expanded="true"] .k svg { color: var(--ink); }
+.h-f button[aria-expanded="true"] .k svg { transform: rotate(180deg); }
+.h-f button[aria-expanded="true"] .k { color: var(--ink); }
+.h-f button .tl { cursor: pointer; }
+.made { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.made p { margin: 0; }
+.made p b { color: var(--ink); font-weight: 500; }
+.made ul { list-style: none; margin: 14px 0 16px; padding: 0; }
+.made li { padding: 11px 0; border-top: 1px solid var(--line); }
+.made li div { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; color: var(--ink); }
+.made li b { font-weight: 500; }
+.made li span { font-variant-numeric: tabular-nums; font-weight: 500; }
+.made li span.pos { color: var(--pos); }
+.made li span.neg { color: var(--neg); }
+.made small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.45; }
+.made em { font-style: normal; color: var(--ink); white-space: nowrap; }
+.hist { width: 100%; }
+.hist th { position: static; background: transparent; }
+.hist th:first-child, .hist td:first-child { padding-left: 0; }
+.hist th:last-child, .hist td:last-child { padding-right: 0; }
+.hist tbody tr:hover td { background: transparent; }
+.hist .hn { font-size: 18px; font-weight: 500; }
+.hist .few td { opacity: .5; }
+.hist .hb { width: 26%; min-width: 90px; }
+.hist .hb div { position: relative; height: 22px; }
+.hist .hb div::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.hist .hb i { position: absolute; top: 50%; height: 10px; margin-top: -5px; }
+.hist .hb .up { left: 50%; background: var(--pos); border-radius: 0 3px 3px 0; }
+.hist .hb .dn { right: 50%; background: var(--neg); border-radius: 3px 0 0 3px; }
+#hist { min-height: 120px; }
+@media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
+@media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }

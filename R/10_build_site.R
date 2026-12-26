@@ -4,7 +4,7 @@
 
 FULL_SITE <- "data/full-site"   # not in git: a private copy of the full site (Home, Compare, Contracts, Standings, Teams), rebuilt every night
 
-build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL, PF = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL, PF = NULL, EL = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -44,6 +44,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
     if (!is.null(PF)) { pf <- PF[id == r$id]; if (nrow(pf)) out$st <- as.list(pf[, -"id"])
       pc <- attr(PF, "pc")[id == r$id]; if (nrow(pc) && any(!is.na(pc[, -"id"]))) out$pc <- as.list(pc[, -"id"]) }   # season stats (R/18_profile.R)
+    if (!is.null(EL)) { el <- EL[id == r$id]; if (nrow(el)) out$el <- lapply(setNames(names(ELEMENTS), names(ELEMENTS)), function(k) r1(unlist(el[, paste0(k, "_", ELEMENTS[[k]]), with = FALSE], use.names = FALSE))) }   # R/22_elements.R
     if (!is.null(CV)) { kc <- CV[id == r$id]
       if (nrow(kc)) {
         out$yr <- if (isTRUE(kc$exp <= 1)) 1L else if (isTRUE(kc$exp == 2)) 2L else NULL
@@ -82,7 +83,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
   dir.create(FULL_SITE, showWarnings = FALSE, recursive = TRUE)
   writeLines(to_js(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent)), file.path(FULL_SITE, "data.js"))
   # the public site only gets what its pages show
-  show <- c("id", "name", "tm", "pt", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st", "pc")
+  show <- c("id", "name", "tm", "pt", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st", "pc", "el")
   slim <- lapply(players, function(p) p[intersect(show, names(p))])
   writeLines(to_js(list(meta = meta[setdiff(names(meta), c("contract", "values", "swing", "home"))], players = slim,
                         teams = lapply(teams, function(t) t[c("tm", "city", "name", "conf", "color")]))), file.path(site, "data.js"))
