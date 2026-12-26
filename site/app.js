@@ -326,11 +326,11 @@
   // moving = 1 when a filter or sort changed the list the visitor is looking at
   function fillPlayers(moving) { if (moving) L.need = inView(); if (moving) glide(rowsNow, drawPlayers); else drawPlayers(); }
   function drawPlayers() {
-    const list = pool().filter(p => p.poss >= least() && (L.team === "ALL" || p.tm === L.team) && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos)));
+    const all = pool().filter(p => p.poss >= least() && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos))), list = L.team === "ALL" ? all : all.filter(p => p.tm === L.team);
     const by = (k, dir) => (a, b) => { const x = lv(a, k), y = lv(b, k);
       if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
-    // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
-    const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p, i + 1]));
+    // ranks are set before the team and name filters, so picking a team or searching never renumbers anyone; sorting by name or team keeps the NPV rank
+    const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(all.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p, i + 1]));
     const found = named(L.find), rows = list.filter(p => !L.find || found(p.name)).sort(by(L.sort, L.dir));
     const dg = L.mode === "game" ? 2 : 1;
     // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
