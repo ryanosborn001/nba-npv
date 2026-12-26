@@ -169,7 +169,7 @@
   }
 
   // ---------------- players
-  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0 }), LISTS = { players: fresh(), peak: fresh() };
+  const fresh = () => ({ sort: "npv", dir: -1, mode: "rate", team: "ALL", yr: [], pos: [], find: "", when: 0, multi: false }), LISTS = { players: fresh(), peak: fresh() };
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
@@ -181,18 +181,20 @@
     return past.get(id) || [];
   }
   const best = xs => xs.filter(x => x.poss >= PEAK_POSS).reduce((a, x) => !a || x.npv > a.npv ? x : a, null);
-  const peaks = {};   // 0: everyone's best finished season; otherwise everyone in that season
+  const peaks = {};   // "best": each player's best finished season; "multi": every finished season; or one year
   function pool() {
     if (!peak()) return D.players;
-    if (!peaks[L.when]) { pastOf(""); const out = peaks[L.when] = [];
-      past.forEach((xs, id) => { const x = L.when ? xs.find(a => a.y === L.when) : best(xs), b = byId[id], q = NPVPAST.players[id]; if (x) out.push({ ...x, name: b ? b.name : q[0], pos: b && b.pos || q[1] }); }); }
-    return peaks[L.when];
+    const k = L.when || (L.multi ? "multi" : "best");
+    if (!peaks[k]) { pastOf(""); const out = peaks[k] = [];
+      past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id], x = best(xs);
+        (L.when ? xs.filter(a => a.y === L.when) : L.multi ? xs : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] })); }); }
+    return peaks[k];
   }
   const least = () => !peak() ? MIN_POSS : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
   const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
-  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${L.when === FIRST ? ", which is less certain as it’s the first one tracked" : ""}.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
+  const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() ? (L.when ? ` The ${yrs(L.when)} season${L.when === FIRST ? ", which is less certain as it’s the first one tracked" : ""}.` : L.multi ? ` Every finished season since ${yrs(FIRST)}, so a player can appear more than once.` : ` Every player’s best finished season since ${yrs(FIRST)}.`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
     [2, "Sophomores", `<path fill-rule="evenodd" d="M8.7 1.8 11.3 3.4C16.4 3.9 19.3 7.7 19.3 12.9c0 1.900-.3 3.500-.8 4.900H7.300c.1-3.500 4.500-4.600 4.700-7.700-1.200 1.100-2.700 1.400-4 1.700L6.300 13.900 3.900 12.500C3.900 10.300 5.500 8.500 6.500 6.600 7 5.600 7.500 4.900 8.400 4.300zM10.200 6.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/><path d="M4 19.2h16V22H4z"/>`]];
@@ -232,11 +234,12 @@
   function renderList() {
     app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head"><h1>${peak() ? "Peak" : "Players"}</h1><span class="count" id="pcount"></span></div>
       <p class="lede">${lede()}</p>
-      ${peak() ? `<div class="seasons" role="group" aria-label="Season"><button type="button" data-when="0">Best season</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" data-when="${y}">${yrs(y)}</button>`).join("")}</div>` : ""}
+      ${peak() ? `<div class="seasons" role="group" aria-label="Season"><button type="button" data-when="0">All seasons</button>${Array.from({ length: NOW - FIRST }, (_, i) => NOW - 1 - i).map(y => `<button type="button" data-when="${y}">${yrs(y)}</button>`).join("")}</div>` : ""}
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
         ${peak() ? "" : `<div class="yrs" role="group" aria-label="Experience (pick either or both)">${YRS.map(([k, l, i]) => `<button type="button" class="yr" data-yr="${k}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${i}</svg></button>`).join("")}</div>`}
+        ${peak() ? `<div class="seg" id="pmulti" role="group" aria-label="Seasons per player"${L.when ? " hidden" : ""}><button type="button" data-multi="">Best per player</button><button type="button" data-multi="1">Multiple seasons</button></div>` : ""}
         <div class="dds">${gridTeam()}
         ${dd("view", "", [["rate", "Per 100 possessions"], ["game", "Per game"]], L.mode, "right")}</div>
       </div>
@@ -244,8 +247,11 @@
     DDH.view = v => { L.mode = v; setDD("view", v); const l = app.querySelector(".lede"); l.textContent = lede(); move(l, [{ opacity: .2 }, { opacity: 1 }], 320); fillPlayers(1);
       app.querySelectorAll("#pbody tr:nth-child(-n+20) .num:not(.faint)").forEach(c => move(c, [{ opacity: 0 }, { opacity: 1 }], 320)); };
     const whenBtns = [...app.querySelectorAll("[data-when]")], paintWhen = () => whenBtns.forEach(b => { const on = +b.dataset.when === L.when, row = b.parentNode; b.setAttribute("aria-pressed", on); if (on) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; });
-    whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
+    whenBtns.forEach(b => b.onclick = () => { L.when = +b.dataset.when; if (L.when && L.sort === "y") { L.sort = "npv"; L.dir = -1; } paintWhen(); document.getElementById("pmulti").hidden = !!L.when; app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
     paintWhen();
+    const multiBtns = [...app.querySelectorAll("[data-multi]")], paintMulti = () => multiBtns.forEach(b => b.setAttribute("aria-pressed", !!b.dataset.multi === L.multi));
+    multiBtns.forEach(b => b.onclick = () => { L.multi = !!b.dataset.multi; paintMulti(); app.querySelector(".lede").textContent = lede(); fillPlayers(1); });
+    paintMulti();
     // any mix of positions; none picked (or all three) is "All"
     const posBtns = [...app.querySelectorAll("[data-pos]")], paintPos = () => posBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.pos ? L.pos.includes(b.dataset.pos) : !L.pos.length));
     posBtns.forEach(b => b.onclick = () => { const k = b.dataset.pos;
@@ -263,7 +269,7 @@
   // how many rows are needed to fill the screen where the visitor is now
   const inView = () => { const b = document.getElementById("pbody"); if (!b || window.scrollY < 200) return 0; const q = b.getBoundingClientRect(); return Math.ceil((window.innerHeight - q.top) / (q.height / b.rows.length)) + 20; };
   window.addEventListener("scroll", () => { const b = document.getElementById("pbody"); if (b && L.more) while (b.getBoundingClientRect().bottom < window.innerHeight * 4 && L.more(40)); }, { passive: true });
-  const rowsNow = () => new Map([...document.querySelectorAll("#pbody tr[data-id]")].map(x => [x.dataset.id, x]));
+  const rowsNow = () => new Map([...document.querySelectorAll("#pbody tr[data-id]")].map(x => [x.dataset.key, x]));
   // moving = 1 when a filter or sort changed the list the visitor is looking at
   function fillPlayers(moving) { if (moving) L.need = inView(); if (moving) glide(rowsNow, drawPlayers); else drawPlayers(); }
   function drawPlayers() {
@@ -271,7 +277,7 @@
     const by = (k, dir) => (a, b) => { const x = lv(a, k), y = lv(b, k);
       if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
     // ranks are set before the name search, so searching never renumbers anyone; sorting by name or team keeps the NPV rank
-    const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p.id, i + 1]));
+    const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(list.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p, i + 1]));
     const rows = list.filter(p => !L.find || fold(p.name).includes(fold(L.find))).sort(by(L.sort, L.dir));
     const dg = L.mode === "game" ? 2 : 1;
     // on a phone the NPV columns come first, so nobody has to scroll sideways to see them
@@ -286,7 +292,7 @@
       return `<th class="sortable${r}${sc} c-${k}" data-sort="${k}"${aria}><span class="thl">${tl(l, t && tip)}<span class="arrow${L.dir < 0 ? "" : " up"}"></span></span></th>`;
     }).join("")}</tr>`;
     const CELL = {
-      rank: p => `<td class="r num faint c-rank">${rankOf.get(p.id)}</td>`,
+      rank: p => `<td class="r num faint c-rank">${rankOf.get(p)}</td>`,
       name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${esc(teamName(p.tm))}</small></span></span></td>`,
       y: p => `<td class="c-y num">${p.when}</td>`,
       tm: p => `<td class="c-tm">${peak() ? `<span class="tmtag">${p.tm}</span>` : `<a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a>`}</td>`,
@@ -294,17 +300,17 @@
       npv: p => `<td class="r num signed c-npv ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td>` };
     ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
     ["off", "def"].forEach(k => { CELL[k] = p => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
-    const pbody = document.getElementById("pbody"), rowsOf = (a, b) => rows.slice(a, b).map((p, n) => `<tr data-id="${p.id}">${cols.map(([k]) => CELL[k](p, a + n)).join("")}</tr>`).join("");
+    const pbody = document.getElementById("pbody"), rowsOf = (a, b) => rows.slice(a, b).map((p, n) => `<tr data-id="${p.id}" data-key="${p.id}-${p.y || ""}">${cols.map(([k]) => CELL[k](p, a + n)).join("")}</tr>`).join("");
     let drawn = Math.max(40, L.need || 0); L.need = 0;
     L.more = n => { if (drawn >= rows.length || !pbody.isConnected) return false; pbody.insertAdjacentHTML("beforeend", rowsOf(drawn, drawn + n)); drawn += n; return drawn < rows.length; };
     clearTimeout(L.fill); L.fill = setTimeout(function rest() { idle(() => { if (L.more(60)) L.fill = setTimeout(rest, 30); }); }, 600);
     const pen = L.pen || (L.pen = document.createElement("canvas").getContext("2d")); pen.font = "500 16px " + getComputedStyle(document.body).fontFamily; const wide = new Map(), long = f => rows.reduce((m, p) => { const s = f(p); let n = wide.get(s); if (n === undefined) wide.set(s, n = pen.measureText(s).width); return n > m[0] ? [n, p] : m; }, [0, rows[0]])[1], bare = h => h.replace(/<[^>]*>/g, "");
-    document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(p => teamName(p.tm))] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p.id) > rankOf.get(a.id) ? p : a)] : [long(p => bare(f(p, 0)))];
+    document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(p => teamName(p.tm))] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p) > rankOf.get(a) ? p : a)] : [long(p => bare(f(p, 0)))];
       return f(ps[0], 0).replace(/>/, `><div>${ps[1] ? f(ps[1], 0).replace(/^<td[^>]*>|<\/td>$/g, "") : ""}`).replace(/<\/td>$/, "</div></td>"); }).join("")}</tr>` : "";
     pbody.innerHTML = rowsOf(0, drawn) ||
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows ${peak() ? "seasons" : "players"} with ${least().toLocaleString()}+ possessions${peak() ? "" : "; use the search at the top of the page to find anyone else"}.</td></tr>`;
-    const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : ["player", "players"];
-    document.getElementById("pcount").textContent = `${rows.length} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
+    const who = L.yr.length === 1 ? (L.yr[0] === 1 ? ["rookie", "rookies"] : ["sophomore", "sophomores"]) : L.yr.length ? ["rookie or sophomore", "rookies and sophomores"] : peak() && !L.when && L.multi ? ["season", "seasons"] : ["player", "players"];
+    document.getElementById("pcount").textContent = `${rows.length.toLocaleString()} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
     document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     // pointing at a player fetches his profile photo
     document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { want(hs(tr.dataset.id)); if (!thrifty() && byId[tr.dataset.id]) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
@@ -347,10 +353,9 @@
     t.map((x, i) => [x - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
     return left ? xs : out.map(x => x / 10);
   }
-  const madeOf = (p, k, l) => { const v = tidy(p.el[k], p[k]);
+  const madeOf = (p, k) => { const v = tidy(p.el[k], p[k]);
     return `<div class="made-h"><span>Made up of</span><span>percentile</span></div><ul>${MADE[k].map((name, i) => { const q = elPct(p, k, i);
-      return `<li><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>
-      <p>Found the same way as ${l}: his team’s results with him on court, adjusted for teammates and opponents, starting from his own stats. The pieces add up to ${sg(p[k])}.</p>`; };
+      return `<li><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>`; };
   // his NPV season by season
   function history(rows) {
     const top = Math.max(6, ...rows.map(x => Math.abs(x.npv))), c = v => `<td class="r num hx ${cls(v)}">${sg(v)}</td>`;
@@ -409,7 +414,7 @@
     app.querySelectorAll("[data-made]").forEach(b => b.onclick = () => {
       const k = b.dataset.made, box = document.getElementById(b.getAttribute("aria-controls")), on = b.getAttribute("aria-expanded") !== "true";
       b.parentNode.querySelectorAll("[data-made]").forEach(x => x.setAttribute("aria-expanded", x === b && on)); box.hidden = !on;
-      if (on) { box.innerHTML = madeOf(p, k, b.querySelector(".tl").textContent); move(box, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 320); } });
+      if (on) { box.innerHTML = madeOf(p, k); move(box, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 320); } });
     const hist = () => { const el = here() && document.getElementById("hist"); if (!el) return;
       const xs = [...pastOf(id), ...(p.poss ? [{ ...p, y: NOW, when: yrs(NOW), tm: p.pt || p.tm }] : [])]; el.innerHTML = history(xs); el.closest(".sec").querySelector(".sec-h p").textContent = histNote(xs); };
     if (window.NPVPAST) hist(); else seasonsLoad().then(hist, () => { const el = here() && document.getElementById("hist"); if (el) el.innerHTML = `<p class="muted">Couldn't load past seasons. Refresh to try again.</p>`; });

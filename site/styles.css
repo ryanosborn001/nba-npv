@@ -688,9 +688,8 @@ span.tmtag:hover { color: var(--ink-2); }
 .h-f button[aria-expanded="true"] .k { color: var(--ink); }
 .h-f button .tl { cursor: pointer; }
 .made { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
-.made p { margin: 0; font-size: 13.5px; }
 .made-h { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); }
-.made ul { list-style: none; margin: 10px 0 16px; padding: 0; }
+.made ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .made li { display: flex; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); }
 .made li b { flex: 1; font-weight: 500; }
 .made li span { font-variant-numeric: tabular-nums; font-weight: 500; }
@@ -720,3 +719,4 @@ span.tmtag:hover { color: var(--ink-2); }
 @media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
 @media (max-width: 760px) { .seasons { margin-top: 0; } }
 @media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }
+.seg[hidden] { display: none; }
