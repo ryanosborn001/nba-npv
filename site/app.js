@@ -528,8 +528,8 @@
   const ooList = (tm, Y) => span(Y.y0, Y.y1).filter(y => played(tm, y)).map(y => ({ y, tm, data: y === NOW ? ONOFF : ONOFFP[y] }));
   // one player's on and off totals for every season and team; this season is added here
   const ooMine = {}, ooCareer = id => ooMine[id] || (ooMine[id] = Promise.all([ooScript("onoff_calc.js"), ooScript("onoff_past/league.js"), seasonsLoad(), pastSome(id).then(k => k ? ooScript(`onoff_past/p/${id}.js`) : 0), byId[id] ? ooLoad(byId[id].pt || byId[id].tm) : 0]).then(() => {
-    const p = byId[id], tm = p && (p.pt || p.tm), now = p && ONOFF.teams[tm] && ONOFF_CALC.roster(tm).some(x => x.id === id) ? [ONOFF_CALC.entry(tm, id, ONOFF, NOW)] : [];
-    if (now.length) ONOFFL[NOW] = ONOFF_CALC.leagueOf(ONOFF);
+    const p = byId[id], tm = p && (p.pt || p.tm), now = p && ONOFF.teams[tm] && ONOFF_CALC.roster(tm).some(x => x.id === id) ? [ONOFF_CALC.entry(tm, id, ONOFF, NOW)].filter(Boolean) : [];
+    if (now.length) ONOFFL.s[NOW] = ONOFF_CALC.leagueOf(ONOFF);
     return [...((window.ONOFFC || {})[id] || []), ...now].sort((a, b) => a.y - b.y); }).catch(e => { delete ooMine[id]; throw e; }));
   const pastSome = id => seasonsLoad().then(() => pastOf(id).length);
   // fetch a team before it's opened: its numbers, and with photos = true its headshots too
@@ -602,15 +602,15 @@
       if (!a) { app.innerHTML = `<div id="oo" class="pg pg-oo pick"><div class="side">${top(0)}</div><div class="main">${grid}</div></div>`; wire(); ooWire(Y, go); return; }
       const table = () => {
       const R = one ? ONOFF_CALC.career(mine.filter(x => x.y >= Y.y0 && x.y <= Y.y1), ONOFFL, ooOpts()) : ONOFF_CALC.range(list, sel.map(p => p.id), ooOpts()); if (!R || !R.games.together) return [`<p class="stub">${b ? "They weren't on the team together" : "He didn't play"} in ${ooSpan(Y)}. Try other seasons.</p>`, ""];
-      const Q = R.states, st = b ? { both: Q["11"], onlyA: Q["10"], onlyB: Q["01"], neither: Q["00"] } : { on: R.states["1"], off: R.states["0"] }, lg = R.league.rtg;
+      const Q = R.states, st = b ? { both: Q["11"], onlyA: Q["10"], onlyB: Q["01"], neither: Q["00"] } : { on: R.states["1"], off: R.states["0"] };
       const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" style="--team:${color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
       const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
         const s = st[k], none = s.net == null, small = Math.min(s.possO, s.possD) < OO_SMALL, tag = small ? (s.min ? "small sample" : "no minutes yet") : "";
         return `<tr class="${small ? "small" : ""}"><td class="l"><div class="oo-pair">${face(a, x)}${b ? face(b, y) : ""}</div></td>${cell(Math.round(s.min).toLocaleString(), "", null, none ? "" : "3P%:")
-          + cell(none ? "–" : s.ortg.toFixed(1), "", none ? null : s.ortg - lg, none ? "" : p1(s.team.fg3))
-          + cell(none ? "–" : s.drtg.toFixed(1), "", none ? null : lg - s.drtg, none ? "" : p1(s.opp.fg3)) + cell(sg(s.net), cls(s.net), null, tag, "net")
+          + cell(none ? "–" : s.ortg.toFixed(1), "", none ? null : s.ortg - s.lgO, none ? "" : p1(s.team.fg3))
+          + cell(none ? "–" : s.drtg.toFixed(1), "", none ? null : s.lgD - s.drtg, none ? "" : p1(s.opp.fg3)) + cell(sg(s.net), cls(s.net), null, tag, "net")
           + OO_F.map(([f, n]) => `<td class="f" data-l="${n}"><b class="${cls(s[f])}">${sg(s[f])}</b></td>`).join("")}</tr>`; }).join("");
       // bottom line: the first row minus the last. Defence is flipped so plus is good, so offence + defence = net, and so do the four factors
       const [hi, lo] = b ? [st.both, st.neither] : [st.on, st.off], gap = f => hi.net == null || lo.net == null ? null : f(hi) - f(lo);

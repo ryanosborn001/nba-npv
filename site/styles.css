@@ -713,3 +713,5 @@ span.tmtag:hover { color: var(--ink-2); }
 .oo-more a[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 :root .pg-teams .oo-head .ttl h1 { margin: 0; }
 @media (max-width: 760px) { .oo-when { position: relative; font-size: 19px; } }
+:root .oo-when + .oo-note { margin: 8px 0 0; }
+.oo-more a { text-decoration: none; }
