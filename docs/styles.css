@@ -676,3 +676,47 @@ path.h1 { fill: var(--h1); } path.h2 { fill: var(--h2); } path.h3 { fill: var(--
 .oo-sw[aria-checked="true"] i::after { transform: translateX(14px); }
 @media (max-width: 640px) { .oo-bar { gap: 4px 16px; } .oo-sws { gap: 0 10px; } .oo-sw { min-height: 40px; gap: 6px; font-size: 12px; } .oo-sw i { width: 28px; } .oo-sw[aria-checked="true"] i::after { transform: translateX(10px); } }
 @media (prefers-reduced-motion: reduce) { .oo-sw, .oo-sw i, .oo-sw i::after { transition: none; } }
+
+/* Peak, NPV history and what each factor is made of */
+.c-y { white-space: nowrap; color: var(--ink-2); }
+span.tmtag:hover { color: var(--ink-2); }
+.h-f button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.h-f button .k { display: flex; align-items: center; gap: 7px; }
+.h-f button .k svg { flex: none; color: var(--ink-3); transition: transform .3s var(--e); }
+.h-f button:hover .k svg, .h-f button[aria-expanded="true"] .k svg { color: var(--ink); }
+.h-f button[aria-expanded="true"] .k svg { transform: rotate(180deg); }
+.h-f button[aria-expanded="true"] .k { color: var(--ink); }
+.h-f button .tl { cursor: pointer; }
+.made { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.made-h { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-3); }
+.made ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.made li { display: flex; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); }
+.made li b { flex: 1; font-weight: 500; }
+.made li span { font-variant-numeric: tabular-nums; font-weight: 500; }
+.made li .pc { width: 52px; text-align: right; font-size: 14px; color: var(--ink-3); }
+.made li .pos { color: var(--pos); }
+.made li .neg { color: var(--neg); }
+.seasons { display: flex; gap: 24px; grid-column: 1 / -1; min-width: 0; margin: 24px 0 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.seasons::-webkit-scrollbar { display: none; }
+.seasons button { flex: none; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.seasons button:hover { color: var(--ink); }
+.seasons button:focus-visible { outline-offset: -2px; }
+.seasons button[aria-pressed="true"] { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
+.hist { width: 100%; }
+.hist th { position: static; background: transparent; }
+.hist th:first-child, .hist td:first-child { padding-left: 0; }
+.hist th:last-child, .hist td:last-child { padding-right: 0; }
+.hist tbody tr:hover td { background: transparent; }
+.hist .hn { font-size: 18px; font-weight: 500; }
+.hist .few td { opacity: .5; }
+.hist .hb { width: 26%; min-width: 90px; }
+.hist .hb div { position: relative; height: 22px; }
+.hist .hb div::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.hist .hb i { position: absolute; top: 50%; height: 10px; margin-top: -5px; }
+.hist .hb .up { left: 50%; background: var(--pos); border-radius: 0 3px 3px 0; }
+.hist .hb .dn { right: 50%; background: var(--neg); border-radius: 3px 0 0 3px; }
+#hist { min-height: 120px; }
+@media (max-width: 760px) { .hist .hx { display: none; } .hist .hb { width: 40%; } .hist td, .hist th { padding-left: 6px; padding-right: 6px; } .hist th:first-child, .hist td:first-child { padding-left: 16px; } .hist th:last-child, .hist td:last-child { padding-right: 16px; } }
+@media (max-width: 760px) { .seasons { margin-top: 0; } }
+@media (max-width: 420px) { :root .nav a { margin: 0 6px 0 4px; } }
+.seg[hidden] { display: none; }
