@@ -3,7 +3,7 @@
 # games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters", "21_shots", "22_elements"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters", "21_shots", "22_elements", "23_teams"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -50,7 +50,9 @@ PF <- tryCatch(player_profile(S$events, C, S$box, R), error = function(e) { warn
 EL <- tryCatch(factor_elements(C, S$events, R, N$credits), error = function(e) { log_msg("Factor pieces not updated: ", conditionMessage(e), level = "WARN"); NULL })
 # today's teams, for the site only: everything above uses the team each player actually played for
 RT <- tryCatch(current_teams(copy(R)), error = function(e) { warn_data(paste("Rosters not updated:", conditionMessage(e))); R })
-build_site(RT, N$credits, S$box, games, K, N$own, OC, WN, PF = PF, EL = EL)
+# the Teams tab; a failure hides it for the day
+TP <- tryCatch(team_page_data(C, S$events, R, S$box, games, WN), error = function(e) { warn_data(paste("Team pages not updated:", conditionMessage(e))); NULL })
+build_site(RT, N$credits, S$box, games, K, N$own, OC, WN, PF = PF, EL = EL, TP = TP)
 # a failure here leaves yesterday's On/Off files in place and never blocks the rest of the site
 tryCatch(build_onoff(S$chances, S$events, S$box), error = function(e) warn_data(paste("On/off data not updated:", conditionMessage(e))))
 # the same for the shot charts

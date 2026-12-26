@@ -4,7 +4,7 @@
 
 FULL_SITE <- "data/full-site"   # not in git: a private copy of the full site (Home, Compare, Contracts, Standings, Teams), rebuilt every night
 
-build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL, PF = NULL, EL = NULL) {
+build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL, WN = NULL, RC = NULL, PF = NULL, EL = NULL, TP = NULL) {
   site <- CFG$paths$site_dir
   dir.create(site, showWarnings = FALSE, recursive = TRUE)
   for (f in list.files("site")) file.copy(file.path("site", f), file.path(site, f), overwrite = TRUE)
@@ -84,9 +84,9 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
   writeLines(to_js(list(meta = meta, players = players, teams = teams, wins = wins_site_data(WN), recent = recent)), file.path(FULL_SITE, "data.js"))
   # the public site only gets what its pages show
   show <- c("id", "name", "tm", "pt", "g", "poss", "ppg", "oe", "op", "de", "dp", "npv", "pos", "yr", "sal", "val", "sur", "box", "st", "pc", "el")
-  slim <- lapply(players, function(p) p[intersect(show, names(p))])
+  slim <- lapply(players, function(p) c(p[intersect(show, names(p))], if (!is.null(TP$wins[[p$id]])) list(wa = TP$wins[[p$id]])))   # wins added: R/23_teams.R
   writeLines(to_js(list(meta = meta[setdiff(names(meta), c("contract", "values", "swing", "home"))], players = slim,
-                        teams = lapply(teams, function(t) t[c("tm", "city", "name", "conf", "color")]))), file.path(site, "data.js"))
+                        teams = lapply(teams, function(t) c(t[c("tm", "city", "name", "conf", "color")], TP$teams[[t$tm]])))), file.path(site, "data.js"))
   log_msg(sprintf("Dashboard: wrote %s/ (%d players, %d teams)", site, length(players), length(teams)))
 }
 

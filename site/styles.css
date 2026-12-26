@@ -775,3 +775,28 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
   :root table.oo tr td.f b { padding-bottom: 0 !important; font-size: 15px; } :root table.oo td.f::before { font-size: 12px; line-height: 15px; }
   :root .oo-face .n, :root .oo-players .n { font-size: 12px; } :root .oo-sw { font-size: 12px; }
 }
+/* Teams */
+.tms .tlogo { width: 42px; height: 42px; flex: none; } .tms .tlogo img { width: 100%; height: 100%; object-fit: contain; }
+.tms .tlogo .dk, [data-theme="dark"] .tms .tlogo .lt { display: none; } [data-theme="dark"] .tms .tlogo .dk { display: block; }
+@media (min-width: 1041px) { .tms .nmw small, .roster .nmw small { display: none; } }
+.crest { position: absolute; right: 56px; top: 50%; transform: translateY(-50%); width: min(30%, 330px); aspect-ratio: 1; border-radius: 28px; background: #f3f5f6; display: grid; place-items: center; }
+.crest .tlogo { width: 76%; height: 76%; } .crest img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tmx { width: 100%; border-collapse: collapse; table-layout: fixed; }
+:root .tmx :is(th, td) { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 16px 0; text-align: left; vertical-align: baseline; font-size: 17px; font-weight: 500; color: var(--ink); }
+:root .tmx thead :is(th, td) { font-size: 15px; color: var(--ink-2); padding-top: 0; } :root .tmx tbody tr:last-child > * { border-bottom: 0; }
+.tmx td > b { display: block; font-size: 40px; font-weight: 400; letter-spacing: -.03em; line-height: 1.1; } .tmx b.pos { color: var(--pos); } .tmx b.neg { color: var(--neg); }
+:root .tmx .rk { font-size: 16px; font-weight: 400; margin: 6px 0 0; color: var(--ink-2); } .tmx .rk b { font-size: 20px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.fours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; } :root .fours .mid { font-size: 34px; letter-spacing: -.03em; margin: 8px 0 4px; } :root .fours .rk { font-size: 16px; } :root .fours .rk b { font-size: 20px; font-weight: 500; }
+.figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; } .figs b { display: block; font-size: 40px; font-weight: 400; letter-spacing: -.03em; line-height: 1.1; } .figs .k { display: block; margin-top: 8px; font-size: 16px; } .figs small { display: block; margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+@media (max-width: 760px) {
+  .tms .tlogo { width: 34px; height: 34px; } .tms .tf { display: none; }
+  .crest { top: auto; bottom: 24px; right: 20px; transform: none; width: 96px; border-radius: 18px; }
+  .fours { grid-template-columns: 1fr 1fr; gap: 24px 20px; } .figs { grid-template-columns: 1fr; gap: 20px; } .tmx td > b { font-size: 34px; }
+}
+@media (max-width: 420px) { :root .nav a { font-size: 15px; margin: 0 4px 0 3px; } }
+:root .pg-tm .sub span:first-child::before { content: none; }
+:root .fours .rk b { color: var(--ink); }
+.crest .tlogo { position: relative; } .crest img { position: absolute; inset: 0; }   /* the small logo shows until the sharp one is ready */
+.pg-tm .sec > * { min-width: 0; }
+@media (max-width: 760px) { :root .pg-tm .sec { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 761px) { :root .pg-tms .players-table :is(td, th):last-child, :root .roster :is(td, th):last-child { padding-right: 12px; } }
