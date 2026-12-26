@@ -23,16 +23,17 @@
 
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
-  const move = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 120), easing: EASE }); };   // short on purpose: nothing waits for an animation
+  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 240), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
+  const settle = (els, step = 18, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 240, from + Math.min(i, 5) * step));
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
   function glide(find, draw) {
     const was = new Map(); if (!calm.matches) find().forEach((el, k) => { const b = el.getBoundingClientRect(); if (onScreen(b)) was.set(k, b); });
     draw(); if (calm.matches) return;
-    const go = [];
+    let n = 0; const go = [];
     find().forEach((el, k) => { const b = el.getBoundingClientRect(); if (onScreen(b)) go.push([el, was.get(k), b]); });      // measure everything first, then move
     go.forEach(([el, a, b]) => {
-      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 120); return; }
+      if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220, Math.min(n++, 10) * 8); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
       const m = move(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 460); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
@@ -139,11 +140,14 @@
   window.addEventListener("scroll", hideTip, { passive: true });
 
   // theme, top bar, menu
+  let recolour = null;
   document.getElementById("theme").onclick = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     const flip = () => { document.documentElement.dataset.theme = t; };
-    // all colours turn at once: every element's own colour fade is off while it happens (styles.css, data-recolour)
-    const root = document.documentElement; root.dataset.recolour = ""; flip(); requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.recolour));
+    // one fade of the whole page: every element's own colour transition is off while it runs (styles.css, data-recolour)
+    const root = document.documentElement, turn = recolour = {}, done = () => { if (recolour !== turn) return; delete root.dataset.recolour; if (root.dataset.vt === "theme") delete root.dataset.vt; };
+    root.dataset.recolour = "";
+    if (document.startViewTransition && !calm.matches) { root.dataset.vt = "theme"; const v = document.startViewTransition(flip); v.ready.catch(() => {}); v.finished.finally(done); } else { flip(); requestAnimationFrame(() => requestAnimationFrame(done)); }
     try { localStorage.setItem("npv-theme", t); } catch (e) { /* private browsing */ }
   };
 
@@ -625,14 +629,40 @@
   function ink() { const a = nav.querySelector('[aria-current="page"]'); line.style.opacity = a ? 1 : 0; if (a) line.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`; }
   window.addEventListener("resize", ink); if (document.fonts) document.fonts.ready.then(ink);
   // the tabs and the logo always start at the top, even when that page is already open
-  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo(0, 0); else toTop = true; }));
+  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak"].includes(a.dataset.route)); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
 
-  // pages swap straight away: no fades or slides between them, so a click answers at once
+  // moving between pages: the new page is put up at once, then eases in; the photo or logo that was clicked flies to its place on top of it
+  const shown = sel => { const el = [...document.querySelectorAll(sel)].find(x => { const b = x.getBoundingClientRect(); return onScreen(b) && b.bottom > 40; }); return el || null; };
   const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak"].includes(p) ? p : p === "about" ? p : "players", a, ids: [b, c].filter(Boolean) }; };
+  // where a player's photo, or a team's logo, sits on a page
+  const spot = (v, id, tm, landing) => tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[href="#/onoff/${tm}"] .tlogo img`))
+    : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av${landing ? "" : " img"}`) : v.p === "player" ? shown(".hero .shot")
+    : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
+  let at = location.hash, flight = null;
+  // el: a copy of the picture as it was; it moves from its old place (a) to the new one (b), matched by height so the face stays in proportion
+  function fly(el, a, land) {
+    const b = land.getBoundingClientRect(), k = a.height / b.height, box = document.createElement("div");
+    box.className = "flyer"; box.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`; box.append(el); document.body.append(box); land.style.opacity = 0;
+    const end = () => { if (flight !== end) return; flight = null; land.style.opacity = ""; box.remove(); }; flight = end;
+    const m = move(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], 240);
+    if (m) { m.onfinish = m.oncancel = end; setTimeout(end, 400); } else end();
+  }
   function travel() {
+    if (flight) flight();
     ooTake();
+    const A = cut(at), B = cut(location.hash); at = location.hash;
     if (lastPage) spots.set(lastPage, window.scrollY); if (["players", "peak"].includes(lastPage)) L.need = inView();
-    return route();
+    if (calm.matches || document.hidden) return route();
+    const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : "";
+    const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
+    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = img && el.getBoundingClientRect(), pic = img && img.cloneNode();
+    if (pic) { ["id", "class", "loading", "onload", "onerror", "style"].forEach(x => pic.removeAttribute(x)); pic.decoding = "sync"; }
+    const here = at, was = app.firstElementChild, landed = () => { const land = pic && spot(B, id, tm, 1); if (land) fly(pic, a, land); };
+    const arrive = () => { if (at !== here) return; settle(B.p === "player" ? app.querySelectorAll(".hero .who, .hero .tot, .main > .sec") : [app.firstElementChild].filter(Boolean)); landed(); };
+    let w;
+    if (same) { glide(() => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), () => { w = route(); }); landed(); }
+    else { w = route(); if (w && w.then && app.firstElementChild === was) w.then(arrive, () => {}); else arrive(); }   // some pages arrive a moment later
+    return w;
   }
   // old addresses still work: a team page opens that team's On/Off, everything else that was removed opens Players
   function route() {
@@ -658,7 +688,7 @@
   }
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
   window.addEventListener("hashchange", travel);
-  ooTake(); route();
+  ooTake(); at = location.hash; route();
 
   // once the first page is up, get everything else ready in the background: the list's photos, team logos, then On/Off
   function warm() {

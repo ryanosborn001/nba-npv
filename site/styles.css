@@ -523,47 +523,53 @@ main { padding-top: 0; padding-bottom: 96px; }
 
 /* ---------- motion ---------- */
 /* one curve everywhere: quick to answer, long soft landing */
-.topbar { transition: transform .12s var(--e), background-color .12s var(--ease); }
+.topbar { transition: transform .2s var(--e), background-color .2s var(--ease); }
 .bar-up .topbar { transform: translateY(-100%); }
-@media (min-width: 961px) { :root .players-table th { transition: top .12s var(--e), color .12s; } :root.bar-up .players-table th { top: 0; } }
+@media (min-width: 961px) { :root .players-table th { transition: top .2s var(--e), color .2s; } :root.bar-up .players-table th { top: 0; } }
 .nav { position: relative; }
 :root .nav a[aria-current="page"] { border-color: transparent; }
-.nav a { transition: color .12s; }
-.nav-ink { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: var(--ink); transform-origin: 0 0; opacity: 0; transition: transform .12s var(--e), opacity .12s; pointer-events: none; }
+.nav a { transition: color .2s; }
+.nav-ink { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: var(--ink); transform-origin: 0 0; opacity: 0; transition: transform .2s var(--e), opacity .2s; pointer-events: none; }
 /* buttons give a little under the finger */
-.btn, .iconbtn, .yr, .dd-btn, .seg button, .oo-players .pic { transition: transform .12s var(--e), background-color .12s, color .12s, border-color .12s, opacity .12s, box-shadow .12s var(--e); }
+.btn, .iconbtn, .yr, .dd-btn, .seg button, .oo-players .pic { transition: transform .2s var(--e), background-color .2s, color .2s, border-color .2s, opacity .2s, box-shadow .2s var(--e); }
 .btn:active, .dd-btn:active { transform: scale(.97); }
 .iconbtn:active, .yr:active { transform: scale(.9); }
 .oo-players button:active .pic { transform: scale(.94); }
 .btn:active, .iconbtn:active, .yr:active, .dd-btn:active, .oo-players button:active .pic { transition-duration: .1s; }
-.oo-players .pic img { transition: transform .12s var(--e); }
-.iconbtn svg { transition: transform .12s var(--e); }
+.oo-players .pic img { transition: transform .2s var(--e); }
+.iconbtn svg { transition: transform .2s var(--e); }
 @media (hover: hover) {
   .oo-players button:hover .pic img { transform: scale(1.24) translateY(7%); }
   #theme:hover svg { transform: rotate(28deg); }
   /* point at a team and the rest step back */
-  .oo-teams a { transition: opacity .12s var(--e); }
+  .oo-teams a { transition: opacity .2s var(--e); }
   .oo-teams:hover a:not(:hover) { opacity: .42; }
-  .oo-teams .tlogo img { transition: transform .12s var(--e); }
+  .oo-teams .tlogo img { transition: transform .2s var(--e); }
   .oo-teams a:hover .tlogo img { transform: scale(1.08); }
 }
-.players-table td, .players-table tbody tr:hover td { transition: background-color .12s; }
+.players-table td, .players-table tbody tr:hover td { transition: background-color .2s; }
 tr.gliding { position: relative; }
 tr.gliding td { background: var(--bg) !important; }
 .oo-teams a.gliding { position: relative; }
 /* menus and search open from where they belong and leave faster than they came */
-.dd-menu { transform: translateY(-8px) scale(.97); transition: opacity .12s, transform .12s var(--e), visibility .12s; }
-.dd.open .dd-menu { transition: opacity .12s, transform .12s var(--e), visibility 0s; }
-.dd-menu button { transition: background-color .12s; }
-.dd-menu button .ck { transition: opacity .12s; }
-.dd-btn svg { transition: transform .12s var(--e); }
-.palette { transition: opacity .12s, visibility .12s; }
-.palette-box { transform: translateY(-14px) scale(.975); transition: transform .12s var(--e); }
-.palette.open { transition-duration: .12s, 0s; }
-.palette.open .palette-box { transition-duration: .12s; }
-.opt-row { transition: background-color .12s; }
-/* light/dark: every colour turns at once */
+.dd-menu { transform: translateY(-8px) scale(.97); transition: opacity .14s, transform .18s var(--e), visibility .14s; }
+.dd.open .dd-menu { transition: opacity .2s, transform .2s var(--e), visibility 0s; }
+.dd-menu button { transition: background-color .15s; }
+.dd-menu button .ck { transition: opacity .2s; }
+.dd-btn svg { transition: transform .2s var(--e); }
+.palette { transition: opacity .18s, visibility .18s; }
+.palette-box { transform: translateY(-14px) scale(.975); transition: transform .2s var(--e); }
+.palette.open { transition-duration: .2s, 0s; }
+.palette.open .palette-box { transition-duration: .2s; }
+.opt-row { transition: background-color .15s; }
+/* the clicked photo or logo on its way to the next page */
+.flyer { position: fixed; z-index: 30; pointer-events: none; will-change: transform; display: grid; place-items: center; }
+.flyer img { width: 100%; height: 100%; object-fit: contain; }
+/* light/dark: the page fades as one picture, so nothing changes colour early or late */
 :root[data-recolour], :root[data-recolour] *, :root[data-recolour] *::before, :root[data-recolour] *::after { transition: none !important; }
+[data-vt="theme"]::view-transition-old(root) { animation: none; }
+[data-vt="theme"]::view-transition-new(root) { animation: vt-fade-in .2s linear both; }
+@keyframes vt-fade-in { from { opacity: 0; } }
 /* less movement for anyone who has asked for it: plain short fades only */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-property: opacity, color, background-color, border-color, visibility !important; transition-duration: .15s !important; transition: opacity .15s, color .15s, background-color .15s, border-color .15s, visibility .15s !important; }
