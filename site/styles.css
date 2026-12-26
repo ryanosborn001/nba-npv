@@ -392,7 +392,7 @@ main { padding-top: 0; padding-bottom: 96px; }
 :root .pcell { gap: 16px; }
 :root td a.plink { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 :root .players-table td.c-npv { font-size: 20px; font-weight: 500; }
-:root .players-table tr .av img { transition: transform .5s var(--e); }
+:root .players-table tr .av img { transition: transform .2s var(--e); }
 :root .players-table tr:hover .av img { transform: scale(1.32) translateY(6%); }
 :root .input, :root .dd-btn, :root .seg, :root .yr { border-radius: 8px; background: transparent; }
 :root .seg button { background: transparent; }
@@ -523,44 +523,44 @@ main { padding-top: 0; padding-bottom: 96px; }
 
 /* ---------- motion ---------- */
 /* one curve everywhere: quick to answer, long soft landing */
-.topbar { transition: transform .2s var(--e), background-color .2s var(--ease); }
+.topbar { transition: transform .14s var(--e), background-color .14s var(--ease); }
 .bar-up .topbar { transform: translateY(-100%); }
-@media (min-width: 961px) { :root .players-table th { transition: top .2s var(--e), color .2s; } :root.bar-up .players-table th { top: 0; } }
+@media (min-width: 961px) { :root .players-table th { transition: top .14s var(--e), color .14s; } :root.bar-up .players-table th { top: 0; } }
 .nav { position: relative; }
 :root .nav a[aria-current="page"] { border-color: transparent; }
-.nav a { transition: color .2s; }
-.nav-ink { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: var(--ink); transform-origin: 0 0; opacity: 0; transition: transform .32s cubic-bezier(.45, 0, .15, 1), opacity .2s; pointer-events: none; }
+.nav a { transition: color .14s; }
+.nav-ink { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; background: var(--ink); transform-origin: 0 0; opacity: 0; transition: transform .2s cubic-bezier(.35, 0, .1, 1), opacity .14s; pointer-events: none; }
 /* buttons give a little under the finger */
-.btn, .iconbtn, .yr, .dd-btn, .seg button, .oo-players .pic { transition: transform .2s var(--e), background-color .2s, color .2s, border-color .2s, opacity .2s, box-shadow .2s var(--e); }
+.btn, .iconbtn, .yr, .dd-btn, .seg button, .oo-players .pic { transition: transform .14s var(--e), background-color .14s, color .14s, border-color .14s, opacity .14s, box-shadow .14s var(--e); }
 .btn:active, .dd-btn:active { transform: scale(.97); }
 .iconbtn:active, .yr:active { transform: scale(.9); }
 .oo-players button:active .pic { transform: scale(.94); }
 .btn:active, .iconbtn:active, .yr:active, .dd-btn:active, .oo-players button:active .pic { transition-duration: .1s; }
-.oo-players .pic img { transition: transform .2s var(--e); }
-.iconbtn svg { transition: transform .2s var(--e); }
+.oo-players .pic img { transition: transform .14s var(--e); }
+.iconbtn svg { transition: transform .14s var(--e); }
 @media (hover: hover) {
   .oo-players button:hover .pic img { transform: scale(1.24) translateY(7%); }
   #theme:hover svg { transform: rotate(28deg); }
   /* point at a team and the rest step back */
-  .oo-teams a { transition: opacity .2s var(--e); }
+  .oo-teams a { transition: opacity .14s var(--e); }
   .oo-teams:hover a:not(:hover) { opacity: .42; }
-  .oo-teams .tlogo img { transition: transform .2s var(--e); }
+  .oo-teams .tlogo img { transition: transform .14s var(--e); }
   .oo-teams a:hover .tlogo img { transform: scale(1.08); }
 }
-.players-table td, .players-table tbody tr:hover td { transition: background-color .2s; }
+.players-table td, .players-table tbody tr:hover td { transition: background-color .14s; }
 tr.gliding { position: relative; }
 tr.gliding td { background: var(--bg) !important; }
 .oo-teams a.gliding { position: relative; }
 /* menus and search open from where they belong and leave faster than they came */
-.dd-menu { transform: translateY(-8px) scale(.97); transition: opacity .14s, transform .18s var(--e), visibility .14s; }
-.dd.open .dd-menu { transition: opacity .2s, transform .2s var(--e), visibility 0s; }
+.dd-menu { transform: translateY(-8px) scale(.97); transition: opacity .14s, transform .12s var(--e), visibility .14s; }
+.dd.open .dd-menu { transition: opacity .14s, transform .14s var(--e), visibility 0s; }
 .dd-menu button { transition: background-color .15s; }
-.dd-menu button .ck { transition: opacity .2s; }
-.dd-btn svg { transition: transform .2s var(--e); }
-.palette { transition: opacity .18s, visibility .18s; }
-.palette-box { transform: translateY(-14px) scale(.975); transition: transform .2s var(--e); }
-.palette.open { transition-duration: .2s, 0s; }
-.palette.open .palette-box { transition-duration: .2s; }
+.dd-menu button .ck { transition: opacity .14s; }
+.dd-btn svg { transition: transform .14s var(--e); }
+.palette { transition: opacity .12s, visibility .12s; }
+.palette-box { transform: translateY(-14px) scale(.975); transition: transform .14s var(--e); }
+.palette.open { transition-duration: .14s, 0s; }
+.palette.open .palette-box { transition-duration: .14s; }
 .opt-row { transition: background-color .15s; }
 /* the clicked photo or logo on its way to the next page */
 .flyer { position: fixed; z-index: 30; pointer-events: none; will-change: transform; display: grid; place-items: center; }
@@ -718,7 +718,6 @@ span.tmtag:hover { color: var(--ink-2); }
 /* old team logos were drawn for white paper: a thin light edge keeps dark lettering readable at night */
 [data-theme="dark"] img.dk[src^="logos/"] { filter: drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff); }
 /* photos that aren't cut-outs melt into the banner instead of sitting on it as a box */
-.shot:has(img[src^="photos/"]) { -webkit-mask-image: linear-gradient(to right, transparent 2px, #000 42%), linear-gradient(to bottom, transparent, #000 20%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 2px, #000 42%), linear-gradient(to bottom, transparent, #000 20%); mask-composite: intersect; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 /* ranks: easy to read, but never bigger than the rating they belong to */
 .rk b { font-weight: 600; font-variant-numeric: proportional-nums; }
 :root .half .h-top .rk { font-size: 18px; line-height: 1.3; }
@@ -739,3 +738,45 @@ span.tmtag:hover { color: var(--ink-2); }
 .line b.pos { color: var(--pos); } .line b.neg { color: var(--neg); }
 html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scrollbar comes and goes */
 .ofyear .line { gap: 20px 28px; }
+/* players without a headshot: initials on the team's colour */
+.ini { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; color: #fff; font-weight: 600; line-height: 1; letter-spacing: .01em; }
+.av { position: relative; }
+.av .ini, .pic .ini, .in .ini { font-size: 15px; } .oo-players .ini { font-size: 24px; } .oo-face .ini { font-size: 18px; } :root .palette .av .ini { font-size: 12px; }
+.shot:has(> .ini) { width: 250px !important; aspect-ratio: 1 !important; right: 76px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; }
+.shot .ini { font-size: 104px; font-weight: 400; letter-spacing: -.03em; background-color: rgba(255, 255, 255, .14) !important; }
+/* a photo that would show another team's shirt: just the face */
+:root .crop:not(.shot) img, :root .players-table tr:hover .crop img, :root .oo-players button:hover .crop img { transform: scale(1.5) translateY(10%); }
+:root .crop.hi:not(.shot) img, :root .players-table tr:hover .crop.hi img, :root .oo-players button:hover .crop.hi img { transform: scale(1.5) translateY(17%); }
+.shot.crop { width: 290px !important; aspect-ratio: 1 !important; right: 64px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; background: rgba(255, 255, 255, .14); }
+.shot.crop img { transform: scale(1.5) translateY(10%); } .shot.crop.hi img { transform: scale(1.5) translateY(17%); }
+@media (max-width: 760px) {
+  .shot.crop, .shot:has(> .ini) { width: 132px !important; right: 20px !important; top: auto; bottom: 28px !important; transform: none; border-radius: 18px; }
+  .shot .ini { font-size: 54px; }
+}
+/* tablets and narrow windows: the team moves under the name, so every column fits */
+.ts { display: none; }
+@media (min-width: 761px) and (max-width: 1040px) {
+  .tf { display: none; } .ts { display: inline; }
+  :root .players-table :is(td, th) { padding-left: 4.5px; padding-right: 4.5px; }
+  .players-table :is(.c-tm, .c-y) { display: none; }
+  :root .players-table :is(td, th).c-npv { padding-right: 11px; }
+  .players-table .c-rank { width: 28px; }
+  :root .players-table .av { width: 38px; height: 38px; }
+  :root .pcell { gap: 10px; }
+  :root .players-table td a.plink { font-size: 16px; }
+  :root .players-table td { font-size: 15px; } :root .players-table td.c-npv { font-size: 18px; }
+  .nmw small { display: block; font-size: 12.5px; line-height: 1.3; color: var(--ink-2); }
+}
+/* On/Off: nothing smaller than 12px, 13px on a computer */
+:root table.oo th { font-size: 14px; } :root table.oo td b { font-size: 17px; line-height: 23px; }
+:root table.oo td small { font-size: 13.5px; line-height: 18px; min-height: 18px; } :root table.oo td small.tp { font-size: 13px; color: var(--ink-2); }
+:root table.oo tr:not(.diff) td.f b { padding-bottom: 36px; } :root table.oo tr.diff td.f b { padding-bottom: 0; }
+:root .oo-face .n { font-size: 13.5px; } :root .oo-players .n { font-size: 14px; } :root .oo-note { font-size: 14px; }
+:root .oo-sw, :root .oo-games, :root .oo-more a, :root .oo-pick > p { font-size: 14px; }
+@media (max-width: 720px) {
+  :root table.oo th { font-size: 13px; } :root table.oo td b { font-size: 15px; line-height: 20px; }
+  :root table.oo td small { font-size: 12.5px; line-height: 16px; min-height: 16px; } :root table.oo td small.tp { font-size: 12px; line-height: 15px; min-height: 15px; }
+  :root table.oo td.net small.tp { font-size: 12px; letter-spacing: -.03em; white-space: normal; }
+  :root table.oo tr td.f b { padding-bottom: 0 !important; font-size: 15px; } :root table.oo td.f::before { font-size: 12px; line-height: 15px; }
+  :root .oo-face .n, :root .oo-players .n { font-size: 12px; } :root .oo-sw { font-size: 12px; }
+}

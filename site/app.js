@@ -23,10 +23,10 @@
 
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
-  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 240), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
+  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 170), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
   // anything that travels across the screen: starts gently, slows gently, and lands exactly where the real thing sits
-  const GLIDE = "cubic-bezier(.45, 0, .15, 1)", travelTo = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, easing: GLIDE, fill: "backwards" }); };
-  const settle = (els, step = 18, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 240, from + Math.min(i, 5) * step));
+  const GLIDE = "cubic-bezier(.35, 0, .1, 1)", travelTo = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, easing: GLIDE, fill: "backwards" }); };
+  const settle = (els, step = 10, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 170, from + Math.min(i, 5) * step));
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
   function glide(find, draw) {
@@ -38,7 +38,7 @@
       if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220, Math.min(n++, 10) * 8); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
-      const m = travelTo(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 340); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
+      const m = travelTo(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 190); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
     });
   }
 
@@ -55,10 +55,24 @@
   const crest = (tm, v) => `https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/${v}/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[tm] || tm.toLowerCase()}.png&h=120&w=120`;
   // players ESPN has no headshot of: a 600 x 436 picture in site/, or the NBA's own
   const OWN = { "5106708": "photo-5106708.webp", "4997530": "https://cdn.nba.com/headshots/nba/latest/1040x760/1631215.png" };
-// older players: NPVPAST.photos has the NBA's number for him, or 1 for a free-to-use picture in photos/ (credits in photos/credits.html)
-  const own = (id, small) => { const q = OWN[id] || window.NPVPAST && NPVPAST.photos && NPVPAST.photos[id]; return !q ? "" : typeof q === "string" ? q : q === 1 ? `photos/${id}.webp` : `https://cdn.nba.com/headshots/nba/latest/${small ? "260x190" : "1040x760"}/${q}.png`; };
-  const hs = id => own(id) || `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
-  const hsm = (id, w) => own(id, 1) || `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}`;   // small copies load far faster
+  // older players: scripts/build_photos.py puts three lists in seasons.js. photos: the NBA's number, where ESPN has no headshot. bare: no headshot
+  // anywhere, so initials. dated: the NBA's headshots in one team's shirt, by season
+  const face0 = (id, w) => { const q = OWN[id] || window.NPVPAST && NPVPAST.photos[id]; return typeof q === "string" ? q : q ? `https://cdn.nba.com/headshots/nba/latest/${w ? "260x190" : "1040x760"}/${q}.png`
+    : w ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=${w}&h=${Math.round(w * .727)}` : `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`; };   // small copies load far faster
+  const NBAT = Object.fromEntries("ATL BOS CLE NOP CHI DAL DEN GSW HOU LAC LAL MIA MIL MIN BKN NYK ORL IND PHI PHX POR SAC SAS OKC TOR UTA MEM WAS DET CHA".split(" ").map((t, i) => [t, 1610612737 + i])), worn = {};
+  const dated = id => worn[id] || !window.NPVPAST ? worn[id] || [] : worn[id] = (([n, ...t]) => !n ? [] : t.flatMap(x => x.slice(3).split(",").flatMap(q => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => ({ n, tm: x.slice(0, 3), y: 2000 + a + i })); })))((NPVPAST.dated[id] || "").split(" "));
+  // the picture for a player in a season: [address, cropped to the face?]. In that team's shirt if there is one (the nearest season he wore it),
+  // otherwise his usual photo, cropped to the face when it would show another team's shirt. "" = no picture
+  const picks = {};
+  function pic(id, y, tm, w) {
+    if (!y || y === NOW || !window.NPVPAST) return [window.NPVPAST && NPVPAST.bare.includes(id) && !OWN[id] ? "" : face0(id, w), ""];
+    const k = id + y + tm; let x = picks[k];
+    if (!x) { const D = dated(id), near = xs => xs.reduce((a, b) => !a || Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a, null), old = once(tm, y), own = !old && near(D.filter(d => d.tm === tm)), xs = pastOf(id), bare = NPVPAST.bare.includes(id);
+      const last = byId[id] ? byId[id].tm : xs.length ? xs[xs.length - 1].tm : "";
+      x = picks[k] = own ? [own, ""] : bare ? (D.length ? [near(D), "crop hi"] : ["", ""]) : [0, tm === last && !old ? "" : NPVPAST.photos[id] ? "crop hi" : "crop"]; }
+    return [x[0] ? `https://cdn.nba.com/headshots/nba/${NBAT[x[0].tm]}/${x[0].y - 1}/${w ? "260x190" : "1040x760"}/${x[0].n}.png` : x[0] === "" ? "" : face0(id, w), x[1]];
+  }
+  const hs = (id, y, tm) => pic(id, y, tm)[0], hsm = (id, w, y, tm) => pic(id, y, tm, w)[0];
   // Photos and logos are fetched ahead of time and held here, so a page that needs one can show it in its first frame.
   // want(url) asks for one now; later(urls) lines them up in the background, a few at a time. small(id) is the list-size photo.
   const kept = new Map(), queue = []; let busy = 0;
@@ -72,11 +86,17 @@
   }
   const thrifty = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType || "")); };   // slow or metered: only fetch what's on screen
   const later = us => { if (!thrifty()) { queue.push(...us); pump(); } };
-  const small = id => hsm(id, 144);
-  const av = (p, lg, wait) => `<span class="av${lg ? " lg" : ""}"><img src="${small(p.id)}" alt="" decoding="sync"${wait ? ` loading="lazy"` : ""} onerror="this.remove()"></span>`;
+  const small = (id, y, tm) => hsm(id, 144, y, tm);
+  // no picture: his initials on his team's colour
+  const tint = (tm, y) => { const c = tm && teamOf[tm] ? (once(tm, y) || [])[5] || teamOf[tm].color : "#5b6b86"; return c === "#000000" ? "#2a3142" : c; };
+  const inits = n => n.replace(/ (jr\.?|sr\.?|i{2,3}|iv|v)$/i, "").split(/[ -]/).map(w => w[0]).filter((c, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase();
+  const ini = (n, tm, y) => `<b class="ini" style="background-color:${tint(tm, y)}" aria-hidden="true">${esc(inits(n))}</b>`;
+  window.NPVnone = im => { const h = im.parentElement; im.remove(); if (h && !h.querySelector("img, .ini")) { h.insertAdjacentHTML("beforeend", ini(h.dataset.n || "", h.dataset.tm, +h.dataset.y || 0)); h.classList.remove("crop", "hi"); } };
+  const tagOf = (n, tm, y) => `data-n="${esc(n)}" data-tm="${tm || ""}" data-y="${y || ""}"`;   // kept on the frame in case the picture fails
+  const av = (p, lg, wait) => { const [u, c] = pic(p.id, p.y, p.tm, 144); return `<span class="av${lg ? " lg" : ""} ${c}" ${tagOf(p.name, p.tm, p.y)}>${u ? `<img src="${u}" alt="" decoding="sync"${wait ? ` loading="lazy"` : ""} onerror="NPVnone(this)">` : ini(p.name, p.tm, p.y)}</span>`; };
   // a bigger photo: until it has arrived the small one stands in, so the space is never blank
-  const photo = (id, u, alt = "") => `${ready(u) ? "" : `<img class="lo" src="${small(id)}" alt="" decoding="sync" onerror="this.remove()">`}<img src="${u}" alt="${esc(alt)}" decoding="sync" onload="NPVphoto(this)" onerror="this.remove()">`;
-  window.NPVphoto = im => { const b = im.previousElementSibling; if (!b) return; const m = move(im, [{ opacity: 0 }, { opacity: 1 }], 280); if (m) m.onfinish = () => b.remove(); else b.remove(); };
+  const photo = (id, w, n, tm, y, alt = "") => { const u = hsm(id, w, y, tm), s = small(id, y, tm); return !u ? ini(n, tm, y) : `${ready(u) || s === u ? "" : `<img class="lo" src="${s}" alt="" decoding="sync" onerror="NPVnone(this)">`}<img src="${u}" alt="${esc(alt)}" decoding="sync" onload="NPVphoto(this)" onerror="NPVnone(this)">`; };
+  window.NPVphoto = im => { const b = im.previousElementSibling; if (!b) return; const m = move(im, [{ opacity: 0 }, { opacity: 1 }], 160); if (m) m.onfinish = () => b.remove(); else b.remove(); };
   const ARW = `<svg class="arw" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg>`;
 
   const TIP = {
@@ -194,9 +214,10 @@
   const tmAb = x => (once(x.tm, x.y) || [])[3] || x.tm, tmLong = x => (once(x.tm, x.y) || [])[4] || teamName(x.tm);
   let past = null;   // id -> his finished seasons, oldest first
   function pastOf(id) {
-    if (!past) { past = new Map(); for (let y = FIRST; y < NOW; y++) (NPVPAST.seasons[y] || []).forEach(([i, tm, g, poss, oe, op, de, dp, npv]) => { const x = { y, id: i, tm, g, poss, oe, op, de, dp, npv, off: oe + op, def: de + dp, ppg: poss / g, when: yrs(y) }; if (past.has(i)) past.get(i).push(x); else past.set(i, [x]); }); }
+    if (!past) { past = new Map(); for (let y = FIRST; y < NOW; y++) (NPVPAST.seasons[y] || []).forEach(([i, tm, g, poss, oe, op, de, dp, npv, pos]) => { const x = { y, id: i, tm, g, poss, oe, op, de, dp, npv, pos: pos || NPVPAST.players[i][1], off: oe + op, def: de + dp, ppg: poss / g, when: yrs(y) }; if (past.has(i)) past.get(i).push(x); else past.set(i, [x]); }); }
     return past.get(id) || [];
   }
+  const posIn = (id, y) => { const x = pastOf(id).find(x => x.y === y); return x ? x.pos : (NPVPAST.players[id] || [])[1]; };   // the position he was listed at that season
   const best = xs => xs.filter(x => x.poss >= PEAK_POSS).reduce((a, x) => !a || x.npv > a.npv ? x : a, null);
   const peaks = {};   // "best": each player's best finished season; or one year
   function pool() {
@@ -205,7 +226,7 @@
     const k = L.when || "best";
     if (!peaks[k]) { pastOf(""); const out = peaks[k] = [];
       past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id], x = best(xs);
-        (L.when ? xs.filter(a => a.y === L.when) : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] })); }); }
+        (L.when ? xs.filter(a => a.y === L.when) : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0] })); }); }
     return peaks[k];
   }
   // the same for three seasons in a row (y = the last of them)
@@ -213,7 +234,7 @@
     const k = "three" + (L.when || "best"); if (peaks[k]) return peaks[k];
     const top = new Map(), one = ([id, tm, g, poss, oe, op, de, dp, npv], y) => ({ y, id, tm, g, poss, oe, op, de, dp, npv, off: oe + op, def: de + dp, ppg: poss / g, when: yrs3(y) });
     (L.when ? [L.when] : Object.keys(NPV3).map(Number)).forEach(y => NPV3[y].forEach(r => { if (!L.when && r[3] < PEAK_POSS3) return; const b = top.get(r[0]); if (!b || r[8] > b.npv) top.set(r[0], one(r, y)); }));
-    return peaks[k] = [...top.values()].map(a => { const b = byId[a.id], q = NPVPAST.players[a.id]; return { ...a, name: b ? b.name : q[0], pos: b && b.pos || q[1] }; });
+    return peaks[k] = [...top.values()].map(a => { const b = byId[a.id], q = NPVPAST.players[a.id]; return { ...a, name: b ? b.name : q[0], pos: posIn(a.id, a.y) }; });
   }
   const least = () => !peak() ? MIN_POSS : L.three ? (L.when ? YEAR_POSS3 : PEAK_POSS3) : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
@@ -326,7 +347,7 @@
     }).join("")}</tr>`;
     const CELL = {
       rank: p => `<td class="r num faint c-rank">${rankOf.get(p)}</td>`,
-      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${esc(tmLong(p))}</small></span></span></td>`,
+      name: (p, i) => `<td class="c-name"><span class="pcell">${av(p, 0, i > 24 && !ready(small(p.id, p.y, p.tm)))}<span class="nmw"><a class="plink" href="#/player/${p.id}">${esc(p.name)}</a><small>${p.when && !L.when ? p.when + " · " : ""}${p.when ? `<span class="tf">${esc(tmLong(p))}</span><span class="ts">${tmAb(p)}</span>` : esc(tmLong(p))}</small></span></span></td>`,
       y: p => `<td class="c-y num">${p.when}</td>`,
       tm: p => `<td class="c-tm">${peak() ? `<span class="tmtag">${tmAb(p)}</span>` : `<a class="tmtag" href="#/onoff/${p.tm}">${p.tm}</a>`}</td>`,
       g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
@@ -346,7 +367,7 @@
     document.getElementById("pcount").textContent = `${rows.length.toLocaleString()} ${who[+(rows.length !== 1)]} · ${least().toLocaleString()}+ possessions`;
     document.getElementById("pbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("a") && !String(getSelection())) location.hash = "#/player/" + tr.dataset.id; };
     // pointing at a player fetches his profile photo
-    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { want(hs(tr.dataset.id)); if (!thrifty() && byId[tr.dataset.id]) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
+    document.getElementById("pbody").onpointerover = e => { const tr = e.target.closest("tr[data-id]"); if (tr) { const f = heroOf(tr.dataset.id); if (f) want(f); if (!thrifty() && byId[tr.dataset.id]) shotsLoad(byId[tr.dataset.id].tm).catch(() => {}); } };
     app.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
       const k = th.dataset.sort; if (L.sort === k) L.dir *= -1; else { L.sort = k; L.dir = ["name", "tm"].includes(k) ? 1 : -1; } fillPlayers(1);
     });
@@ -451,23 +472,25 @@
     hist.innerHTML = seasonTable(xs, y); hist.closest(".sec").querySelector(".sec-h p").textContent = histNote(xs);
     const paint = () => { const x = xs.find(x => x.y === y); d.querySelector(".cur").textContent = x.when; d.querySelector(".dd-btn").setAttribute("aria-label", "Season: " + x.when);
       d.querySelectorAll(".dd-menu button").forEach(b => b.setAttribute("aria-selected", +b.dataset.v === y)); hist.querySelectorAll("tbody tr").forEach(r => r.classList.toggle("on", +r.dataset.y === y)); };
-    const go = v => { if (+v === y) return; y = +v; const x = xs.find(x => x.y === y); box.innerHTML = halves(x); wireHalves(x); paint(); drawYear(id, y, pos, 1); app.querySelectorAll(".impact .big, .impact .mid, .impact .rk, .mine .cur").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
+    const go = v => { if (+v === y) return; y = +v; const x = xs.find(x => x.y === y); box.innerHTML = halves(x); wireHalves(x); paint(); drawYear(id, y, x.pos || pos, 1); app.querySelectorAll(".impact .big, .impact .mid, .impact .rk, .mine .cur").forEach(c => move(c, [{ opacity: .2 }, { opacity: 1 }], 220)); };
     DDH.mine = v => { go(v); d.querySelector(".dd-btn").focus({ preventScroll: true }); };
     hist.querySelectorAll("tbody tr").forEach(r => r.onclick = () => { go(r.dataset.y); const s = app.querySelector(".impact"), t = s.getBoundingClientRect().top; if (t < 60) window.scrollBy({ top: t - 80, behavior: calm.matches ? "auto" : "smooth" }); });
     paint();
   }
+  // the photo at the top of his profile: this season's, or his best season's if he hasn't played
+  const topOf = xs => best(xs) || xs.reduce((a, x) => x.poss > a.poss ? x : a), heroOf = id => { if (byId[id]) return hs(id); const xs = window.NPVPAST ? pastOf(id) : []; return xs.length ? hs(id, topOf(xs).y, topOf(xs).tm) : ""; };
   // someone who hasn't played this season
   function renderPast(id) {
     const xs = pastOf(id), q = NPVPAST.players[id];
     if (!xs.length) { app.innerHTML = `<div class="stub">Player not found. <a href="#/players">Back to players</a></div>`; return; }
-    const top = best(xs) || xs.reduce((a, x) => x.poss > a.poss ? x : a), z = xs[xs.length - 1];
+    const top = topOf(xs), z = xs[xs.length - 1];
     app.innerHTML = `<div class="pg pg-player" style="${once(top.tm, top.y) ? `--team:${once(top.tm, top.y)[5]}` : teamInk(top.tm)}"><div class="side">${back()}
-        <div class="hero"><div class="shot">${photo(id, hs(id), q[0])}</div>
+        <div class="hero"><div class="shot ${pic(id, top.y, top.tm)[1]}" ${tagOf(q[0], top.tm, top.y)}>${photo(id, 0, q[0], top.tm, top.y, q[0])}</div>
           <div class="who"><h1>${esc(q[0])}</h1><p class="sub">${esc(tmLong(top))}<span>Last played ${z.when}</span></p>
             <a class="btn" href="#/onoff/${ooKey(new Set(xs.map(x => x.tm)).size === 1 ? z.tm : "ALL", xs[0].y, z.y)}/${id}">See his On/Off</a></div>
           <div class="tot"><div class="k">${best(xs) ? "Best season" : "Most-played season"}, ${top.when}</div><div class="big">${sg(top.npv)}</div><div class="rk">NPV per 100 possessions</div>${rankNum(top, "npv") ? `<div class="${medal(rankNum(top, "npv"))}"><div class="rk">${rankTxt(rankNum(top, "npv"), top)}</div></div>` : ""}</div></div>
       </div><div class="main">${sec("Impact", `<div class="halves">${halves(top)}</div>`, IMPACT, "impact")}${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}<div class="ofyear" id="ofyear"></div></div></div>`;
-    wireHalves(top); wireSeasons(xs, top.y, id, q[1]); drawYear(id, top.y, q[1]);
+    wireHalves(top); wireSeasons(xs, top.y, id, q[1]); drawYear(id, top.y, top.pos);
     document.title = q[0] + " · NPV";
   }
   const POSN = { G: "guards", F: "forwards", C: "centres" };
@@ -484,7 +507,7 @@
     const r = rankNum(p, "npv"), n = (v, l, t = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, t)}</span>`;
     app.innerHTML = `<div class="pg pg-player" style="${teamInk(p.tm)}"><div class="side">
         ${back()}
-        <div class="hero"><div class="shot">${photo(p.id, hs(p.id), p.name)}</div>
+        <div class="hero"><div class="shot" ${tagOf(p.name, p.tm)}>${photo(p.id, 0, p.name, p.tm, 0, p.name)}</div>
           <div class="who"><h1>${esc(p.name)}</h1><p class="sub"><a href="#/onoff/${p.tm}">${esc(teamName(p.tm))}</a>${p.pt ? `<span>Stats with ${esc(teamName(p.pt))}</span>` : ""}<span>${p.g} games</span><span>${p.poss.toLocaleString()} possessions</span></p>
             ${r ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
             <a class="btn" href="#/onoff/${p.pt || p.tm}/${p.id}">See his On/Off</a></div>
@@ -570,7 +593,7 @@
     return ooDone[id] = [...((window.ONOFFC || {})[id] || []), ...now].sort((a, b) => a.y - b.y); }).catch(e => { delete ooMine[id]; throw e; }));
   const pastSome = id => seasonsLoad().then(() => pastOf(id).length);
   // fetch a team before it's opened: its numbers, and with photos = true its headshots too
-  const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => want(hsm(p.id, 200))); }).catch(() => { /* it's tried again when the team is opened */ });
+  const ooWarm = (tm, photos) => ooLoad(tm).then(() => { if (photos) ONOFF_CALC.roster(tm).forEach(p => { const u = hsm(p.id, 200); if (u) want(u); }); }).catch(() => { /* it's tried again when the team is opened */ });
   // every team's numbers, about 9 KB each
   let ooAll = null;
   const ooWarmAll = () => ooAll || (thrifty() ? Promise.resolve() : ooAll = D.teams.reduce((q, t) => q.then(() => ooWarm(t.tm)), Promise.resolve()));
@@ -624,21 +647,23 @@
     // not fetched yet: show the team's heading straight away, the players follow
     if (one || !ooHas(tm, Y)) { app.innerHTML = `<div id="oo" class="pg pg-oo"><div class="side">${top(ia)}</div><div class="main oo-wait" aria-busy="true"></div></div>`; ooWire(Y, go); }
     const early = !!app.querySelector(".oo-wait");
-    const links = ia && !ib && !one ? Promise.race([ooCareer(ia).catch(() => {}), new Promise(r => setTimeout(r, 250))]) : 0;   // his other seasons, if they come quickly
+    const links = ia && !ib && !one ? Promise.race([ooCareer(ia).catch(() => {}), new Promise(r => setTimeout(r, 120))]) : 0;   // his other seasons, if they come quickly
     return (one ? ooCareer(ia) : links ? Promise.all([ooGet(tm, Y), links]) : ooGet(tm, Y)).then(mine => early && flying ? flying.then(() => mine) : mine).then(mine => {
       if (!here()) return;
       if (one && !mine.length) { app.innerHTML = `<div class="stub">No on/off numbers for this player. <a href="#/onoff">Back to On/Off</a></div>`; return; }
       if (one && !who) { if (NPVPAST.players[ia]) renderOnOff(arg, ia); return; }   // his name has arrived with the past seasons
       const list = one ? [] : ooList(tm, Y), sum = new Map();
-      list.forEach(x => { const m = ONOFF_CALC.minutes(x.tm, x.data); ONOFF_CALC.roster(x.tm, x.data).forEach(p => { const q = sum.get(p.id) || { ...p, min: 0 }; q.name = p.name; q.min += m[p.id] || 0; sum.set(p.id, q); }); });
+      list.forEach(x => { const m = ONOFF_CALC.minutes(x.tm, x.data); ONOFF_CALC.roster(x.tm, x.data).forEach(p => { const q = sum.get(p.id) || { ...p, min: 0 }; q.name = p.name; q.y = x.y; q.min += m[p.id] || 0; sum.set(p.id, q); }); });
       if (one) sum.set(ia, { id: ia, name: who, min: 1 });
       const all = [...sum.values()].map(p => ({ ...p, short: surname(p.name) })).filter(p => p.min > 0).sort((x, y) => y.min - x.min);
+      // which season and team his photo is from: the last one shown, or the last with any team
+      const at1 = p => { if (!one) return [p.y || Y.y1, tm]; const x = pastOf(p.id).filter(x => x.y <= Y.y1).pop(); return Y.y1 === NOW && byId[p.id] || !x ? [NOW, (byId[p.id] || {}).tm || ""] : [x.y, x.tm]; };
       const get = id => all.find(p => p.id === String(id));
       const sel = [...new Set([ia, ib])].map(get).filter(Boolean), [a, b] = sel;
       const url = `#/onoff/${arg}${sel.map(p => "/" + p.id).join("")}`;
       if (location.hash !== url) history.replaceState(null, "", url);
       if (b && a.short === b.short) { a.short = a.name; b.short = b.name; }
-      const grid = one ? "" : `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic" data-i="${esc(p.name.split(" ").map(w => w[0]).slice(0, 2).join(""))}" style="--team:${color}">${photo(p.id, hsm(p.id, 200))}</span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
+      const grid = one ? "" : `<div class="oo-pick">${sel.length ? `<p>${b ? "Click a player to swap or remove him" : "Add a second player"}</p>` : ""}<div class="oo-players">${all.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${sel.includes(p)}"><span class="pic ${pic(p.id, ...at1(p))[1]}" ${tagOf(p.name, tm, Y.y1)} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span><span class="n">${esc(p.name)}</span></button>`).join("")}</div></div>`;
       // click a headshot: picks him, or drops him if he's already picked; with two picked, a third takes the second one's place
       // photos already on screen are kept, so they don't blink when the page redraws
       const pics = new Map([...app.querySelectorAll(".oo-players button")].map(x => [x.dataset.id, x.querySelector(".pic")]));
@@ -649,7 +674,7 @@
       const table = () => {
       const R = one ? ONOFF_CALC.career(mine.filter(x => x.y >= Y.y0 && x.y <= Y.y1), ONOFFL, ooOpts()) : ONOFF_CALC.range(list, sel.map(p => p.id), ooOpts()); if (!R || !R.games.together) return [`<p class="stub">${b ? "They weren't on the team together" : "He didn't play"} in ${ooSpan(Y)}. Try other seasons.</p>`, ""];
       const Q = R.states, st = b ? { both: Q["11"], onlyA: Q["10"], onlyB: Q["01"], neither: Q["00"] } : { on: R.states["1"], off: R.states["0"] };
-      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in" style="--team:${color}">${photo(p.id, hsm(p.id, 200))}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
+      const face = (p, on) => `<span class="oo-face${on ? "" : " off"}" data-id="${p.id}"><span class="pic"><span class="in ${pic(p.id, ...at1(p))[1]}" ${tagOf(p.name, ...at1(p).reverse())} style="--team:${color}">${photo(p.id, 200, p.name, ...at1(p).reverse())}</span>${on ? "" : `<i>OFF</i>`}</span><span class="n">${esc(p.short)}</span></span>`;
       const p1 = v => v == null ? "–" : v.toFixed(1) + "%";
       const cell = (v, c, mid, low, x = "") => `<td class="${x}"><b class="${c}">${v}</b><small class="${mid == null ? "" : cls(mid)}">${mid == null ? "" : sg(mid)}</small><small class="tp">${low}</small></td>`;
       const rows = (b ? [["both", 1, 1], ["onlyA", 1, 0], ["onlyB", 0, 1], ["neither", 0, 0]] : [["on", 1], ["off", 0]]).map(([k, x, y]) => {
@@ -760,7 +785,7 @@
   const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak"].includes(p) ? p : p === "about" ? p : "players", a: p === "onoff" ? (a || "").split("@")[0] : a, ids: [b, c].filter(Boolean) }; };
   // where a player's photo, or a team's logo, sits on a page
   const spot = (v, id, tm, landing) => tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[data-tm="${tm}"] .tlogo img`))
-    : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av${landing ? "" : " img"}`) : v.p === "player" ? shown(".hero .shot")
+    : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av`) : v.p === "player" ? shown(".hero .shot")
     : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
   let at = location.hash, flight = null;
   // The flying picture is an exact copy of the one it lands on, at its final size, so nothing shifts when the real one takes over.
@@ -779,7 +804,7 @@
     const y0 = window.scrollY, follow = () => { box.style.marginTop = y0 - window.scrollY + "px"; };   // stays with the page if it's scrolled mid-flight
     window.addEventListener("scroll", follow, { passive: true });
     const end = () => { if (flight !== end) return; flight = flying = null; window.removeEventListener("scroll", follow); land.style.visibility = ""; box.remove(); ok(); }; flight = end;
-    const far = Math.hypot(a.left - b.left, a.top - b.top), ms = Math.round(Math.min(420, 320 + far / 8));
+    const far = Math.hypot(a.left - b.left, a.top - b.top), ms = Math.round(Math.min(190, 150 + far / 20));
     const m = travelTo(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], ms);
     if (m) { m.onfinish = m.oncancel = end; setTimeout(end, ms + 250); } else end();
   }
@@ -791,18 +816,18 @@
     if (calm.matches || document.hidden) return route();
     const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : "";
     const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
-    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = img && el.getBoundingClientRect(), src = img && (img.currentSrc || img.src);
+    const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = el && el.getBoundingClientRect(), src = img && (img.currentSrc || img.src);
     const here = at, was = app.firstElementChild;
     const parts = () => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), old = same ? new Map([...parts()].map(([q, x]) => [q, x.getBoundingClientRect()])) : null;
     // everything is measured where it will finally sit, before anything on the new page starts to move
     const arrive = () => { if (at !== here) return;
-      const land = img && spot(B, id, tm, 1), blocks = same ? [...parts()].map(([q, x]) => [x, old.get(q), x.getBoundingClientRect()]) : [];
+      const land = el && spot(B, id, tm, 1), blocks = same ? [...parts()].map(([q, x]) => [x, old.get(q), x.getBoundingClientRect()]) : [];
       if (land) fly(a, src, land);
-      if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 340); });
+      if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 180); });
       else if (B.p === "player") settle(app.querySelectorAll(".hero .who, .hero .tot, .main > .sec"));
       else if (land) move(app.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], 240);   // only fades: a page that slid would carry the landing spot with it
       else settle([app.firstElementChild].filter(Boolean)); };
-    const w = route(); if (w && w.then && (app.firstElementChild === was || img && !spot(B, id, tm, 1))) w.then(arrive, () => {}); else arrive();   // some pages, or the picture's place on them, arrive a moment later
+    const w = route(); if (w && w.then && (app.firstElementChild === was || el && !spot(B, id, tm, 1))) w.then(arrive, () => {}); else arrive();   // some pages, or the picture's place on them, arrive a moment later
     return w;
   }
   // old addresses still work: a team page opens that team's On/Off, everything else that was removed opens Players

@@ -21,13 +21,14 @@ All four are in points per 100 possessions, so they add up to NPV.
 
 Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats only set a starting estimate: each factor's uses box-score rates chosen for that factor, plus his role (position, usage or playing time) (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
-The dashboard has two sections, with light and dark modes and search (`/` or ⌘K):
+The dashboard has three sections, with light and dark modes and search (`/` or ⌘K):
 - **Players** (the landing page): the four factors, offence and defence totals and NPV per 100 possessions for players with 250+ possessions (search finds the rest), switchable to per game, with position, team (pick from the logos), name and rookie/sophomore filters. Traded players move to their new team overnight and keep their season's numbers. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score, shooting, shot selection and role stats (shot quality and shot making, rim and mid-range, usage, assist, rebound, steal and block rates and more) with percentiles by position, and what his season is worth against his salary.
-- **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted, so a traded player stays with the team he played those minutes for.
+- **Peak:** every player's best finished season since 2003–04, or any one season, with the same filters. The 3yr NPV tab rates three seasons in a row as one sample. Player pages also show each past season's NPV, league ranks, per-game numbers and season stats, with percentiles against players at the same position that season.
+- **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither, for any season or range of seasons since 2003–04: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted, so a traded player stays with the team he played those minutes for.
 
 A short About page is linked from the footer. Earlier pages (Home, Compare, Contracts, Standings, Teams) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
 
-> Play-by-play, box scores, schedules and headshots: ESPN's public data. Salaries: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
+> Play-by-play, box scores, schedules and headshots: ESPN's public data. Older headshots: NBA. Salaries and positions: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
 ---
 
@@ -96,13 +97,15 @@ Rscript run_pipeline.R
 
 One command runs schedule → play-by-play (new games, plus the past week's for corrections) → parse → checks → event credit → lineup models → NPV → contract values → win projections → current rosters → dashboard → publish. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
 
-### Daily schedule (6:10 pm Melbourne time)
+### Daily schedule (8 pm Melbourne time)
 
-```bash
-zsh scripts/install_schedule.sh
+It runs on a Windows PC. To install it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install_schedule.ps1
 ```
 
-This installs a `launchd` job that runs `scripts/run_daily.sh` every evening at 18:10 (Melbourne). If the Mac is asleep then, it runs on wake. Remove it with `zsh scripts/install_schedule.sh --remove`.
+This adds a Windows scheduled task, "NPV daily", that runs `scripts/run_daily.ps1` every evening at 8:00 pm (the PC's clock must be on Melbourne time). If the PC is off or asleep then, it runs as soon as it can afterwards. Add `-Remove` to take it off again.
 
 ## Project layout
 
@@ -128,14 +131,14 @@ R/16_recent.R              last 10 / 15 / 20 games ratings (not on the site at t
 R/17_onoff.R               lineup results per team for the On/Off page
 R/18_profile.R             season stats for the player pages, with percentiles by position
 R/21_shots.R               shot charts for the player pages
-R/19_positions.R           guard, forward or centre: ESPN's label, corrected by hand in positions.csv
+R/19_positions.R           guard, forward or centre: this season's listed position (positions_now.csv), then positions.csv, then ESPN's label
 R/20_rosters.R             each player's current team from ESPN's rosters, nightly (the site's team label only; ratings and On/Off are untouched)
 wins/                      schedule, rosters, injuries, playing shares, team model, simulation, wins added
 inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
 archive/full-site/         the earlier, larger dashboard, stored
 docs/                      the built site served by GitHub Pages
-scripts/, launchd/         last-season download, daily run and schedule
+scripts/                   last-season download, past seasons, positions, photos, daily run and schedule
 SPEC.md                    the full design spec
 ```
 
@@ -148,7 +151,8 @@ SPEC.md                    the full design spec
 ## Credits
 
 - NBA play-by-play, box scores, schedules, player experience and headshots: ESPN's public data.
-- Salaries: Basketball-Reference (sports-reference.com).
+- Older players' headshots and season photos: NBA.
+- Salaries and each season's positions: Basketball-Reference (sports-reference.com).
 - Team logos are trademarks of their NBA teams, loaded from ESPN and used only to identify each team. This project isn't affiliated with or endorsed by the NBA or its teams.
 
 Code: MIT licence (see `LICENSE`). The NBA data remains subject to its owners' terms.

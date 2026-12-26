@@ -19,10 +19,11 @@
   <link rel="manifest" href="site.webmanifest">
   <script>(function(){try{var t=localStorage.getItem("npv-theme");}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();</script>
   <link rel="preconnect" href="https://a.espncdn.com">
+  <link rel="preconnect" href="https://cdn.nba.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@700&text=npv&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@700&text=npv&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -55,7 +56,7 @@
 
   <footer>
     <div class="foot-inner">
-      <div><span id="foot-updated"></span><br>Play-by-play, box scores, schedules and headshots: ESPN public data. Salaries: Basketball-Reference.<br><a href="#/about">About NPV</a> &nbsp; <a href="photos/credits.html">Photo credits</a></div>
+      <div><span id="foot-updated"></span><br>Play-by-play, box scores, schedules and headshots: ESPN public data. Older headshots: NBA. Salaries and positions: Basketball-Reference.<br><a href="#/about">About NPV</a></div>
       <svg class="ro-foot" viewBox="0 0 249 161" aria-label="RO"><use href="#ro"/></svg>
     </div>
   </footer>
