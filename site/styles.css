@@ -750,8 +750,8 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 .shot.crop { width: 290px !important; aspect-ratio: 1 !important; right: 64px !important; bottom: auto !important; top: 50%; transform: translateY(-50%); border-radius: 28px; background: rgba(255, 255, 255, .14); }
 .shot.crop img { transform: scale(1.5) translateY(10%); } .shot.crop.hi img { transform: scale(1.5) translateY(17%); }
 @media (max-width: 760px) {
-  .shot.crop, .shot:has(> .ini) { width: 132px !important; right: 20px !important; top: auto; bottom: 28px !important; transform: none; border-radius: 18px; }
-  .shot .ini { font-size: 54px; }
+  .shot.crop, .shot:has(> .ini) { width: 116px !important; right: 20px !important; top: auto; bottom: 140px !important; transform: none; border-radius: 18px; }
+  .shot .ini { font-size: 48px; }
 }
 /* tablets and narrow windows: the team moves under the name, so every column fits */
 .ts { display: none; }
