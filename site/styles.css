@@ -829,8 +829,10 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
   .h-name { font-size: min(3.6vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin-top: 30px; } .h-meta { color: var(--ink-2); font-weight: 400; font-size: 17px; margin-top: 8px; }
   .h-codes { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; } .h-codes.on { opacity: 1; visibility: visible; transition: opacity .3s .32s; }
   .h-codes a { position: absolute; font-size: 14px; line-height: 16px; font-weight: 700; color: var(--ink-2); padding: 7px 0; text-align: center; } .h-codes a:hover, .h-codes a.hot { text-decoration: underline 2px; text-underline-offset: 4px; }
+  .h-ax { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; } .h-ax.on { opacity: 1; visibility: visible; transition: opacity .3s .12s; } .h-ax label { position: absolute; }
+  .h-ax select { appearance: none; field-sizing: content; height: 32px; padding: 0 22px 0 4px; border: 0; border-radius: 6px; color: var(--ink); font: 500 15px var(--font); cursor: pointer; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 10px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 5px center / 5px 5px no-repeat; } .h-ax select:hover { text-decoration: underline; text-underline-offset: 4px; } .h-ax option { background: var(--bg); color: var(--ink); }
   .h-note { position: absolute; left: 64px; bottom: 18px; color: var(--ink-2); font-size: 15px; margin: 0; max-width: none; } .h-note a { color: var(--ink); border-bottom: 1px solid var(--line-strong); margin-left: 4px; white-space: nowrap; } .h-note a:hover { border-color: var(--ink); }
-  &.wait :is(.h-menus, .h-hero, .h-note, .h-codes) { visibility: hidden; }
+  &.wait :is(.h-menus, .h-hero, .h-note, .h-codes, .h-ax) { visibility: hidden; }
   @media (max-width: 760px) {
     & { margin-top: -60px; } .h-who { flex-direction: column; align-items: flex-start; gap: 12px; } .h-who .v { font-size: 62px; text-align: left; } .h-who .n { font-size: 21px; }
     .h-menus { left: 20px; right: 16px; top: 72px; display: grid; grid-template-columns: 1fr 1fr; justify-items: start; font-size: min(12vw, 5.6vh); line-height: 1.12; } .h-menus i { left: -12px; width: 3px; }
@@ -853,33 +855,31 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 .sgrid[data-dd="when"] .dd-menu button { padding: 5px 0; }
 .sgrid .dd-menu .grp { grid-column: 1 / -1; padding: 8px 10px 3px; font-size: 13px; text-align: center; color: var(--ink-3); }
 
-/* query */
-.qtools .dds { display: inline-flex; gap: 8px; margin-left: auto; }
-.qspan { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); } .qspan[hidden], .qlink[hidden] { display: none; }
-.qbox { grid-column: 1 / -1; margin-top: 18px; border-top: 1px solid var(--line-strong); padding-top: 18px; }
-.qrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.qrow .dd:first-child .dd-btn { width: 190px; justify-content: space-between; } .qrow .dd:nth-child(2) .dd-btn { width: 112px; justify-content: space-between; }
-.qvs { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
-.input.qv { width: 92px; padding: 0 10px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.qpc { height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: 13.5px; cursor: pointer; } .qpc:hover { color: var(--ink); } .qpc[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.qx { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); cursor: pointer; } .qx:hover { color: var(--ink); background: var(--soft); }
-.qacts { display: flex; align-items: center; gap: 8px; margin-top: 14px; } :root .qacts .btn.sm { height: 34px; border-radius: 8px; font-size: 13.5px; padding: 0 14px; }
+/* query: the title is the query, so a screenshot says what it shows */
+.pg-query { position: relative; }
+:root .pg-query .side { display: block; padding: 60px 0 22px; }
+:root .qsay { font-size: clamp(27px, 1rem + 2.1vw, 46px); line-height: 1.34; letter-spacing: -.03em; max-width: 25em; text-wrap: pretty; }
+:root .qsay.many { font-size: clamp(22px, .9rem + 1vw, 31px); max-width: 36em; }
+.qsay b { font-weight: 500; } .qbit { position: relative; white-space: nowrap; }
+.qsay button { padding: 0; border: 0; background: linear-gradient(var(--line-strong), var(--line-strong)) 0 92% / 100% 2px no-repeat; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; } .qsay button:hover, .qsay button[aria-expanded="true"] { background-image: linear-gradient(var(--ink), var(--ink)); }
+.qv { appearance: textfield; -moz-appearance: textfield; box-sizing: content-box; padding: 0; border: 0; border-radius: 0; background: linear-gradient(var(--ink), var(--ink)) 0 92% / 100% 2px no-repeat; color: inherit; font: inherit; font-weight: 500; letter-spacing: inherit; text-align: center; font-variant-numeric: tabular-nums; } .qv::-webkit-inner-spin-button { display: none; } .qv:focus { outline: 0; background-image: linear-gradient(#1490e0, #1490e0); }
+.qsay .qx { position: absolute; left: 100%; top: 50%; translate: -6px -100%; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); opacity: 0; transition: opacity .12s; } .qbit:hover .qx, .qsay .qx:focus-visible { opacity: 1; } .qx svg { width: 11px; height: 11px; } .qsay .qx:hover { background: var(--ink); }
+.qlist { display: block; margin-top: 12px; font-size: 19px; line-height: 1.75; letter-spacing: -.01em; color: var(--ink-2); max-width: 62em; } .qlist .qv { color: var(--ink); } .qlist .qx { width: 20px; height: 20px; }
+.qbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-top: 24px; } :root .qbar .count { margin: 0; font-size: 17px; color: var(--ink-2); }
+.qdo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .qdo .withest { margin: 0; } :root .qdo .btn.sm { height: 34px; border-radius: 8px; font-size: 13.5px; padding: 0 14px; } .qfind { position: relative; } .qfind .input { width: 210px; } .qon { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .qlink { border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13.5px; padding: 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .qlink:hover { color: var(--ink); }
-.qwho { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: 15px; } .qwho[hidden] { display: none; } .qwho b { font-weight: 500; }
-.qpick, .qready { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .qready p { flex: 1 0 100%; margin: 0 0 4px; color: var(--ink-2); font-size: 15px; }
-.qpick button, .qready button { min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; transition: border-color .14s; } .qpick button:hover, .qready button:hover { border-color: var(--ink); }
-.qnote { margin: 0 0 14px; font-size: 14.5px; color: var(--ink-2); max-width: 70em; }
+.qpop { position: absolute; z-index: 30; padding: 10px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-pop); font-size: 15px; letter-spacing: 0; line-height: 1.4; } .qpop button { display: block; width: 100%; padding: 5px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; } .qpop button:hover, .qpop button:focus-visible, .qpop button.on { background: var(--soft-2); outline: 0; } .qpop button[disabled] { opacity: .35; cursor: default; background: none; }
+.qcols { display: grid; grid-template-columns: repeat(6, auto); gap: 4px 10px; } .qpop p { margin: 4px 10px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; } .qpop .qoff { margin-top: 8px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; padding: 10px; }
+.qhits { right: 0; top: calc(100% + 6px); min-width: 270px; } .qhits button { display: flex; align-items: center; gap: 12px; } .qhits small { display: block; font-size: 13px; color: var(--ink-2); } :root .qhits .av { width: 38px; height: 38px; border-radius: 9px; flex: none; }
+.qnote { margin: 18px 0 0; font-size: 14.5px; color: var(--ink-2); max-width: 70em; }
 :root .players-table .q-on { font-weight: 500; color: var(--ink); } :root .players-table td.q-on.pos { color: var(--pos); } :root .players-table td.q-on.neg { color: var(--neg); }
-.q-pc { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.2; color: var(--ink-2); }
-.qnone { padding: 32px 10px !important; } .qnone p { margin: 0 0 14px; } .qnone .btn { margin: 0 8px 8px 0; } .pg-query tr:has(.qnone) { cursor: default; } :root .pg-query tr:has(.qnone):hover td { background: none; }
-@media (max-width: 760px) {
-  .qtools .seg { width: 100%; } .qtools .seg button { flex: 1; padding: 0 4px; } .qtools .dds { margin: 0; flex-wrap: wrap; } .qtools .dd.right .dd-menu { right: auto; left: 0; }
-  .qrow { display: grid; grid-template-columns: minmax(0, 1fr) 112px 40px; border-bottom: 1px solid var(--line); padding-bottom: 10px; } .qrow .dd:first-child .dd-btn { width: 100%; } .qrow .qx { grid-column: 3; grid-row: 1; width: 40px; height: 40px; } .qrow .qvs { grid-column: 1; } .qrow .qpc { grid-column: 2 / 4; }
-  .qrow .dd-btn, .qrow .input, .qrow .qpc { height: 40px; } .input.qv { width: 100%; min-width: 0; font-size: 16px; }
-}
-@media (max-width: 760px) { .pg-query .nmw small .tf { display: none !important; } .pg-query .nmw small .ts { display: inline !important; } }
-@media (max-width: 420px) { :root .nav a { font-size: 13.5px; margin: 0 3px; padding: 0; } :root .topbar-inner { gap: 6px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 32px; } }
-@media (min-width: 1180px) { #qrows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #qrows .qrow { flex-wrap: nowrap; gap: 5px; } #qrows .dd:first-child .dd-btn { width: 150px; padding: 0 10px 0 12px; } #qrows .dd:nth-child(2) .dd-btn { width: 98px; padding: 0 10px 0 12px; } #qrows .qvs { gap: 5px; font-size: 13px; } #qrows .input.qv { width: 76px; padding: 0 4px 0 12px; } #qrows .qpc { padding: 0 9px; } #qrows .qready { grid-column: 1 / -1; } }
+.qnone { padding: 32px 10px !important; } .pg-query tr:has(.qnone) { cursor: default; } :root .pg-query tr:has(.qnone):hover td { background: none; }
 .pg-query .players-table .nmw small { display: block !important; }
+@media (max-width: 1100px) { .qcols { grid-template-columns: repeat(3, auto); } }
+@media (max-width: 760px) {
+  :root .pg-query .side { padding-top: 26px; } .qcols { grid-template-columns: repeat(2, auto); max-height: 56vh; overflow-y: auto; } .qpop button { padding: 9px 10px; } .qlist { font-size: 17px; } .qsay .qx { display: none; }
+  .qdo { width: 100%; } .qfind { flex: 1; } .qfind .input { width: 100%; font-size: 16px; } .qhits { left: 0; } .qon .seg { width: 100%; } .qon .seg button { flex: 1; padding: 0 4px; } .pg-query .nmw small .tf { display: none !important; } .pg-query .nmw small .ts { display: inline !important; }
+}
+@media (max-width: 420px) { :root .nav a { font-size: 13.5px; margin: 0 3px; padding: 0; } :root .topbar-inner { gap: 6px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 32px; } }
 .early { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
-.pg-query .qtools .withest { margin: 0; }
+
