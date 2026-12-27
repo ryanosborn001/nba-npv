@@ -838,3 +838,17 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
     .h-name { font-size: 25px; margin-top: 16px; } .h-meta { font-size: 15px; margin-top: 3px; } .h-note { left: 16px; right: 16px; bottom: 14px; font-size: 13px; line-height: 19px; min-height: 38px; } .h-codes a { font-size: 9px; padding: 7px 0; }
   }
 }
+/* estimates: seasons before play-by-play (1995-96 and earlier) */
+.est { font-size: 12.5px; font-weight: 400; letter-spacing: 0; color: var(--ink-3); }
+.c-y .est, .hist .est { display: block; line-height: 1.2; }
+.nmw small .est { display: inline; font-size: inherit; }
+.ttl .cur .est { margin-left: .7em; font-size: 16px; vertical-align: .35em; }
+@media (max-width: 760px) { .nmw small .est { display: block; } }
+.mine .cur .est { margin-left: .5em; font-size: 14px; }
+.withest { height: 34px; margin: 18px 0 0 10px; padding: 0 14px; vertical-align: top; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: 13.5px; cursor: pointer; transition: background-color .14s, color .14s, border-color .14s; }
+.withest:hover { color: var(--ink); }
+.withest[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.withest[hidden] { display: none; }
+.sgrid .dd-menu { max-height: var(--room, 520px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sgrid[data-dd="when"] .dd-menu button { padding: 5px 0; }
+.sgrid .dd-menu .grp { grid-column: 1 / -1; padding: 8px 10px 3px; font-size: 13px; text-align: center; color: var(--ink-3); }
