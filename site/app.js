@@ -9,6 +9,7 @@
   const teamOf = Object.fromEntries(D.teams.map(t => [t.tm, t]));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sg = (v, d = 1) => { if (v == null || isNaN(v)) return "–"; const r = +Number(v).toFixed(d); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(d); };
+  const sgb = v => sg(v).replace(/^[+−]/, c => `<i class="sg">${c}</i>`);   // the same for the big numbers, with room after the sign
   const cls = v => v > 0.05 ? "pos" : v < -0.05 ? "neg" : "";
   const money = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) / 1e6).toFixed(1) + "M";
   const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -432,7 +433,7 @@
   const canOpen = p => p.y && p.y !== NOW || p.el && p.el.oe;   // the four factors open up to show what they're made of
   function half(p, k, l, f) {
     const rk = rankNum(p, k), open = canOpen(p);
-    return `<div class="half"><div class="h-top ${medal(rk)}"><h3>${l}</h3><div class="big ${cls(p[k])}">${sg(p[k])}</div><div class="rk">${rankTxt(rk, p)}<span>${grade(p, k)}</span></div></div>
+    return `<div class="half"><div class="h-top ${medal(rk)}"><h3>${l}</h3><div class="big ${cls(p[k])}">${sgb(p[k])}</div><div class="rk">${rankTxt(rk, p)}<span>${grade(p, k)}</span></div></div>
       <div class="h-f">${f.map(([kk, ll]) => { const q = rankNum(p, kk); return `<${open ? `button type="button" data-made="${kk}" aria-expanded="false" aria-controls="made-${k}"` : "div"} class="${medal(q)}"><div class="k">${open ? `<span class="tl">${ll}</span>${CHEV}` : tl(ll, TIP[kk])}</div><div class="mid ${cls(p[kk])}">${sg(p[kk])}</div><div class="rk">${rankTxt(q, p)}</div></${open ? "button" : "div"}>`; }).join("")}</div>${open ? `<div class="made" id="made-${k}" hidden></div>` : ""}</div>`;
   }
   const halves = p => half(p, "off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]]) + half(p, "def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]]);
@@ -484,7 +485,7 @@
   }
   // the photo at the top of his profile: this season's, or his best season's if he hasn't played
   const topOf = xs => best(xs) || xs.reduce((a, x) => x.poss > a.poss ? x : a), heroOf = (id, y) => { const at = y && pastOf(id).find(x => x.y === y); if (at) return hs(id, y, at.tm); if (byId[id]) return hs(id); const xs = window.NPVPAST ? pastOf(id) : []; return xs.length ? hs(id, topOf(xs).y, topOf(xs).tm) : ""; };
-  const totOf = (x, xs) => { const r = rankNum(x, "npv"); return `<div class="tot"><div class="k">${best(xs) === x ? "Best season" : !best(xs) && topOf(xs) === x ? "Most-played season" : "Season"}, ${x.when}</div><div class="big">${sg(x.npv)}</div><div class="rk">NPV per 100 possessions</div>${r ? `<div class="${medal(r)}"><div class="rk">${rankTxt(r, x)}</div></div>` : ""}</div>`; };
+  const totOf = (x, xs) => { const r = rankNum(x, "npv"); return `<div class="tot"><div class="k">${best(xs) === x ? "Best season" : !best(xs) && topOf(xs) === x ? "Most-played season" : "Season"}, ${x.when}</div><div class="big">${sgb(x.npv)}</div><div class="rk">NPV per 100 possessions</div>${r ? `<div class="${medal(r)}"><div class="rk">${rankTxt(r, x)}</div></div>` : ""}</div>`; };
   // someone who hasn't played this season
   function renderPast(id, y) {
     const xs = pastOf(id), q = NPVPAST.players[id];
@@ -517,7 +518,7 @@
           <div class="who"><h1>${esc(p.name)}</h1><p class="sub">${x ? esc(tmLong(x)) : `<a href="${teamHref(p.tm)}">${esc(teamName(p.tm))}</a>${p.pt ? `<span>Stats with ${esc(teamName(p.pt))}</span>` : ""}`}<span>${(x || p).g} games</span><span>${Math.round((x || p).poss).toLocaleString()} possessions</span></p>
             ${r || x ? "" : `<p class="warn">Fewer than 500 possessions so far: treat with care</p>`}
             <a class="btn" href="#/onoff/${p.pt || p.tm}/${p.id}">See his On/Off</a></div>
-          ${x ? totOf(x, pastOf(id)) : `<div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sg(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div>`}</div>
+          ${x ? totOf(x, pastOf(id)) : `<div class="tot"><div class="k">${tl("NPV per 100 possessions", TIP.npv)}</div><div class="big">${sgb(p.npv)}</div><div class="rk">${rankTxt(r)}</div></div>`}</div>
       </div><div class="main">
       ${sec("Impact", `<div class="halves">${halves(x || p)}</div>`, IMPACT, "impact")}
       ${sec("NPV history", `<div id="hist"></div>`, " ", "wide")}
@@ -755,7 +756,7 @@
     app.innerHTML = `<div class="pg pg-player pg-tm" style="${teamInk(tm)}"><div class="side"><div class="crumbs"><a href="#/teams">Back to all teams</a></div>
         <div class="hero"><div class="crest"><span class="tlogo"><img class="sm" src="${crest(tm, "500")}" alt="" decoding="sync"><img src="${bigCrest(tm)}" alt="" decoding="sync" onload="this.previousSibling.remove()"></span></div>
           <div class="who"><h1>${esc(t.full)}</h1><p class="sub"><span>${t.w}–${t.l}</span><span>${t.conf}ern Conference</span></p></div>
-          <div class="tot">${t.pw != null ? `<div class="k">${tl("Projected record", TT.pw)}</div><div class="big">${rec(t)}</div>${tmRk(t, "pw")}` : `<div class="k">${tl("Net points per 100 possessions", TT.net)}</div><div class="big">${sg(t.net)}</div>${tmRk(t, "net")}`}</div></div>
+          <div class="tot">${t.pw != null ? `<div class="k">${tl("Projected record", TT.pw)}</div><div class="big">${rec(t)}</div>${tmRk(t, "pw")}` : `<div class="k">${tl("Net points per 100 possessions", TT.net)}</div><div class="big">${sgb(t.net)}</div>${tmRk(t, "net")}`}</div></div>
       </div><div class="main">
       ${sec("Team impact", `<table class="tmx"><thead><tr><td></td><th scope="col">${tl("Results", "What has happened on the scoreboard, garbage time left out.")}</th><th scope="col">${tl("Players’ NPV", TT.nnet)}</th></tr></thead><tbody>${both("Offence", "off", "noff", TT.off)}${both("Defence", "def", "ndef", TT.def)}${both("Overall", "net", "nnet", TT.net)}</tbody></table>`,
         `Points per 100 possessions compared with an average team. ${Math.abs(better) < 1 ? "Results are about what the players’ ratings suggest." : `Results are ${Math.abs(better).toFixed(1)} points ${better > 0 ? "better" : "worse"} than the players’ ratings suggest.`}`)}

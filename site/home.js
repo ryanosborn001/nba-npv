@@ -6,6 +6,7 @@
   const wait = ms => new Promise(r => setTimeout(r, ms)), calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 760px)");
   const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), out = (x, k = 4) => 1 - Math.pow(1 - cl(x), k), io3 = x => (x = cl(x)) < .5 ? 4 * x ** 3 : 1 - Math.pow(-2 * x + 2, 3) / 2, soft = x => (x = cl(x), x * x * (3 - 2 * x)), mix = (a, b, k) => a + (b - a) * k;
   const fmt = (v, d = 1) => (Math.abs(v).toFixed(d) == 0 ? "" : v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(d), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const big = v => fmt(v).replace(/^\D/, s => `<i class="sg">${s}</i>`);   // a big number, with room between the sign and the first digit
   let opened = () => {}; if (root.dataset.in) window.NPVopen = new Promise(r => { opened = r; });   // app.js holds its background downloads until the opening is done
 
   const P = D.players.filter(p => p.poss >= 250).sort((a, b) => a.npv - b.npv), N = P.length, LO = P[0].npv, HI = P[N - 1].npv, team = Object.fromEntries(D.teams.map(t => [t.tm, t]));
@@ -33,12 +34,12 @@
 
     // ---- the player (or team) on show
     const season = y => `${y - 1}–${String(y).slice(2)}`;
-    // Peak shows the best players since 2003-04 instead of this season's: everyone who has had a +2 season (the best 50 on a phone, where that many would be too thin to tap). A player who is in both keeps his mark, and the marks left over fold away into the line
+    // Peak shows the best players since 2003-04 instead of this season's: everyone who has had a +2 season. A player who is in both keeps his mark, and the marks left over fold away into the line
     let A = null, turn = null, seat = null, C = 0;   // mark -> all-time player; the marks on show from lowest to highest; mark -> place in that order; how many are on show
-    function allTime() { const b = api.bests(), n = b && Math.min(ph ? 50 : b.filter(p => p.npv >= 2).length, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
+    function allTime() { const b = api.bests(), n = b && Math.min(b.filter(p => p.npv >= 2).length, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
       T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = P.map((_, i) => Math.floor(i / N * C));
       T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= N) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
-      A = seat.map(k => T[k]); SAY.peak = ph ? `The ${C} best players since 2003–04, each in his best season.` : `All ${C} players with a season of +2 or better since 2003–04, each in his best one.`; return true; }
+      A = seat.map(k => T[k]); SAY.peak = `All ${C} players with a season of +2 or better since 2003–04, each in his best one.`; return true; }
     const who1 = i => state === "peak" && A ? A[i] : P[i], place = i => state === "peak" && A ? seat[i] : i, markAt = k => state === "peak" && A ? turn[k] : k, count = () => state === "peak" && A ? C : N;
     // photos are fetched ahead of the pointer, the players nearest him first: a light copy that is clear at this size for most of the picture, and the full one for those right beside him
     const MID = 260, sharp = window.NPVhome.sharp || (window.NPVhome.sharp = new Map()), have = u => { const m = sharp.get(u); return !!m && m.complete && m.naturalWidth > 0; }, grab = u => { let m = sharp.get(u); if (!m) { m = new Image(); m.src = u; sharp.set(u, m); } return m; };
@@ -52,7 +53,7 @@
     }
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
-      const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.textContent = fmt(p.npv); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
+      const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.innerHTML = big(p.npv); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
       const [b] = api.pic(p), [m] = api.pic(p, MID), at0 = !u ? "" : have(b) ? b : have(m) ? m : u; clearTimeout(late);
       pic.dataset.id = p.id; pic.innerHTML = `<span class="h-face">${u ? `<img alt="" decoding="sync" src="${at0}" style="${s}">` : api.none(p)}</span>`; near(i); if (!u || at0 === b) return;
       const box = pic.firstChild, im = box.firstChild; im.onerror = () => { box.innerHTML = api.none(p); };
@@ -61,10 +62,11 @@
       if (at0 !== m) get(m); late = setTimeout(() => get(b), have(m) ? 120 : 60);
     }
     // a team's own colour, made lighter or darker only as far as it needs to be readable on the page
-    const lum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0), teamInk = tm => { const dark = root.dataset.theme === "dark", h = team[tm].color, c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), bg = dark ? .004 : .91, to = dark ? 255 : 0;
+    const vivid = c => { const m = Math.max(...c); return m && m < 125 && m - Math.min(...c) > 25 ? c.map(v => Math.min(255, v * 125 / m)) : c; };   // a navy so dark it reads as black is brightened, keeping its hue
+    const lum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0), teamInk = tm => { const dark = root.dataset.theme === "dark", h = team[tm].color, c = vivid([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), bg = dark ? .004 : .91, to = dark ? 255 : 0;
       for (let k = 0; ; k += .05) { const q = c.map(v => Math.round(mix(v, to, k))), l = lum(q); if (k >= 1 || (Math.max(l, bg) + .05) / (Math.min(l, bg) + .05) >= 4.6) return `rgb(${q})`; } };
     const paint = () => codes.querySelectorAll("a").forEach(a => { a.style.color = teamInk(a.dataset.t); });
-    function showTeam(t) { clearTimeout(late); num.textContent = fmt(net(t)); nam.textContent = `${t.city} ${t.name}`; hero.href = `#/team/${t.tm}`; meta.textContent = `Net rating. Won ${t.w}, lost ${t.l}`; delete pic.dataset.id; pic.innerHTML = `<img class="h-logo" alt="" src="${api.logo(t.tm)}">`; }
+    function showTeam(t) { clearTimeout(late); num.innerHTML = big(net(t)); nam.textContent = `${t.city} ${t.name}`; hero.href = `#/team/${t.tm}`; meta.textContent = `Net rating. Won ${t.w}, lost ${t.l}`; delete pic.dataset.id; pic.innerHTML = `<img class="h-logo" alt="" src="${api.logo(t.tm)}">`; }
 
     // ---- places. Every mark: x, y = where it crosses the line; r = its lean; u, d = length above and below; o = opacity; gu, gd = gap from the line
     const heroEnd = () => hero.offsetTop + hero.offsetHeight, homeHalf = () => ph ? 48 : Math.min(66, H * .09) * 1.06, homeY = () => Math.round(ph ? (heroEnd() + 22 + H - 96) / 2 - 6 : H * .745) + .5;
@@ -158,7 +160,7 @@
       if (document.fonts) await Promise.race([document.fonts.load('500 40px "Hanken Grotesk"'), wait(400)]); if (dead()) return; fit();
       const T = { line: 480, ticks: 160, race: 880, stop: 2130, end: 2390 }, half = ph ? 46 : Math.min(66, H * .09), up = ph, v0 = up ? Math.round(W * .27) + .5 : Math.round(H * .5) + .5, A = up ? 118 : 64, B = up ? H - 112 : W - 64, L = up ? H : W, uOf = P.map(p => at(p.npv, A, B));
       let shown = -1, box; const [wn, wv] = who.children;
-      const tell = (u, i) => { if (i !== shown) { shown = i; wn.textContent = P[i].name; wv.textContent = fmt(P[i].npv); box = [who.offsetWidth, who.offsetHeight]; } const k = (u - A) / (B - A); who.style.transform = up ? `translate(${v0 + half + 26}px, ${H - u - 14 - (1 - k) * (box[1] - 28)}px)` : `translate(${u - k * box[0]}px, ${Math.round(v0 - half - 44 - box[1])}px)`; };
+      const tell = (u, i) => { if (i !== shown) { shown = i; wn.textContent = P[i].name; wv.innerHTML = big(P[i].npv); box = [who.offsetWidth, who.offsetHeight]; } const k = (u - A) / (B - A); who.style.transform = up ? `translate(${v0 + half + 26}px, ${H - u - 14 - (1 - k) * (box[1] - 28)}px)` : `translate(${u - k * box[0]}px, ${Math.round(v0 - half - 44 - box[1])}px)`; };
       const draw = s => {
         clear(); const f = cl(s.race), at0 = Math.min(N - 1, out(f, 4.2) * soft(f * 6 + .02) * (N - 1)), i0 = Math.floor(at0), i1 = Math.min(N - 1, i0 + 1), m = soft((at0 - i0 - .25) / .75), mu = mix(uOf[i0], uOf[i1], m), racing = s.race >= 0;
         x.globalAlpha = cl(s.fall * 2 - .9); if (!up) scale(A, B, v0 + half); else { x.textAlign = "right"; x.textBaseline = "middle"; x.fillStyle = col.ink2; for (const v of SCALE) x.fillText(label(v), v0 - half - 16, H - at(v, A, B)); }
