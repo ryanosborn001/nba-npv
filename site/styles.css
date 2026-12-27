@@ -802,6 +802,7 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (max-width: 760px) { :root .pg-tm .sec { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 761px) { :root .pg-tms .players-table :is(td, th):last-child, :root .roster :is(td, th):last-child { padding-right: 12px; } }
 
+:root i.sg { font-style: normal; font-weight: inherit; margin: 0 .1em 0 0; padding: 0; color: inherit !important; }   /* the plus or minus of a big number */
 .ghost { position: fixed; inset: 0; z-index: 40; overflow: hidden; contain: strict; pointer-events: none; will-change: opacity; }   /* the page being left (app.js, leave) */
 .nav { transition: opacity .15s; }
 
@@ -824,16 +825,16 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
   .h-pic { position: relative; width: min(15vw, 25vh, 210px); aspect-ratio: 1; flex: none; } .h-logo { position: absolute; left: 6%; top: 6%; width: 88%; height: 88%; object-fit: contain; }
   .h-face { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; background: var(--soft); display: grid; place-items: center; font-size: 48px; }
   .h-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: translateY(var(--y, -3%)) scale(1.2); transform-origin: 50% 0; }
-  .h-num { font-size: min(17vw, 26vh, 240px); line-height: .8; letter-spacing: -.045em; font-variant-numeric: tabular-nums; min-width: 2.27em; white-space: nowrap; padding-bottom: .03em; } .h-num span, .h-name span { display: inline-block; white-space: nowrap; }
+  .h-num { font-size: min(17vw, 26vh, 240px); line-height: .8; letter-spacing: -.045em; font-variant-numeric: tabular-nums; min-width: 2.4em; white-space: nowrap; padding-bottom: .03em; } .h-num span, .h-name span { display: inline-block; white-space: nowrap; }
   .h-name { font-size: min(3.6vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin-top: 30px; } .h-meta { color: var(--ink-2); font-weight: 400; font-size: 17px; margin-top: 8px; }
   .h-codes { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; } .h-codes.on { opacity: 1; visibility: visible; transition: opacity .3s .32s; }
-  .h-codes a { position: absolute; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ink-2); padding: 7px 0; text-align: center; } .h-codes a:hover, .h-codes a.hot { text-decoration: underline 2px; text-underline-offset: 4px; }
+  .h-codes a { position: absolute; font-size: 14px; line-height: 16px; font-weight: 700; color: var(--ink-2); padding: 7px 0; text-align: center; } .h-codes a:hover, .h-codes a.hot { text-decoration: underline 2px; text-underline-offset: 4px; }
   .h-note { position: absolute; left: 64px; bottom: 18px; color: var(--ink-2); font-size: 15px; margin: 0; max-width: none; } .h-note a { color: var(--ink); border-bottom: 1px solid var(--line-strong); margin-left: 4px; white-space: nowrap; } .h-note a:hover { border-color: var(--ink); }
   &.wait :is(.h-menus, .h-hero, .h-note, .h-codes) { visibility: hidden; }
   @media (max-width: 760px) {
     & { margin-top: -60px; } .h-who { flex-direction: column; align-items: flex-start; gap: 12px; } .h-who .v { font-size: 62px; text-align: left; } .h-who .n { font-size: 21px; }
     .h-menus { left: 20px; right: 16px; top: 72px; display: grid; grid-template-columns: 1fr 1fr; justify-items: start; font-size: min(12.4vw, 7.2vh); line-height: 1.14; } .h-menus i { left: -12px; width: 3px; }
-    .h-hero { right: 16px; left: 16px; top: calc(98px + min(28.3vw, 16.4vh)); } .h-row { gap: 14px; justify-content: space-between; } .h-pic { width: 25vw; } .h-num { font-size: min(27vw, 15vh); }
+    .h-hero { right: 16px; left: 16px; top: calc(98px + min(28.3vw, 16.4vh)); } .h-row { gap: 14px; justify-content: space-between; } .h-pic { width: 25vw; } .h-num { font-size: min(25.5vw, 15vh); }
     .h-name { font-size: 25px; margin-top: 16px; } .h-meta { font-size: 15px; margin-top: 3px; } .h-note { left: 16px; right: 16px; bottom: 14px; font-size: 13px; line-height: 19px; min-height: 38px; } .h-codes a { font-size: 9px; padding: 7px 0; }
   }
 }
