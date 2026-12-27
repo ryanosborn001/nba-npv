@@ -13,7 +13,7 @@
   const OO = window.NPVOO || {}, net = t => t.oe + t.op + t.de + t.dp, at = (v, x0, x1) => x0 + (v - LO) / (HI - LO) * (x1 - x0);
   const maxP = Math.max(...P.map(p => p.poss)), size = P.map(p => .3 + .7 * Math.sqrt(p.poss / maxP)), seed = P.map((_, i) => (i * 7919 % 997) / 997);
   const SCALE = [-8, -4, 0, 4, 8, 12, 16].filter(v => v >= LO && v <= HI), hasTeams = D.teams.every(t => t.oe != null);
-  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 2003–04.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest." };
+  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 1996–97.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest." };
   // on/off: his team's net rating with him on, with him off, and the gap between them, the numbers the On/Off page shows when only he is picked (onoff/home.js, made by R/17_onoff.R)
   const oo = P.map(p => { const v = (OO[p.id] || {})[p.pt || p.tm]; return v ? { on: v[0] - v[1], off: v[2] - v[3], d: v[0] - v[1] - v[2] + v[3] } : null; }), ooTurn = P.map((_, i) => i).filter(i => oo[i]).sort((a, b) => oo[a].d - oo[b].d), M = ooTurn.length, ooSeat = P.map((_, i) => Math.floor(i / N * M)); ooTurn.forEach((i, k) => { ooSeat[i] = k; });
   const MENU = [["players", "Players"], ["peak", "Peak"], ["teams", "Teams"], ["onoff", "On/Off"]].filter(m => m[0] === "teams" ? hasTeams : m[0] !== "onoff" || M);
@@ -29,19 +29,20 @@
       <div class="h-codes"></div><p class="h-note"><span></span> <a></a></p></div>`;
     const el = app.firstElementChild, $ = s => el.querySelector(s), cv = $("canvas"), x = cv.getContext("2d"), who = $(".h-who"), num = $(".h-num span"), nam = $(".h-name span"), pic = $(".h-pic"), meta = $(".h-meta"), hero = $(".h-hero"), codes = $(".h-codes"), menu = [...el.querySelectorAll(".h-menus a")], tick = $(".h-menus i"), cap = $(".h-note span"), open = $(".h-note a");
     const ac = new AbortController(), on = (t, e, f, o = {}) => t.addEventListener(e, f, { signal: ac.signal, ...o }), dead = () => ac.signal.aborted || !el.isConnected;
-    let W, H, dpr, col, ph, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players";
+    let W, H, dpr, col, ph, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players"; if (cur >= N && !api.bests()) cur = N - 1;
 
     const colours = () => { const g = getComputedStyle(root), v = k => g.getPropertyValue(k).trim(); col = { bg: v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), blue: "#1490e0" }; };
     const fit = () => { W = el.clientWidth; H = el.clientHeight; ph = phone.matches; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; colours(); };
 
     // ---- the player (or team) on show
     const season = y => `${y - 1}–${String(y).slice(2)}`;
-    // Peak shows the best players since 2003-04 instead of this season's: everyone who has had a +1.5 season. A player who is in both keeps his mark, and the marks left over fold away into the line
-    let A = null, turn = null, seat = null, C = 0;   // mark -> all-time player; the marks on show from lowest to highest; mark -> place in that order; how many are on show
-    function allTime() { const b = api.bests(), n = b && Math.min(b.filter(p => p.npv >= 1.5).length, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
-      T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = P.map((_, i) => Math.floor(i / N * C));
-      T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= N) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
-      A = seat.map(k => T[k]); SAY.peak = `${C < N ? `All ${C}` : `The best ${C}`} players with a season of +1.5 or better since 2003–04, each in his best one.`; return true; }
+    // Peak shows the best players since 1996-97 (the seasons with real NPV, no estimates) instead of this season's: everyone who has had a +1.5 season. A player who is in both keeps his mark, and the marks left over fold away into the line.
+    // If there are more of them than players this season, extra marks (numbers N and up) rise from the line, only here
+    let A = null, turn = null, seat = null, C = 0, Q = N;   // mark -> all-time player; the marks on show from lowest to highest; mark -> place in that order; how many are on show; how many marks there are
+    function allTime() { const b = api.bests(), n = b && b.filter(p => p.npv >= 1.5).length; if (!b || A && C === n) return !!A; C = n; Q = Math.max(N, C); const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
+      T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = Array.from({ length: Q }, (_, i) => Math.floor((i < N ? i / N : (i - N) / (Q - N)) * C));
+      T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= Q) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
+      A = seat.map(k => T[k]); SAY.peak = `All ${C} players with a season of +1.5 or better since ${api.since}, each in his best one.`; return true; }
     const who1 = i => state === "peak" && A ? A[i] : P[i], sorted = () => state === "peak" && A ? [seat, turn, C] : state === "onoff" && M ? [ooSeat, ooTurn, M] : null, place = i => { const s = sorted(); return s ? s[0][i] : i; }, markAt = k => { const s = sorted(); return s ? s[1][k] : k; }, count = () => { const s = sorted(); return s ? s[2] : N; };
     const worth = i => state === "onoff" && oo[i] ? oo[i].d : who1(i).npv;   // the big number
     // photos are fetched ahead of the pointer, the players nearest him first: a light copy that is clear at this size for most of the picture, and the full one for those right beside him
@@ -52,7 +53,7 @@
       if (!slow) ahead = setTimeout(() => { add(ph ? 1 : 3); line.unshift(...us.splice(0)); pump(); }, 350); };   // he has stopped here: the full photos beside him too
     function sub(p) {
       const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
-      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since 2003–04` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
+      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
     }
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
@@ -73,35 +74,37 @@
 
     // ---- places. Every mark: x, y = where it crosses the line; r = its lean; u, d = length above and below; o = opacity; gu, gd = gap from the line
     const heroEnd = () => hero.offsetTop + hero.offsetHeight, homeHalf = () => ph ? 48 : Math.min(66, H * .09) * 1.06, homeY = () => Math.round(ph ? (heroEnd() + 22 + H - 96) / 2 - 6 : H * .745) + .5;
-    const mark = f => P.map((p, i) => ({ x: 0, y: 0, r: 0, u: 0, d: 0, o: .5, gu: 0, gd: 0, w: 1, ...f(p, i) }));
+    const mark = f => P.map((p, i) => ({ x: 0, y: 0, r: 0, u: 0, d: 0, o: .5, gu: 0, gd: 0, w: 1, ...f(p, i) })), host = i => Math.floor((i - N) / Math.max(1, Q - N) * N);   // host: the mark an extra one hides behind
+    const more = (T, f) => { for (let i = N; i < Q; i++) T.push(f ? { ...T[0], ...f(null, i) } : { ...T[host(i)], u: 0, d: 0, o: 0 }); return T; };
     const level = () => { const x0 = ph ? 20 : 64, y = homeY(), h = homeHalf(); return mark((p, i) => ({ x: at(p.npv, x0, W - x0), y, u: h * size[i], d: h * size[i] })); };
     let pics, G;
     const spread = (x0, x1, n, w = 1) => i => w < 1 ? x0 + i * (x1 - x0) / (n - 1) : Math.round((x0 + i * (x1 - x0) / (n - 1)) * dpr) / dpr + (w === 1 ? .5 : 0), thin = (x0, x1, n) => Math.min(1, (x1 - x0) / (n - 1));   // n marks from one side to the other, each on a whole pixel. On a phone they are narrower than a pixel and touch
     function skyline() {
       const x0 = ph ? 20 : 64, x1 = W - x0, y = Math.round(G.bot) + .5, all = allTime(), n = all ? C : N, w = all && !ph && (x1 - x0) / (n - 1) >= 5 ? 2 : thin(x0, x1, n), ex = spread(x0, x1, n, w), k = (G.bot - G.top) / (all ? A[turn[C - 1]].npv : HI - LO + .4);
       if (all && state === "peak" && turn[seat[cur]] !== cur) turn[seat[cur]] = cur;   // the player on show keeps the blue mark
-      pics.peak = { y, t: mark((p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }) };
+      const f = (p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }; pics.peak = { y, t: more(mark(f), f) };
     }
     function build() {
+      const fold = () => { for (const k in pics) if (k !== "peak") more(pics[k].t); };
       const x0 = ph ? 20 : 64, x1 = W - x0, top = ph ? heroEnd() + 22 : Math.max(H * .585, heroEnd() + 24), bot = H - (ph ? 96 : 104), wo = thin(x0, x1, Math.max(2, M)), ex = spread(x0, x1, Math.max(2, M), wo), o = ph ? .42 : .6;
       G = { top, bot, y2: null }; pics = { players: { t: level(), y: homeY() } };
       skyline();
       { const hi = M ? Math.max(1, oo[ooTurn[M - 1]].d) : 1, lo = M ? Math.min(-1, oo[ooTurn[0]].d) : -1, k = (bot - top) / (hi - lo), y = Math.round(top + hi * k) + .5; pics.onoff = { y, t: mark((p, i) => ({ x: ex(ooSeat[i]), y, w: wo, o: oo[i] ? o : 0, u: oo[i] ? Math.max(0, oo[i].d) * k : 0, d: oo[i] ? Math.max(0, -oo[i].d) * k : 0 })) }; }
-      if (!hasTeams) return;
+      if (!hasTeams) return fold();
       const per = ph ? 15 : 30, step = (x1 - x0) / per, lh = (bot - top) / (ph ? 2 : 1), half = ph ? Math.min(26, lh * .22) : Math.min(50, lh * .2), code = ph ? 24 : 0, rise = Math.max(4, (lh - code) / 2 - half - 4), gp = ph ? 1.2 : Math.min(2.5, Math.floor(step / 17 * 2) / 2 || 1), spot = {};
       order.forEach((t, j) => { const ln = ph && j < 15 ? 1 : 0, y0 = Math.round(top + lh * ln + (lh - code) / 2) + .5; spot[t.tm] = { x: x0 + step * (j % per + .5), y0, y: y0 - net(t) / topNet * rise, cy: top + lh * (ln + 1) - (ph ? 24 : -2) }; });
       if (ph) G.y2 = spot[order[0].tm].y0;
       pics.teams = { y: spot[order[29].tm].y0, t: mark((p, i) => { const [t, j, n] = slot[p.id] || [order[0], 0, 1], q = spot[t.tm]; return { x: Math.round(q.x - (n - 1) * gp / 2) + .5 + j * gp, y: q.y, u: half * size[i], d: half * size[i], o: .62 }; }) };
-      codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join(""); paint();
+      codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join(""); paint(); fold();
     }
 
     // ---- drawing
     const FONT = '500 13px "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif', clear = () => { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.font = FONT; };
     const label = v => v ? fmt(v, 0) : "0";
     const scale = (a, b, y) => { x.textAlign = "center"; x.textBaseline = "alphabetic"; for (const v of SCALE) { const p = at(v, a, b); x.fillStyle = v ? col.ink2 : col.ink; x.fillRect(p - .5, y + 12, 1, v ? 6 : 12); x.fillText(label(v), p, y + 40); } };
-    const vis = new Float32Array(N).fill(1);
+    let vis = new Float32Array(N).fill(1); const tmOf = i => i < N ? P[i].tm : "";
     function marks(T, swell) {
-      const c = T[cur], own = group && teamInk(group); x.fillStyle = col.ink; for (let i = 0; i < N; i++) { if (i === cur && !group) continue; if (own) x.fillStyle = P[i].tm === group ? own : col.ink; const t = T[i], n = swell ? Math.exp(-((t.x - c.x) ** 2 + (t.y - c.y) ** 2) / 500) * swell : 0, a = cl(mix(t.o, 1, n) * vis[i]);
+      const c = T[cur], own = group && teamInk(group); x.fillStyle = col.ink; for (let i = 0; i < T.length; i++) { if (i === cur && !group) continue; if (own) x.fillStyle = tmOf(i) === group ? own : col.ink; const t = T[i], n = swell ? Math.exp(-((t.x - c.x) ** 2 + (t.y - c.y) ** 2) / 500) * swell : 0, a = cl(mix(t.o, 1, n) * vis[i]);
         x.globalAlpha = a; const g = 1 + n, w = t.w; if (Math.abs(t.r) > .001) { x.save(); x.translate(t.x, t.y); x.rotate(t.r); if (t.u) x.fillRect(-w / 2, -t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(-w / 2, t.gd, w, t.d * g); x.restore(); } else { if (t.u) x.fillRect(t.x - w / 2, t.y - t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(t.x - w / 2, t.y + t.gd, w, t.d * g); } }
       x.globalAlpha = 1;
     }
@@ -109,16 +112,19 @@
 
     // ---- movement: every mark is a spring, so changing your mind mid-flight bends its path. A change runs out from the word as a wave
     const F = ["x", "y", "r", "u", "d", "o", "gu", "gd", "w"], K = F.length, w0 = 80, WAVE = 10;
-    let S, pos, vel, goal, next, due = new Float64Array(N), by, bv = 0, last = 0, running = false, two = 0, ax = 1, mk;
+    let S, pos, vel, goal, next, due, by, bv = 0, last = 0, running = false, two = 0, ax = 1, mk;
     const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" ? [t.u + 12, t.d + 12] : [t.u, t.d]; };
-    function snap() { const T = pics[state]; pos = new Float64Array(N * K); vel = new Float64Array(N * K); T.t.forEach((t, i) => F.forEach((f, k) => { pos[i * K + k] = t[f]; })); goal = T.t.slice(); next = goal.slice(); S = T.t.map(t => ({ ...t })); by = T.y; bv = 0; mk = markLen(); ax = state === "players" ? 1 : 0; two = state === "teams" && ph ? 1 : 0; step(last = performance.now()); run(); }
+    // the seasons arrived after the marks were set up: the extra ones join, folded in the line
+    function grow() { const n = S.length; if (n >= Q) return; const T = pics[state].t, a = pos, b = vel; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); pos.set(a); vel.set(b); vis = new Float32Array(Q).fill(1); due = new Float64Array(Q);
+      for (let i = n; i < Q; i++) { const q = { ...S[host(i)], u: 0, d: 0, o: 0 }; S.push(q); F.forEach((f, k) => { pos[i * K + k] = q[f]; }); goal.push(q); next.push(T[i]); } }
+    function snap() { const T = pics[state]; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); due = new Float64Array(Q); if (vis.length < Q) vis = new Float32Array(Q).fill(1); T.t.forEach((t, i) => F.forEach((f, k) => { pos[i * K + k] = t[f]; })); goal = T.t.slice(); next = goal.slice(); S = T.t.map(t => ({ ...t })); by = T.y; bv = 0; mk = markLen(); ax = state === "players" ? 1 : 0; two = state === "teams" && ph ? 1 : 0; step(last = performance.now()); run(); }
     function step(now) {
       const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)), e = Math.exp(-w0 * dt); last = now; let busy = false;
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < S.length; i++) {
         if (goal[i] !== next[i]) { if (now >= due[i]) goal[i] = next[i]; else busy = true; }
         const T = goal[i], q = S[i]; for (let k = 0; k < K; k++) { const j = i * K + k, to = T[F[k]], d = pos[j] - to, c = vel[j] + w0 * d; if (Math.abs(d) < .004 && Math.abs(vel[j]) < .06) { pos[j] = to; vel[j] = 0; } else { pos[j] = to + (d + c * dt) * e; vel[j] = (vel[j] - w0 * c * dt) * e; busy = true; } q[F[k]] = pos[j]; }
         if (q.u < 0) q.u = 0; if (q.d < 0) q.d = 0;
-        const v = !group || P[i].tm === group ? 1 : .12; if (Math.abs(vis[i] - v) > .01) { vis[i] += (v - vis[i]) * (1 - Math.exp(-dt * 34)); busy = true; } else vis[i] = v;
+        const v = !group || tmOf(i) === group ? 1 : .12; if (Math.abs(vis[i] - v) > .01) { vis[i] += (v - vis[i]) * (1 - Math.exp(-dt * 34)); busy = true; } else vis[i] = v;
       }
       const g = pics[state].y, d = by - g, c = bv + w0 * d; by = g + (d + c * dt) * e; bv = (bv - w0 * c * dt) * e; if (Math.abs(d) > .02) busy = true; else by = g;
       const ease = (v, to, s) => { if (Math.abs(v - to) < .01) return to; busy = true; return v + (to - v) * (1 - Math.exp(-dt * s)); }, pl = state === "players" ? 1 : 0, tw = state === "teams" && ph ? 1 : 0, m = markLen();
@@ -130,13 +136,13 @@
       requestAnimationFrame(function go(now) { if (!dead() && step(Math.max(now, last))) requestAnimationFrame(go); else running = false; }); }
     function dress() { menu.forEach(m => { if (m.dataset.k === state) { open.textContent = `Open ${m.textContent}`; tick.style.transform = `translate(${m.offsetLeft}px, ${m.offsetTop}px)`; } }); el.style.setProperty("--fold", pics[state].y + "px"); cap.textContent = SAY[state]; open.href = `#/${state}`; codes.classList.toggle("on", state === "teams"); }
     function become(k, a) {
-      if (k === state || !ready) return; pick(null); state = keep.state = k; if (k === "onoff" && M && !oo[cur]) cur = ooTurn[M - 1]; const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = P.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
-      next = pics[k].t.slice(); for (let i = 0; i < N; i++) due[i] = now + (d[i] / far * .82 + seed[i] * .18) * WAVE; if (k === "peak") skyline(); dress(); show(cur); calm.matches ? snap() : run();
+      if (k === state || !ready) return; pick(null); state = keep.state = k; if (k !== "peak" && cur >= N) cur = host(cur); if (k === "onoff" && M && !oo[cur]) cur = ooTurn[M - 1]; const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = S.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
+      next = pics[k].t.slice(); for (let i = 0; i < S.length; i++) due[i] = now + (d[i] / far * .82 + seed[i % N] * .18) * WAVE; if (k === "peak") skyline(); dress(); show(cur); calm.matches ? snap() : run();
     }
 
     // ---- pointing: anywhere in the band picks the nearest player, and the last one stays on show
     const spotOf = e => { if (!ready || e.target.closest("a, button")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
-      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1; i < N; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
+      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
     function point(i) { if (i === cur) return; show(i); mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
     function pick(t) { if (t === group) return; group = t; t ? showTeam(team[t]) : show(cur); if (ready) run(); }
     const go = i => { location.hash = link(who1(i)); };
@@ -157,7 +163,7 @@
 
     // ---- the opening
     let skip = () => {};
-    const settle = () => { ready = true; el.classList.remove("wait"); who.remove(); snap(); if (!A) api.load().then(() => { if (dead() || !allTime()) return; build(); if (state !== "peak") return; dress(); show(cur); next = pics.peak.t.slice(); run(); }, () => {}); };
+    const settle = () => { ready = true; el.classList.remove("wait"); who.remove(); snap(); if (!A) api.load().then(() => { if (dead() || !allTime()) return; build(); grow(); next = pics[state].t.slice(); if (state !== "peak") return run(); dress(); show(cur); run(); }, () => {}); };
     const done = () => { skip = () => {}; delete root.dataset.in; opened(); };
     async function opening() {
       let quick = false; skip = () => { quick = true; }; root.dataset.in = "2";
