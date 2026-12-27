@@ -12,6 +12,7 @@ one <- function(y) {
   # on court for a possession, or minutes in the box score (ESPN has no minutes for some teams before 2018-19)
   C <- rbindlist(lapply(X, function(x) { k <- x$chances; rbind(data.table(game_id = k$game_id, tm = k$off, id = unlist(k[, paste0("o", 1:5), with = FALSE])), data.table(game_id = k$game_id, tm = k$def, id = unlist(k[, paste0("d", 1:5), with = FALSE]))) }))[!is.na(id), .N, by = .(game_id, tm, id)]
   T <- merge(C, B[!is.na(min) & min > 0, .(game_id, id, tm, min)], by = c("game_id", "id", "tm"), all = TRUE)
+  if (y == 2005) T <- T[!(id == "933" & tm != "MEM")]   # ESPN puts another man's few plays for four other teams under Jason Williams of Memphis
   G <- T[, .(g = uniqueN(game_id)), by = id]; T <- T[, .(n = sum(N, na.rm = TRUE)), by = .(id, tm)][order(-n)]   # traded players: the team they played most for
   R[, tm := T$tm[match(id, T$id)]][, g := G$g[match(id, G$id)]]
   R[, pos := B[!is.na(pos), .N, by = .(id, pos)][order(-N)][match(R$id, id), pos]]
@@ -21,7 +22,7 @@ one <- function(y) {
 cl <- parallel::makeCluster(5); parallel::clusterExport(cl, c("TG", "BT")); invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages(library(data.table))))
 A <- rbindlist(parallel::parLapplyLB(cl, YEARS, one), fill = TRUE); parallel::stopCluster(cl); cat(unique(A$note), sep = "\n")
 # players ESPN has under two ids: joined under the main one (a season split between the two is averaged by possessions)
-SAME <- c("4895499" = "3059316", "4417428" = "3906522", "4415554" = "3191", "4412182" = "2490589", "4412474" = "4236300", "4415789" = "6594", "4711005" = "3934620")   # Selden, Ellenson, Brewer, Canaan, Creek, Jenkins, Trevon Scott
+SAME <- c("4895499" = "3059316", "4417428" = "3906522", "4415554" = "3191", "4412182" = "2490589", "4412474" = "4236300", "4415789" = "6594", "4711005" = "3934620", "2992257" = "4416645")   # Selden, Ellenson, Brewer, Canaan, Creek, Jenkins, Trevon Scott, McCall
 A[id %in% names(SAME), id := SAME[id]]; K <- c("o_eff", "o_poss", "d_eff", "d_poss", "npv")
 A <- A[order(-poss)][, c(list(tm = tm[1], g = sum(g), name = name[1], pos = pos[1], poss = sum(poss)), lapply(.SD, weighted.mean, w = poss)), by = .(id, season), .SDcols = K][order(season, id)]
 A[id == "2874", name := "Boniface N'Dong"]; A[id %in% c("2874", "990"), pos := "C"]   # a garbled name, and two players ESPN gives no position (the other is Eddy Curry)
