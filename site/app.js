@@ -208,12 +208,13 @@
   let L = LISTS.players; const peak = () => L === LISTS.peak;
   const MIN_POSS = 250;   // the table only lists players with this many possessions
   // past seasons: seasons.js, made by scripts/build_past_seasons.R, fetched when Peak or a profile first needs it
-  const NOW = 2000 + +M.season.slice(-2), FIRST = 1970, REAL = 1997, PEAK_POSS = 2000, YEAR_POSS = 500, PEAK_POSS3 = 6000, YEAR_POSS3 = 1500, yrs3 = y => `${y - 3}–${String(y).slice(2)}`, yrs = y => `${y - 1}–${String(y).slice(2)}`, years = (a, b) => `${a - 1}–${a <= 2000 && b > 2000 ? b : String(b).slice(2)}`;   // years: from one season to a later one
+  const NOW = 2000 + +M.season.slice(-2), FIRST = 1970, REAL = 1997, SPLIT = 1974, PEAK_POSS = 2000, YEAR_POSS = 500, PEAK_POSS3 = 6000, YEAR_POSS3 = 1500, yrs3 = y => `${y - 3}–${String(y).slice(2)}`, yrs = y => `${y - 1}–${String(y).slice(2)}`, years = (a, b) => `${a - 1}–${a <= 2000 && b > 2000 ? b : String(b).slice(2)}`;   // years: from one season to a later one
   // FIRST: the first season on the site. REAL: the first with play-by-play; before it NPV is an estimate from box scores, with no factor breakdowns or On/Off
+  // SPLIT: the first with steals, blocks and offensive rebounds; before it the four factors can't be told apart well enough to show, only offence and defence
   const est = y => !!y && y < REAL, EST = `<small class="est">estimate</small>`;
   const DOUBT = { 1997: "it’s the first season with play-by-play", 2004: "it was rated without the season before it", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   // seasons.js has 2003-04 onwards, early.js the seasons before (scripts/build_early_seasons.py). They download together and are used as one
-  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2004"), ooScript("early.js")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
+  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2004"), ooScript("early.js?v=1970")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
     P.players = { ...E.players, ...P.players }; P.seasons = { ...E.seasons, ...P.seasons }; P.photos = { ...E.photos, ...P.photos }; Object.assign(HEAD, E.heads); P.bare = new Set([...P.bare, ...E.bare]); P.then = Object.fromEntries(Object.entries(E.teams).map(([t, xs]) => [t, xs.map(o => [t, ...o])])); SEAS = P; }).catch(e => { seas = null; throw e; }));
   const threeLoad = () => ooScript("three.js");   // three.js: three seasons rated together, made by scripts/build_three.py
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
@@ -223,7 +224,7 @@
   const tmAb = x => (once(x.tm, x.y) || [])[3] || x.tm, tmLong = x => (once(x.tm, x.y) || [])[4] || teamName(x.tm);
   let past = null;   // id -> his finished seasons, oldest first
   function pastOf(id) {
-    if (!past) { past = new Map(); for (let y = FIRST; y < NOW; y++) (SEAS.seasons[y] || []).forEach(([i, tm, g, poss, oe, op, de, dp, npv, pos]) => { const x = { y, est: est(y), id: i, tm, g, poss, oe, op, de, dp, npv, pos: pos || SEAS.players[i][1], off: oe + op, def: de + dp, ppg: poss / g, when: yrs(y) }; if (past.has(i)) past.get(i).push(x); else past.set(i, [x]); }); }
+    if (!past) { past = new Map(); for (let y = FIRST; y < NOW; y++) (SEAS.seasons[y] || []).forEach(([i, tm, g, poss, oe, op, de, dp, npv, pos]) => { const x = { y, est: est(y), id: i, tm, g, poss, oe, op, de, dp, npv, pos: pos || SEAS.players[i][1], off: oe + op, def: de + dp, ppg: poss / g, when: yrs(y) }; if (y < SPLIT) x.oe = x.op = x.de = x.dp = null; if (past.has(i)) past.get(i).push(x); else past.set(i, [x]); }); }
     return past.get(id) || [];
   }
   const posIn = (id, y) => { const x = pastOf(id).find(x => x.y === y); return x ? x.pos : (SEAS.players[id] || [])[1]; };   // the position he was listed at that season
@@ -252,7 +253,7 @@
   const least = () => !peak() ? MIN_POSS : L.three ? (L.when ? YEAR_POSS3 : PEAK_POSS3) : L.when ? YEAR_POSS : PEAK_POSS;
   // per game = the per-100 rate x the possessions he plays a game / 100
   const PG = ["oe", "op", "de", "dp", "off", "def", "npv"];
-  const lv = (p, k) => L.mode === "game" && PG.includes(k) ? p[k] * p.ppg / 100 : p[k];
+  const lv = (p, k) => L.mode === "game" && PG.includes(k) && p[k] != null ? p[k] * p.ppg / 100 : p[k];
   const lede = () => `Net points added per ${L.mode === "game" ? "game" : "100 possessions"} vs. league average, by four-factor component.${peak() && L.three ? (L.when ? " Three seasons rated together as one sample, against everyone who played in them." : ` Every player’s best three seasons in a row since ${yrs(Math.min(...Object.keys(NPV3)) - 2)}, rated together as one sample.`) : peak() ? (L.when ? est(L.when) ? ` This season is an estimate from box scores, as there’s no play-by-play before ${yrs(REAL)}.` : DOUBT[L.when] ? ` This season is less certain, as ${DOUBT[L.when]}.` : "" : ` Every player’s best finished season since ${yrs(L.est ? FIRST : REAL)}.${L.est ? ` Seasons before ${yrs(REAL)} are estimates from box scores, as there’s no play-by-play for them.` : ""}`) : ""}`;
   // rookies = a rook, sophomores = the knight that stands next to it; either or both can be on
   const YRS = [[1, "Rookies", `<path d="M5 3h3.2v2.3h2.2V3h3.2v2.3h2.2V3H19v5.2l-2.2 1.9v5.6l1.6 2.1H5.6l1.6-2.1v-5.6L5 8.2z"/><path d="M4 19.2h16V22H4z"/>`],
@@ -347,7 +348,7 @@
   function drawPlayers() {
     const all = pool().filter(p => p.poss >= least() && (!L.yr.length || L.yr.includes(p.yr)) && (!L.pos.length || L.pos.includes(p.pos))), list = L.team === "ALL" ? all : all.filter(p => p.tm === L.team);
     const by = (k, dir) => (a, b) => { const x = lv(a, k), y = lv(b, k);
-      if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((x ?? -1e9) - (y ?? -1e9)); };
+      if (typeof x === "string") return dir * x.localeCompare(y); if (x == null || y == null) return (x == null) - (y == null); return dir * (x - y); };
     // ranks are set before the team and name filters, so picking a team or searching never renumbers anyone; sorting by name or team keeps the NPV rank
     const alpha = ["name", "tm", "y"].includes(L.sort), rankOf = new Map(all.slice().sort(alpha ? by("npv", -1) : by(L.sort, L.dir)).map((p, i) => [p, i + 1]));
     const found = named(L.find), rows = list.filter(p => !L.find || found(p.name)).sort(by(L.sort, L.dir));
@@ -370,7 +371,7 @@
       tm: p => `<td class="c-tm">${peak() ? `<a class="tmtag" href="${teamHref(p.tm)}">${tmAb(p)}</a>` : `<a class="tmtag" href="${teamHref(p.tm)}">${p.tm}</a>`}</td>`,
       g: p => `<td class="r num">${p.g}</td>`, ppg: p => `<td class="r num">${p.ppg.toFixed(0)}</td>`,
       npv: p => `<td class="r num signed c-npv ${cls(lv(p, "npv"))}">${sg(lv(p, "npv"), dg)}</td>` };
-    ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
+    ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => p[k] == null ? `<td class="r num">–</td>` : `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
     ["off", "def"].forEach(k => { CELL[k] = p => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
     const pbody = document.getElementById("pbody"), rowsOf = (a, b) => rows.slice(a, b).map((p, n) => `<tr data-id="${p.id}" data-key="${p.id}-${p.y || ""}">${cols.map(([k]) => CELL[k](p, a + n)).join("")}</tr>`).join("");
     let drawn = Math.max(Math.ceil(window.innerHeight / 60) + 3, L.need || 0); L.need = 0;   // a screenful first; the rest follows once the page has arrived
@@ -447,7 +448,7 @@
   function half(p, k, l, f) {
     const rk = rankNum(p, k), open = canOpen(p);
     return `<div class="half"><div class="h-top ${medal(rk)}"><h3>${l}</h3><div class="big ${cls(p[k])}">${sgb(p[k])}</div><div class="rk">${rankTxt(rk, p)}<span>${grade(p, k)}</span></div></div>
-      <div class="h-f">${f.map(([kk, ll]) => { const q = rankNum(p, kk); return `<${open ? `button type="button" data-made="${kk}" aria-expanded="false" aria-controls="made-${k}"` : "div"} class="${medal(q)}"><div class="k">${open ? `<span class="tl">${ll}</span>${CHEV}` : tl(ll, TIP[kk])}</div><div class="mid ${cls(p[kk])}">${sg(p[kk])}</div><div class="rk">${rankTxt(q, p)}</div></${open ? "button" : "div"}>`; }).join("")}</div>${open ? `<div class="made" id="made-${k}" hidden></div>` : ""}</div>`;
+      ${p[f[0][0]] == null ? "" : `<div class="h-f">${f.map(([kk, ll]) => { const q = rankNum(p, kk); return `<${open ? `button type="button" data-made="${kk}" aria-expanded="false" aria-controls="made-${k}"` : "div"} class="${medal(q)}"><div class="k">${open ? `<span class="tl">${ll}</span>${CHEV}` : tl(ll, TIP[kk])}</div><div class="mid ${cls(p[kk])}">${sg(p[kk])}</div><div class="rk">${rankTxt(q, p)}</div></${open ? "button" : "div"}>`; }).join("")}</div>`}${open ? `<div class="made" id="made-${k}" hidden></div>` : ""}</div>`;
   }
   const halves = p => half(p, "off", "Offence", [["oe", "O-Eff"], ["op", "O-Poss"]]) + half(p, "def", "Defence", [["de", "D-Eff"], ["dp", "D-Poss"]]);
   function wireHalves(p) {
@@ -801,7 +802,7 @@
       <p><b>How far to trust it.</b> Tested on 2003–04 to 2024–25, it predicted the rest of a season better than team averages did (correlation 0.46 against 0.39). Early-season ratings are still noisy, so treat small gaps between players as a tie. The total is more reliable than the split between factors.</p>
       <p><b>Inside each factor.</b> On a player's page, each factor opens to show its pieces, such as rim finishing or steals. They're worked out the same way as the factor and add up to it.</p>
       <p><b>3yr NPV,</b> on the Peak page, rates three seasons in a row as one sample, with every play counting the same. Players are compared with everyone who played in those three seasons.</p>
-      <p><b>Older seasons.</b> NPV goes back to 1996–97, the first season with play-by-play. The seasons up to 2002–03 use the NBA’s own play-by-play, and later ones use ESPN’s. Seasons from 1969–70 to 1995–96 have no play-by-play, so they are estimates, and are marked that way everywhere. The estimate looks at a player’s box-score stats and how good his team was, and it was tuned on the seasons where real NPV is known.${/* TEST NUMBERS FOR THE ESTIMATE GO HERE, starting with a space */ ""} Treat an estimate as a good guess, most of all on defence, which box scores say little about.</p>
+      <p><b>Older seasons.</b> NPV goes back to 1996–97, the first season with play-by-play. The seasons up to 2002–03 use the NBA’s own play-by-play, and later ones use ESPN’s. Seasons from 1969–70 to 1995–96 have no play-by-play, so they are estimates, and are marked that way everywhere. The estimate looks at a player’s box-score stats and how good his team was, and it was tuned on the seasons where real NPV is known. Trained on 2003–04 onwards and tested on 1996–97 to 2002–03, it matched real NPV closely with the stats kept since 1973–74 (correlation 0.92, a typical miss of 0.8 points) and a little less with the few kept before that (0.86, 1.1 points). For those first four seasons only offence, defence and the total are shown. Treat an estimate as a good guess, most of all on defence, which box scores say little about.</p>
       <p><b>On/Off is different.</b> It shows a team's actual results with a player on and off the floor, not adjusted for who else was playing. It goes back to 1996–97. Low-leverage minutes can be switched on or off there.</p>
       <p><b>Projected records</b> play out the rest of the season 10,000 times, using each team's results so far, its players' NPV and expected minutes, injuries, the games left, home court and rest. Tested on 2018–19 to 2025–26, they missed by 4.6 wins a team on average with 52 games left and 2.8 with 30 left. Adding last season's results, recent form or three-point luck didn't help, so they're left out.</p>
       <p><b>Contract value</b> is the minimum salary plus a player's wins over replacement, at what the league pays per win.</p>
