@@ -827,7 +827,7 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
   .h-num { font-size: min(17vw, 26vh, 240px); line-height: .8; letter-spacing: -.045em; font-variant-numeric: tabular-nums; min-width: 2.27em; white-space: nowrap; padding-bottom: .03em; } .h-num span, .h-name span { display: inline-block; white-space: nowrap; }
   .h-name { font-size: min(3.6vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin-top: 30px; } .h-meta { color: var(--ink-2); font-weight: 400; font-size: 17px; margin-top: 8px; }
   .h-codes { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; } .h-codes.on { opacity: 1; visibility: visible; transition: opacity .3s .32s; }
-  .h-codes a { position: absolute; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); padding: 7px 0; text-align: center; } .h-codes a:hover, .h-codes a.hot { color: var(--blue); }
+  .h-codes a { position: absolute; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ink-2); padding: 7px 0; text-align: center; } .h-codes a:hover, .h-codes a.hot { text-decoration: underline 2px; text-underline-offset: 4px; }
   .h-note { position: absolute; left: 64px; bottom: 18px; color: var(--ink-2); font-size: 15px; margin: 0; max-width: none; } .h-note a { color: var(--ink); border-bottom: 1px solid var(--line-strong); margin-left: 4px; white-space: nowrap; } .h-note a:hover { border-color: var(--ink); }
   &.wait :is(.h-menus, .h-hero, .h-note, .h-codes) { visibility: hidden; }
   @media (max-width: 760px) {

@@ -943,7 +943,7 @@
     else if (page === "teams") renderTeams();
     else if (page === "team") renderTeam(arg);
     else if (page === "about") renderAbout();
-    else if (page === "home") leaveHome = window.NPVhome(app, { pic: (p, w) => pic(p.id, p.y || 0, p.y ? p.tm : "", w), none: p => ini(p.name, p.tm, p.y), team: tmLong, bests: () => window.NPVPAST ? bests() : null, load: seasonsLoad, logo: tm => logo(tm, root.dataset.theme === "dark" ? "500-dark" : "500") });
+    else if (page === "home") leaveHome = window.NPVhome(app, { pic: (p, w) => pic(p.id, p.y || 0, p.y ? p.tm : "", w), none: p => ini(p.name, p.tm, p.y), team: tmLong, bests: () => window.NPVPAST ? bests() : null, thrifty, load: seasonsLoad, logo: tm => logo(tm, root.dataset.theme === "dark" ? "500-dark" : "500") });
     else renderPlayers(arg);
     closePal(); hideTip();
     // back to a list from something opened from it: return to the same spot. Everywhere else starts at the top
