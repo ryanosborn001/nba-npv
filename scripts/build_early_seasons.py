@@ -1,22 +1,30 @@
+# COPY of scripts/build_early_seasons.py that takes the first season. From the site folder (NBA NPV-seasons):
+#   python "scripts/build_early_seasons.py" --from 1955 [--src <early folder>] [--out <folder>] [--stats-only]
+# --out: put early.js and stats/ there instead of into the site (for trying out). --stats-only: only the stats files of the seasons before 1969-70, no ratings needed.
+# What differs from the original: the first season, the *_pre70.csv files are read too, and before 1969-70 a player with no position that season gets
+# that of the team he played most for, or else his career one. From 1969-70 on the result is the same as the original's.
+# ---- the original's own notes:
 # Seasons before 2003-04, for Peak, player pages and the home page: writes site/early.js and data/preview/stats/<season>.js. From the project folder:
 #   python scripts/build_early_seasons.py ["<early folder>"]       (default ../NBA NPV-backtest/data/early; run again whenever its files change)
 # 1996-97 to 2002-03: real NPV from play-by-play (targets/). 1969-70 to 1995-96: estimates from box scores (est/). The rest of the folder: ids.csv (who is
 # who), teams.csv (names and colours of the time), photos.csv, bref/ (box-score totals, for teams, games, positions and the season stats).
-import csv, json, os, sys, glob, re
+import argparse, csv, json, os, sys, glob, re
 from collections import defaultdict, Counter
-SRC = sys.argv[1] if len(sys.argv) > 1 else "../NBA NPV-backtest/data/early"; STATS = "data/preview/stats"
+ap = argparse.ArgumentParser(); ap.add_argument("--from", dest="first", type=int, default=1955); ap.add_argument("--src", default="../NBA NPV-backtest/data/early"); ap.add_argument("--out"); ap.add_argument("--stats-only", action="store_true"); AR = ap.parse_args()
+SRC, FIRST = AR.src, AR.first; STATS = AR.out + "/stats" if AR.out else "data/preview/stats"; EARLY = AR.out + "/early.js" if AR.out else "site/early.js"; os.makedirs(STATS, exist_ok=True)
 rows = lambda f: list(csv.DictReader(open(os.path.join(SRC, f), encoding="utf-8-sig")))
+both = lambda f: rows(f) + (rows("pre70/" + f.replace(".csv", "_pre70.csv")) if FIRST < 1970 else [])
 num = lambda v: None if v in (None, "", "NA", "NaN", "nan") else float(v)
 load = lambda f: (lambda t: json.loads(t[t.index("{"):t.rindex("}") + 1]))(open(f, encoding="utf-8").read())
 r2 = lambda v: (lambda z: int(z) if z == int(z) else z)(round(float(v), 2)); r1 = lambda v: None if v is None else (lambda z: int(z) if z == int(z) else z)(round(v + 1e-9, 1))
 OLD = load("site/seasons.js"); NOW = load("data/preview/data.js"); today = {t["tm"]: (t["tm"], f'{t["city"]} {t["name"]}', t["color"].lower()) for t in NOW["teams"]}
-IDS = rows("ids.csv"); site = {r["bref_id"]: r["site_id"] for r in IDS}; bref = {}; names = {}
+IDS = both("ids.csv"); site = {r["bref_id"]: r["site_id"] for r in IDS}; bref = {}; names = {}
 for r in IDS: bref.setdefault(r["site_id"], r["bref_id"]); names[r["site_id"]] = r["name"]
 SHORT = {"PHO": "PHX", "BRK": "BKN", "CHO": "CHA", "CHH": "CHA", "WSB": "WAS"}   # Basketball-Reference's codes -> the usual ones
 team, spans = {}, defaultdict(list)   # (season, their code) -> ours; ours -> [first season, last season, short name, full name, colour, logo ("today" = the current one, "" = none that is certain: the team's letters are shown)]
-for r in sorted(rows("teams.csv"), key=lambda r: int(r["season"])):
+for r in sorted(both("teams.csv"), key=lambda r: int(r["season"])):
     y, tm = int(r["season"]), r["tm"]; team[y, r["bref_abbr"]] = tm
-    if y > 2003: continue
+    if not FIRST <= y <= 2003: continue
     if (tm, y) == ("POR", 2003) or tm == "MEM" and y < 2001: r["logo"] = ""   # not certain which one was worn
     x = (SHORT.get(r["bref_abbr"], r["bref_abbr"]), f'{r["city"]} {r["name"]}'.strip(), (r["color"] or today[tm][2]).lower(), r["logo"] if r["logo"] in ("", "today") else "logos/" + r["logo"])
     s = spans[tm]
@@ -24,16 +32,17 @@ for r in sorted(rows("teams.csv"), key=lambda r: int(r["season"])):
     else: s.append([y, y, *x])
     if x[3] not in ("", "today") and not os.path.exists("data/preview/" + x[3]): print("no logo file:", x[3], y)
 POS = {"PG": "G", "SG": "G", "G": "G", "SF": "F", "PF": "F", "F": "F", "C": "C"}
+CAR = {r["player_id"]: POS.get(r["pos"].split("-")[0]) for r in rows("bref/Player_Career_Info.csv")}
 def read(f):   # season -> player -> [the season's total, the team he played most for, position]
     D = defaultdict(lambda: defaultdict(list))
     for r in rows("bref/" + f):
-        if 1970 <= int(r["season"]) <= 2003 and r["lg"] == "NBA": D[int(r["season"])][r["player_id"]].append(r)
+        if FIRST <= int(r["season"]) <= 2003 and r["lg"] == "NBA": D[int(r["season"])][r["player_id"]].append(r)
     out = {}
     for y, ps in D.items():
         out[y] = {}
         for i, xs in ps.items():
             sum_ = [r for r in xs if r["team"] == "TOT" or re.fullmatch(r"\dTM", r["team"])]; one = [r for r in xs if r not in sum_]
-            most = max(one, key=lambda r: (num(r["mp"]) or 0, num(r["g"]) or 0)); out[y][i] = (sum_ or one)[0], team.get((y, most["team"])), POS.get(((sum_ or one)[0]["pos"] or most["pos"]).split("-")[0])
+            most = max(one, key=lambda r: (num(r["mp"]) or 0, num(r["g"]) or 0)); out[y][i] = (sum_ or one)[0], team.get((y, most["team"])), POS.get(((sum_ or one)[0]["pos"] or most["pos"]).split("-")[0]) or (POS.get(most["pos"].split("-")[0]) or CAR.get(i) if y < 1970 else None)
     return out
 TOT, ADV = read("Player_Totals.csv"), read("Advanced.csv")
 # ---- season stats: only the ones that were kept that year (k = the ones there are, no = per-game numbers there aren't)
@@ -60,11 +69,19 @@ def stats(y, R):   # R: site id -> (possessions, games, position)
     lg = 100 * sum(t["pts"] for t in T.values()) / (2 * sum(t["fga"] + .44 * t["fta"] for t in T.values()))
     open(f"{STATS}/{y}.js", "w", encoding="utf-8", newline="").write(f"(window.NPVSTATS = window.NPVSTATS || {{}})[{y}] = " + json.dumps({"ts": round(lg, 2), "k": ks, "no": no, "p": p}, separators=(",", ":")) + ";\n")
     return f"TS {lg:.1f}, {len(ks)} stats, not kept: {' '.join(no) or 'none'}"
+if AR.stats_only:   # possessions: minutes x his team's pace / 48, as the estimates count them (the season's average pace for Baltimore 1954-55, which has none)
+    PACE = {(int(r["season"]), r["abbreviation"]): num(r["pace"]) for r in rows("bref/Team_Summaries.csv") if r["lg"] == "NBA"}; PO = defaultdict(float)
+    for r in rows("bref/Player_Totals.csv"):
+        y = int(r["season"])
+        if r["lg"] == "NBA" and FIRST <= y <= 1970 and not re.fullmatch(r"\dTM|TOT", r["team"]) and num(r["mp"]): PO[y, r["player_id"]] += num(r["mp"]) / 48 * (PACE[y, r["team"]] or PACE[y, "NA"])
+    for y in range(FIRST, 1971 if FIRST == 1970 else 1970):
+        ps = sorted((i for i in TOT[y] if PO[y, i] >= 1), key=lambda i: -PO[y, i]); print(y, len(ps), "players |", stats(y, {site[i]: (PO[y, i], int(num(TOT[y][i][0]["g"])), TOT[y][i][2]) for i in ps}))
+    sys.exit()
 # ---- ratings
 S, seen, listed = {}, Counter(), defaultdict(Counter)
 for f in sorted(glob.glob(SRC + "/est/est_*.csv") + glob.glob(SRC + "/targets/targets_*.csv"), key=lambda f: f[-8:]):
     y = int(f[-8:-4]); real = "targets" in os.path.basename(f)
-    if not 1970 <= y <= 2003 or real != (y >= 1997): continue
+    if not FIRST <= y <= 2003 or real != (y >= 1997): continue
     out, R, lost = [], {}, []
     for r in csv.DictReader(open(f, encoding="utf-8-sig")):
         i = r["id"] if real else site.get(r["bref_id"]); t = TOT[y].get(bref.get(i))
@@ -80,9 +97,9 @@ for xs in S.values():
 # ---- photos: the NBA's number, and how far down the photo the top of his head is (as in heads.js); players with none get their initials
 photos, heads = {}, {}
 if os.path.exists(SRC + "/photos.csv"):
-    for r in rows("photos.csv"):
+    for r in both("photos.csv"):
         if r["site_id"] in seen and r["site_id"] not in OLD["players"] and r["use"] == "yes" and r["nba_id"].isdigit(): photos[r["site_id"]] = int(r["nba_id"]); heads[r["site_id"]] = r["digit"]
 bare = [i for i in P if i not in photos]
 out = {"teams": spans, "players": P, "seasons": S, "photos": photos, "heads": heads, "bare": bare}
-open("site/early.js", "w", encoding="utf-8", newline="").write("window.NPVEARLY = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
-print(len(seen), "players,", len(P), "of them new,", sum(map(len, S.values())), "player-seasons,", len(photos), "photos,", round(os.path.getsize("site/early.js") / 1024), "KB")
+open(EARLY, "w", encoding="utf-8", newline="").write("window.NPVEARLY = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
+print(len(seen), "players,", len(P), "of them new,", sum(map(len, S.values())), "player-seasons,", len(photos), "photos,", round(os.path.getsize(EARLY) / 1024), "KB")
