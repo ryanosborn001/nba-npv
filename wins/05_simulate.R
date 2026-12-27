@@ -100,6 +100,12 @@ seed_one <- function(w, cw, dw, hwcol, ctx) {
   seed
 }
 
+# each team's seed today, from the results so far
+seeds_now <- function(games, standings) {
+  ctx <- make_context(games, games[0]); st <- standings[match(ctx$tms, tm)]
+  setNames(seed_one(st$w / pmax(1, st$w + st$l), ctx$cw0, ctx$dw0, logical(0), ctx), ctx$tms)
+}
+
 # ---------------------------------------------------------------- run --------
 run_simulation <- function(fetched, players, teams, n_sims = CFG$n_sims, today = today_us()) {
   pr <- load_params()
@@ -137,6 +143,7 @@ run_simulation <- function(fetched, players, teams, n_sims = CFG$n_sims, today =
   ab_now <- blend_at(pr, teams$g[match(ctx$tms, teams$tm)])
   str_end <- ab_now$a * last_str$rapm_net + ab_now$b * teams$res_net[match(ctx$tms, teams$tm)]
 
+  set.seed(as.integer(today)); now <- seeds_now(games, fetched$standings)
   set.seed(as.integer(today))
   W <- matrix(0L, 30, n_sims); SEED <- matrix(0L, 30, n_sims); PO <- matrix(FALSE, 30, n_sims)
   BEST <- numeric(30); HW_sum <- numeric(G)
@@ -182,7 +189,7 @@ run_simulation <- function(fetched, players, teams, n_sims = CFG$n_sims, today =
                                                             p = as.numeric(table(W[i, ])) / n_sims)))
   fut[, p_home_sim := HW_sum / n_sims]
   out <- list(date = today, n_sims = n_sims, sigma_game = sig_g, tau = setNames(tau_tm, ctx$tms),
-              proj = proj, seed_grid = seed_grid, win_dist = win_dist,
+              proj = proj, seeds_now = now, seed_grid = seed_grid, win_dist = win_dist,
               games = fut[, .(game_id, date, home, away, neutral, b2b_h, b2b_a, rapm_net_h, rapm_net_a,
                               res_net_h, res_net_a, margin, p_home, p_home_sim)],
               team_dates = fs$team_dates, player_dates = fs$player_dates)

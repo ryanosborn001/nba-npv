@@ -31,6 +31,7 @@ team_page_data <- function(C, E, R, B, games, WN = NULL) {
     pj <- WN$sim$proj[, .(tm, pw = round(proj_w, 1), lo = lo80, hi = hi80, po = round(p_playoffs, 3), t6 = round(p_top6, 3), pi = round(p_playin, 3))]
     sg <- as.data.table(WN$sim$seed_grid); sc <- setdiff(names(sg), "tm"); M <- as.matrix(sg[, ..sc]); b <- max.col(M, ties.method = "first")
     pj <- merge(pj, data.table(tm = sg$tm, sd = as.integer(gsub("[^0-9]", "", sc[b])), sp = round(M[cbind(seq_along(b), b)], 3)), by = "tm")
+    if (!is.null(WN$sim$seeds_now)) pj[, cs := as.integer(WN$sim$seeds_now[tm])]   # its seed today
     T <- merge(T, pj, by = "tm", all.x = TRUE)
   }
   num <- c("oe", "op", "de", "dp", "noe", "nop", "nde", "ndp"); T[, (num) := lapply(.SD, r2), .SDcols = num]
