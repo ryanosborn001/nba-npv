@@ -135,6 +135,19 @@ SD <- file.path(CFG$paths$site_dir, "onoff"); dir.create(SD, showWarnings = FALS
 H <- D; H$teams <- setNames(rep(list(NULL), length(tms)), tms); H$teams <- NULL
 writeLines(paste0("window.ONOFF=", sub("\\}$", ",\"teams\":{}}", clean(toJSON(H, digits = NA))), ";"), file.path(SD, "index.js"))
 for (i in seq_along(tms)) writeLines(paste0("ONOFF.teams.", tms[i], "=", clean(toJSON(PER[[i]], digits = NA)), ";"), file.path(SD, paste0(tms[i], ".js")))
+# the home page's On/Off picture: every player's team per 100 possessions with him on and off the floor, [offence on, defence on, offence off, defence off].
+# The same sums as onoff_calc.js with one player picked: his time with the team only, every minute counted (the page's own starting settings, OO_SET)
+WIN <- ST[, .(gi = unlist(Map(seq, from, to))), by = .(id, tm)]; WIN[, ix := PL$ix[match(id, PL$id)]]
+Z <- R[, .(ptsO = sum(2 * fgmO + m3O + ftmO + techO), possO = sum(possO), ptsD = sum(2 * fgmD + m3D + ftmD + techD), possD = sum(possD)), by = .(tm, gi, lu)]
+TOT <- Z[, lapply(.SD, sum), by = .(tm, gi), .SDcols = c("ptsO", "possO", "ptsD", "possD")]
+ONL <- Z[, .(ix = as.integer(unlist(strsplit(lu, ",")))), by = .(tm, gi, lu, ptsO, possO, ptsD, possD)][, lapply(.SD, sum), by = .(tm, gi, ix), .SDcols = c("ptsO", "possO", "ptsD", "possD")]
+HM <- merge(merge(WIN, TOT, by = c("tm", "gi")), ONL, by = c("tm", "gi", "ix"), all.x = TRUE, suffixes = c("", "1"))
+for (k in c("ptsO1", "possO1", "ptsD1", "possD1")) set(HM, which(is.na(HM[[k]])), k, 0)
+HM <- HM[, lapply(.SD, sum), by = .(id, tm), .SDcols = c("ptsO", "possO", "ptsD", "possD", "ptsO1", "possO1", "ptsD1", "possD1")]
+HM[, `:=`(a = 100 * ptsO1 / possO1, b = 100 * ptsD1 / possD1, c = 100 * (ptsO - ptsO1) / (possO - possO1), d = 100 * (ptsD - ptsD1) / (possD - possD1))]
+HM <- HM[is.finite(a + b + c + d) & pmin(possO1, possD1, possO - possO1, possD - possD1) >= 200]   # fewer is what the On/Off page marks as a small sample (OO_SMALL)
+HL <- lapply(split(HM, by = "id"), function(h) setNames(lapply(seq_len(nrow(h)), function(i) round(c(h$a[i], h$b[i], h$c[i], h$d[i]), 7)), h$tm))
+writeLines(paste0("window.NPVOO=", toJSON(HL, digits = NA), ";"), file.path(SD, "home.js"))
 log_msg(sprintf("On/off: %d games, %d lineup rows, %d team files", nrow(G), nrow(R), length(tms)))
 invisible(TRUE)
 }
