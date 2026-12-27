@@ -865,8 +865,8 @@
     ["Player", [["age", "Age", 1, 2, 0, "His age on 1 February of that season."], ["ht", "Height", 1, 2, 0, "Listed height. Type it as 6-10."]]]];
   const QS = Object.fromEntries(QG.flatMap(g => g[1]).map(([k, l, step, give, pct, tip]) => [k, { k, l, step, give, pct, tip: tip || statTip[k] || "" }]));
   const RATE = ["npv", "off", "def", "oe", "op", "de", "dp"], BOXK = { min: 0, pts: 1, reb: 2, ast_g: 3, stl_g: 4, blk_g: 5, tov_g: 6 }, BOXN = ["min", "pts", "reb", "ast", "stl", "blk", "tov"], OPS = [["ge", "at least"], ["le", "at most"], ["in", "between"]];
-  const READY = [["Rim protectors who shoot threes", "all", "blk_ge_4~fg3_ge_35~tpar_ge_25"], ["30 points a game on great shooting", "all", "pts_ge_30~rts_ge_5"], ["Big playmakers", "all", "ht_ge_82~ast_ge_25"], ["Lockdown guards", "all", "p_G~stl_ge_3~def_ge_1.5"], ["Stars at 22 or younger", "all", "age_le_22~npv_ge_5"], ["Under 20% usage, still elite", "all", "usg_le_20~npv_ge_5"]];
-  let Q = { s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [], sort: "npv", dir: -1, drawn: 0, who: null, wide: 1 };
+  const READY = [["Rim protectors who shoot threes", "all", "blk_ge_4~fg3_ge_35~tpar_ge_25"], ["30 points a game on great shooting", "all", "pts_ge_30~rts_ge_5"], ["Big playmakers", "all", "ht_ge_82~ast_ge_25"], ["Lockdown guards", "all", "p_G~stl_ge_3~def_ge_1.5"], ["3-and-D", "all", "usg_le_20~fg3_ge_37~tpar_ge_50~def_ge_1.5"], ["Safe hands", "all", "ast_ge_35~tov_le_12"], ["Stars at 22 or younger", "all", "age_le_22~npv_ge_5"], ["Under 20% usage, still elite", "all", "usg_le_20~npv_ge_5"]];
+  let Q = { s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [], sort: "npv", dir: -1, drawn: 0, who: null, wide: 1, one: false };
   // the seasons looked at, and one season's players: x = the rating line, q = [per game, stats, percentiles]
   const qSpan = () => Q.s === "now" ? [NOW] : Q.s === "all" ? span(FIRST, NOW) : span(Math.min(Q.a, Q.b), Math.max(Q.a, Q.b));
   const qSea = {}, qBio = () => window.NPVBIO || {};
@@ -888,14 +888,19 @@
   const feet = v => `${Math.floor(v / 12)}-${v % 12}`, qNum = (k, t) => { t = String(t).replace("−", "-").trim(); const m = k === "ht" && t.match(/^(\d)\s*[-'’ ]\s*(\d{1,2})/); const v = m ? +m[1] * 12 + +m[2] : parseFloat(t.replace(",", ".")); return isNaN(v) ? null : k === "ht" && v > 100 ? Math.round(v / 2.54) : k === "ht" && v < 9 ? Math.round(v * 12) : v; };
   const qShow = (k, v) => v == null ? "–" : k === "ht" ? feet(v) : k === "g" || k === "age" ? v : RATE.includes(k) || k === "sm" || k === "rts" ? sg(v) : (+v).toFixed(1);
   const passes = (c, v) => v != null && (c.op === "ge" ? v >= c.v : c.op === "le" ? v <= c.v : v >= Math.min(c.v, c.w) && v <= Math.max(c.v, c.w));
+  // a shooting number only counts with enough attempts over the season: 1 a scheduled game for threes, rim and mid-range, half a free throw, 3 shots for the rest. Attempts are worked back from points, true shooting and the rates
+  const SHOTS = { fg3: ["tpar", 1], rim_pct: ["rim_rate", 1], mid_pct: ["mid_rate", 1], ft: ["ftr", .5], ts: ["", 3], rts: ["", 3], sm: ["", 3] };
+  const enough = (S, r, k) => { if (!SHOTS[k]) return true; const [of, need] = SHOTS[k], v = j => val(S, r, j), pts = v("pts"), ts = v("ts"); if (!pts || !ts) return false; S.len = S.len || Math.max(...S.rows.map(z => z.x.g));
+    return pts / (2 * ts / 100) / (1 + .44 * (v("ftr") || 0) / 100) * (of ? (v(of) || 0) / 100 : 1) * r.x.g >= need * S.len; };
+  const fitsOne = (S, r, c) => passes(c, c.pc ? pctOf(S, r, c.k) : val(S, r, c.k)) && enough(S, r, c.k);
   const set = c => c.v != null && (c.op !== "in" || c.w != null);
   // the address
-  const qWrite = () => [Q.s === "in" ? `s_${Q.a}_${Q.b}` : `s_${Q.s}`, Q.pos.length ? "p_" + Q.pos.join("") : "", Q.tm !== "ALL" ? "t_" + Q.tm : "", Q.min !== 500 ? "m_" + Q.min : "", Q.sort !== "npv" || Q.dir !== -1 ? `o_${Q.sort.replace("_", ".")}_${Q.dir < 0 ? "d" : "a"}` : "", ...Q.rows.filter(set).map(c => [c.k.replace("_", ".") + (c.pc ? "*" : ""), c.op, c.v, ...(c.op === "in" ? [c.w] : [])].join("_"))].filter(Boolean).join("~");
+  const qWrite = () => [Q.s === "in" ? `s_${Q.a}_${Q.b}` : `s_${Q.s}`, Q.pos.length ? "p_" + Q.pos.join("") : "", Q.tm !== "ALL" ? "t_" + Q.tm : "", Q.min !== 500 ? "m_" + Q.min : "", Q.one ? "b" : "", Q.sort !== "npv" || Q.dir !== -1 ? `o_${Q.sort.replace("_", ".")}_${Q.dir < 0 ? "d" : "a"}` : "", ...Q.rows.filter(set).map(c => [c.k.replace("_", ".") + (c.pc ? "*" : ""), c.op, c.v, ...(c.op === "in" ? [c.w] : [])].join("_"))].filter(Boolean).join("~");
   function qRead(s) {
-    const n = { ...Q, s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [], sort: "npv", dir: -1, who: null }, num = v => v !== "" && isFinite(v) ? +v : null, key = k => k.replace(".", "_");
+    const n = { ...Q, s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [], sort: "npv", dir: -1, who: null, one: false }, num = v => v !== "" && isFinite(v) ? +v : null, key = k => k.replace(".", "_");
     decodeURIComponent(s).split("~").forEach(t => { const [k, a, b, c] = t.split("_"), K = key(k.replace("*", ""));
       if (k === "s") { if (a === "all" || a === "now") n.s = a; else { const lim = v => Math.max(FIRST, Math.min(NOW, +v || NOW)); n.s = "in"; n.a = lim(a); n.b = lim(b || a); } }
-      else if (k === "p") n.pos = ["G", "F", "C"].filter(p => (a || "").includes(p)); else if (k === "t" && teamOf[a]) n.tm = a; else if (k === "m") n.min = num(a) ?? 500;
+      else if (k === "p") n.pos = ["G", "F", "C"].filter(p => (a || "").includes(p)); else if (k === "t" && teamOf[a]) n.tm = a; else if (k === "m") n.min = num(a) ?? 500; else if (k === "b") n.one = true;
       else if (k === "o") { const q = key(t.slice(2, -2)); if (QS[q] || ["name", "y"].includes(q)) { n.sort = q; n.dir = /a$/.test(t) ? 1 : -1; } }
       else if (QS[K] && OPS.some(o => o[0] === a) && num(b) != null) n.rows.push({ k: K, op: a, v: num(b), w: num(c), pc: k.includes("*") && QS[K].pct ? 1 : 0 }); });
     n.rows = n.rows.slice(0, 12); return n;
@@ -911,12 +916,13 @@
       <div class="toolbar qtools"><div class="seg" role="group" aria-label="Seasons">${[["now", "This season"], ["all", "All seasons"], ["in", "Choose seasons"]].map(([v, l]) => `<button type="button" data-qs="${v}">${l}</button>`).join("")}</div>
         <span class="qspan" hidden>${dd("qa", "", wins, Q.a || NOW - 1)}<span>to</span>${dd("qb", "", wins, Q.b || NOW - 1)}</span>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-qp="">All</button>${POS.map(([k, l]) => `<button type="button" data-qp="${k}">${l}</button>`).join("")}</div>
+        <button type="button" class="withest" id="qone" title="Show each player once, with his highest NPV season that fits">Best season only</button>
         <div class="dds">${dd("qt", "", [["ALL", "All teams"], ...TEAMS.map(t => [t.tm, full(t)])], Q.tm)}${dd("qm", "", [[0, "Any playing time"], ...[250, 500, 1000, 2000, 3000, 4000].map(v => [v, v.toLocaleString() + "+ possessions"])], Q.min, "right")}</div></div>
       <div class="qbox"><div id="qrows"></div><div class="qacts"><button type="button" class="btn ghost sm" id="qadd">Add a stat</button><button type="button" class="btn ghost sm" id="qmatch" aria-expanded="false">Match a player</button><button type="button" class="qlink" id="qclear">Clear</button></div>
         <div id="qwho" class="qwho" hidden></div></div>
       </div><div class="main"><p class="qnote" id="qnote" hidden></p><div class="table-wrap"><table class="players-table"><thead id="qhead"></thead><tbody id="qbody"></tbody></table></div></div></div>`;
     const $ = s => app.querySelector(s), $$ = s => app.querySelectorAll(s), page = app.firstElementChild;
-    function paintTop() { $$("[data-qs]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qs === Q.s)); $(".qspan").hidden = Q.s !== "in"; $$("[data-qp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qp ? Q.pos.includes(b.dataset.qp) : !Q.pos.length)); $("#qclear").hidden = !Q.rows.length; }
+    function paintTop() { $$("[data-qs]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qs === Q.s)); $(".qspan").hidden = Q.s !== "in"; $("#qone").hidden = Q.s === "now"; $("#qone").setAttribute("aria-pressed", Q.one); $$("[data-qp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qp ? Q.pos.includes(b.dataset.qp) : !Q.pos.length)); $("#qclear").hidden = !Q.rows.length; }
     const field = (c, i, w) => `<input class="input qv" data-i="${i}" data-w="${w}" ${c.k === "ht" ? `type="text" placeholder="6-10"` : `type="number" step="${c.pc ? 5 : QS[c.k].step}"`} aria-label="${esc(QS[c.k].l)}${w ? ", highest" : c.op === "in" ? ", lowest" : ""}" value="${(w ? c.w : c.v) == null ? "" : c.k === "ht" ? feet(w ? c.w : c.v) : w ? c.w : c.v}">`;
     function drawRows(focus) {
       $("#qrows").innerHTML = Q.rows.map((c, i) => `<div class="qrow">${dd("qk" + i, "", group(), c.k)}${dd("qo" + i, "", OPS, c.op)}<span class="qvs">${field(c, i, 0)}${c.op === "in" ? `<span>and</span>${field(c, i, 1)}` : ""}</span>${QS[c.k].pct ? `<button type="button" class="qpc" data-i="${i}" aria-pressed="${!!c.pc}" title="${RATE.includes(c.k) ? "Percentile in the league that season" : "Percentile at his position that season"}">percentile</button>` : ""}<button type="button" class="qx" data-i="${i}" aria-label="Remove ${esc(QS[c.k].l)}">${X}</button></div>`).join("")
@@ -929,7 +935,7 @@
       paintTop(); if (focus && $(focus)) { $(focus).focus({ preventScroll: true }); if ($(focus).select) $(focus).select(); }
     }
     // match a player: pick him, then a season; his numbers become ranges
-    const MATCH = ["usg", "rts", "tpar", "ast", "orb", "drb", "stl", "blk"], fits = rows => qSpan().reduce((n, y) => { const S = seasonRows(y); return n + (!S || rows.some(c => !kept_(S, c.k)) ? 0 : S.rows.filter(r => r.x.poss >= Q.min && rows.every(c => passes(c, val(S, r, c.k)))).length); }, 0);
+    const MATCH = ["usg", "rts", "tpar", "ast", "orb", "drb", "stl", "blk"], fits = rows => qSpan().reduce((n, y) => { const S = seasonRows(y); return n + (!S || rows.some(c => !kept_(S, c.k)) ? 0 : S.rows.filter(r => r.x.poss >= Q.min && rows.every(c => fitsOne(S, r, c))).length); }, 0);
     function openWho() {
       const w = $("#qwho"); w.hidden = false; $("#qmatch").setAttribute("aria-expanded", "true");
       w.innerHTML = `<label class="field"><span class="sr-only">Player to match</span>${LENS}<input class="input" id="qname" type="search" placeholder="Whose season?" autocomplete="off"></label><div class="qpick" id="qpick"></div>`;
@@ -945,7 +951,7 @@
     function shutWho() { $("#qwho").hidden = true; $("#qwho").innerHTML = ""; $("#qmatch").setAttribute("aria-expanded", "false"); Q.who = null; }
     function fillMatch() {
       const { id, y } = Q.who, S = seasonRows(y), r = S.rows.find(r => r.x.id === id); if (!r) return;
-      const ks = MATCH.filter(k => kept_(S, k) && val(S, r, k) != null), at_ = w => ks.map(k => { const v = val(S, r, k), g = QS[k].give * w; return { k, op: "in", v: +(k === "rts" ? v - g : Math.max(0, v - g)).toFixed(1), w: +(v + g).toFixed(1), pc: 0 }; });
+      const ks = MATCH.filter(k => kept_(S, k) && val(S, r, k) != null && enough(S, r, k)), at_ = w => ks.map(k => { const v = val(S, r, k), g = QS[k].give * w; return { k, op: "in", v: +(k === "rts" ? v - g : Math.max(0, v - g)).toFixed(1), w: +(v + g).toFixed(1), pc: 0 }; });
       if (!Q.who.base) Q.who.base = [.7, 1, 1.3, 1.6, 2, 2.5, 3, 4].find(w => fits(at_(w)) >= 10) || 4;   // as close as it can be with ten seasons to show for it
       Q.rows = at_(Q.who.base * Q.wide);
       drawRows(); run(1);
@@ -961,18 +967,20 @@
     function run(moving) {
       qSave(); const ys = qSpan(), mine = ++turn; if (moving) Q.drawn = 0;
       if (!qReady(ys)) { $("#qcount").textContent = ys.length > 1 ? "Loading every season…" : "Loading…"; qGet(ys).then(() => { if (mine === turn && page.isConnected) run(moving); }, failed); return; }
-      const conds = Q.rows.filter(set), left = new Map(), ok = (S, r, c) => passes(c, c.pc ? pctOf(S, r, c.k) : val(S, r, c.k)); hits = []; const miss = conds.map(() => 0);
+      const conds = Q.rows.filter(set), left = new Map(), ok = fitsOne; hits = []; const miss = conds.map(() => 0);
       ys.forEach(y => { const S = seasonRows(y); if (!S) return; const gone = conds.filter(c => !kept_(S, c.k)); gone.forEach(c => left.set(c.k, [...(left.get(c.k) || []), y]));
         S.rows.forEach(r => { const x = r.x; if (x.poss < Q.min || Q.pos.length && !Q.pos.includes(x.pos) || Q.tm !== "ALL" && x.tm !== Q.tm) return;
           let bad = -1, n = 0; for (let i = 0; i < conds.length && n < 2; i++) if (!ok(S, r, conds[i])) { bad = i; n++; } if (!n) hits.push([S, r]); else if (n === 1) miss[bad]++; }); });
       const keyOf = ([S, r]) => Q.sort === "name" ? r.x.name : Q.sort === "y" ? r.y : val(S, r, Q.sort); const ks = new Map(hits.map(h => [h, keyOf(h)]));
       hits.sort((a, b) => { const x = ks.get(a), y = ks.get(b); return typeof x === "string" ? Q.dir * x.localeCompare(y) : x == null || y == null ? (x == null) - (y == null) : Q.dir * (x - y) || b[1].x.npv - a[1].x.npv; });
-      const many = ys.length > 1, people = many ? new Set(hits.map(h => h[1].x.id)).size : hits.length;
-      $("#qcount").textContent = many ? `${hits.length.toLocaleString()} ${hits.length === 1 ? "season" : "seasons"} by ${people.toLocaleString()} ${people === 1 ? "player" : "players"}` : `${hits.length.toLocaleString()} ${hits.length === 1 ? "player" : "players"}`;
+      const many = ys.length > 1; if (many && Q.one) { const best = new Map(); hits.forEach(h => { const b = best.get(h[1].x.id); if (!b || h[1].x.npv > b[1].x.npv) best.set(h[1].x.id, h); }); hits = hits.filter(h => best.get(h[1].x.id) === h); }
+      const people = many ? new Set(hits.map(h => h[1].x.id)).size : hits.length;
+      $("#qcount").textContent = many && !Q.one ? `${hits.length.toLocaleString()} ${hits.length === 1 ? "season" : "seasons"} by ${people.toLocaleString()} ${people === 1 ? "player" : "players"}` : `${hits.length.toLocaleString()} ${hits.length === 1 ? "player" : "players"}`;
       // what is missing, and why
       const gone = [...new Set([...left.values()].flat())].sort((a, b) => a - b), names = [...left.keys()].map(k => QS[k].l), and = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
       const notes = !gone.length ? [] : [gone.length === ys.length ? `No ${and(names)} on record for ${many ? "those seasons" : "that season"}.` : `${gone.length} ${gone.length === 1 ? "season is" : "seasons are"} left out (${years(gone[0], gone[gone.length - 1])}), before ${and(names)} ${names.length > 1 ? "were all" : "was"} on record.`];
       if (conds.some(c => c.pc)) notes.push(`Percentiles are for players with 500+ possessions${conds.some(c => c.pc && !RATE.includes(c.k)) ? ", against others at their position that season" : ""}.`);
+      if (conds.some(c => SHOTS[c.k])) notes.push("Shooting numbers only count with enough attempts.");
       if (ys.some(y => est(y)) && conds.some(c => RATE.includes(c.k))) notes.push(`NPV before ${yrs(REAL)} is an estimate.`);
       const nt = $("#qnote"); nt.textContent = notes.join(" "); nt.hidden = !notes.length;
       draw(conds, many, miss);
@@ -996,6 +1004,7 @@
     $$("[data-qs]").forEach(b => b.onclick = () => { Q.s = b.dataset.qs; if (Q.s === "in" && !Q.a) { Q.a = Q.b = NOW - 1; } paintTop(); run(1); });
     DDH.qa = v => { Q.a = +v; setDD("qa", v); if (Q.b < Q.a) { Q.b = Q.a; setDD("qb", v); } run(1); }; DDH.qb = v => { Q.b = +v; setDD("qb", v); if (Q.a > Q.b) { Q.a = Q.b; setDD("qa", v); } run(1); };
     DDH.qt = v => { Q.tm = v; setDD("qt", v); run(1); }; DDH.qm = v => { Q.min = +v; setDD("qm", v); run(1); };
+    $("#qone").onclick = () => { Q.one = !Q.one; paintTop(); run(1); };
     $$("[data-qp]").forEach(b => b.onclick = () => { const k = b.dataset.qp; Q.pos = !k ? [] : Q.pos.includes(k) ? Q.pos.filter(x => x !== k) : [...Q.pos, k]; if (Q.pos.length === 3) Q.pos = []; paintTop(); run(1); });
     $("#qadd").onclick = () => { const k = ["usg", "ts", "ast", "stl", "blk", "npv", "pts"].find(k => !Q.rows.some(c => c.k === k)) || "pts"; Q.rows.push({ k, op: "ge", v: null, w: null, pc: 0 }); drawRows(); const b = $(`[data-dd="qk${Q.rows.length - 1}"] .dd-btn`); if (b) b.click(); };
     $("#qmatch").onclick = () => $("#qwho").hidden ? openWho() : shutWho(); $("#qclear").onclick = () => { Q.rows = []; shutWho(); drawRows(); run(1); };
