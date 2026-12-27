@@ -177,7 +177,7 @@
     on(el, "pointerleave", () => clearTimeout(soon));
     on(el, "pointerdown", () => { was = cur; before = state; });
     on(el, "click", e => { if (!ready) return skip(); const i = spotOf(e); if (i == null) return; if (e.pointerType === "touch" && i !== was) return point(i); go(i); });
-    el.querySelectorAll(".h-ax label").forEach(l => on(l.firstElementChild.nextElementSibling, "change", e => { keep.ax[+l.dataset.a] = e.target.value; query(); if (state !== "query") return; next = pics.query.t.slice(); due.fill(performance.now()); if (!next[cur].o) cur = P.reduce((b, _, i) => next[i].o ? i : b, cur); show(cur); qa = 0; calm.matches ? snap() : run(); }));
+    el.querySelectorAll(".h-ax label").forEach(l => on(l.firstElementChild.nextElementSibling, "change", e => { keep.ax[+l.dataset.a] = e.target.value; query(); more(pics.query.t); if (state !== "query") return; next = pics.query.t.slice(); due.fill(performance.now()); if (!next[cur].o) cur = P.reduce((b, _, i) => next[i].o ? i : b, cur); show(cur); qa = 0; calm.matches ? snap() : run(); }));
     menu.forEach(a => { on(a, "focus", () => { if (a.matches(":focus-visible")) become(a.dataset.k, a); }); on(a, "click", e => { if (e.pointerType === "touch" && before !== a.dataset.k) { e.preventDefault(); become(a.dataset.k, a); } }); });   // touch: the first tap shows the picture, the second opens the page
     on(codes, "pointerover", e => { const a = e.target.closest("a"); if (a && e.pointerType === "mouse") pick(a.dataset.t); }); on(codes, "pointerout", e => { if (e.pointerType === "mouse") pick(null); });
     on(codes, "focusin", e => { if (e.target.matches(":focus-visible")) pick(e.target.dataset.t); }); on(codes, "focusout", () => pick(null));
