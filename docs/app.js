@@ -223,13 +223,14 @@
   const seasonOf = p => !p.y ? 0 : L.three ? pastOf(p.id).filter(x => x.y > p.y - 3 && x.y <= p.y).reduce((a, x) => !a || x.npv > a.npv && x.poss >= YEAR_POSS || a.poss < YEAR_POSS ? x : a, null)?.y || 0 : p.y;
   const playerHref = p => { const y = seasonOf(p); return `#/player/${p.id}${y ? "/" + y : ""}`; };
   const peaks = {};   // "best": each player's best finished season; or one year
+  const bests = () => peaks.best || (pastOf(""), peaks.best = [...past].flatMap(([id, xs]) => { const x = best(xs); return x ? [{ ...x, name: (byId[id] || { name: NPVPAST.players[id][0] }).name }] : []; }));
   function pool() {
     if (!peak()) return D.players;
     if (L.three) return pool3();
-    const k = L.when || "best";
+    const k = L.when || "best"; if (k === "best") return bests();
     if (!peaks[k]) { pastOf(""); const out = peaks[k] = [];
-      past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id], x = best(xs);
-        (L.when ? xs.filter(a => a.y === L.when) : x ? [x] : []).forEach(a => out.push({ ...a, name: b ? b.name : q[0] })); }); }
+      past.forEach((xs, id) => { const b = byId[id], q = NPVPAST.players[id];
+        xs.filter(a => a.y === L.when).forEach(a => out.push({ ...a, name: b ? b.name : q[0] })); }); }
     return peaks[k];
   }
   // the same for three seasons in a row (y = the last of them)
@@ -358,11 +359,12 @@
     ["oe", "op", "de", "dp"].forEach(k => { CELL[k] = p => `<td class="r num ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
     ["off", "def"].forEach(k => { CELL[k] = p => `<td class="r num side-col-cell ${cls(lv(p, k))}">${sg(lv(p, k), dg)}</td>`; });
     const pbody = document.getElementById("pbody"), rowsOf = (a, b) => rows.slice(a, b).map((p, n) => `<tr data-id="${p.id}" data-key="${p.id}-${p.y || ""}">${cols.map(([k]) => CELL[k](p, a + n)).join("")}</tr>`).join("");
-    let drawn = Math.max(40, L.need || 0); L.need = 0;
+    let drawn = Math.max(Math.ceil(window.innerHeight / 60) + 3, L.need || 0); L.need = 0;   // a screenful first; the rest follows once the page has arrived
     L.more = n => { if (drawn >= rows.length || !pbody.isConnected) return false; pbody.insertAdjacentHTML("beforeend", rowsOf(drawn, drawn + n)); drawn += n; return drawn < rows.length; };
-    clearTimeout(L.fill); L.fill = setTimeout(function rest() { if (root.dataset.in) return void (L.fill = setTimeout(rest, 200)); idle(() => { if (L.more(15)) L.fill = setTimeout(rest, 40); }); }, 600);
-    const pen = L.pen || (L.pen = document.createElement("canvas").getContext("2d")); pen.font = "500 16px " + getComputedStyle(document.body).fontFamily; const wide = new Map(), long = f => rows.reduce((m, p) => { const s = f(p); let n = wide.get(s); if (n === undefined) wide.set(s, n = pen.measureText(s).width); return n > m[0] ? [n, p] : m; }, [0, rows[0]])[1], bare = h => h.replace(/<[^>]*>/g, "");
-    document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(tmLong)] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p) > rankOf.get(a) ? p : a)] : [long(p => bare(f(p, 0)))];
+    clearTimeout(L.fill); L.fill = setTimeout(function rest() { if (root.dataset.in) return void (L.fill = setTimeout(rest, 200)); idle(() => { if (pbody.rows.length < 300 && L.more(15)) L.fill = setTimeout(rest, 40); }); }, 480);
+    const pen = L.pen || (L.pen = document.createElement("canvas").getContext("2d")); pen.font = "500 16px " + getComputedStyle(document.body).fontFamily; const wide = L.wide || (L.wide = new Map()), long = f => rows.reduce((m, p) => { const s = f(p); let n = wide.get(s); if (n === undefined) wide.set(s, n = pen.measureText(s).width); return n > m[0] ? [n, p] : m; }, [0, rows[0]])[1], bare = h => h.replace(/<[^>]*>/g, "");
+    const ends = (k, f) => { let a = rows[0], b = a, x = lv(a, k) ?? 0, y = x; for (const p of rows) { const v = lv(p, k) ?? 0; if (v < x) { x = v; a = p; } if (v > y) { y = v; b = p; } } const w = p => pen.measureText(bare(f(p, 0))).width; return [w(a) > w(b) ? a : b]; };
+    document.getElementById("psize").innerHTML = rows.length ? `<tr>${cols.map(([k]) => { const f = CELL[k], ps = k === "name" ? [long(p => p.name), long(tmLong)] : k === "rank" ? [rows.reduce((a, p) => rankOf.get(p) > rankOf.get(a) ? p : a)] : k === "tm" || k === "y" ? [long(p => k === "y" ? p.when : peak() ? tmAb(p) : p.tm)] : ends(k, f);   // a number column is as wide as its smallest or its largest number
       return f(ps[0], 0).replace(/>/, `><div>${ps[1] ? f(ps[1], 0).replace(/^<td[^>]*>|<\/td>$/g, "") : ""}`).replace(/<\/td>$/, "</div></td>"); }).join("")}</tr>` : "";
     pbody.innerHTML = rowsOf(0, drawn) ||
       `<tr><td colspan="${cols.length}" class="muted" style="padding:28px;text-align:center">No players match. The list shows ${peak() ? "seasons" : "players"} with ${least().toLocaleString()}+ possessions${peak() ? "" : "; use the search at the top of the page to find anyone else"}.</td></tr>`;
@@ -837,7 +839,7 @@
 
   // ---------------- router
   // from: the list a profile was opened from
-  let lastPage = null, toTop = false, from = "players"; const spots = new Map();
+  let leaveHome = null, lastPage = null, toTop = false, from = "players"; const spots = new Map();
   if ("scrollRestoration" in history) { history.scrollRestoration = "manual"; window.addEventListener("pagehide", () => { history.scrollRestoration = "auto"; }); }
 
   // the top bar slips away while reading down and comes back on the way up; the line under the open tab slides across
@@ -849,13 +851,13 @@
   function ink() { const a = nav.querySelector('[aria-current="page"]'); line.style.opacity = a ? 1 : 0; if (a) line.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`; }
   window.addEventListener("resize", ink); if (window.ResizeObserver) new ResizeObserver(ink).observe(nav); if (document.fonts) document.fonts.ready.then(ink);
   // the tabs and the logo always start at the top, even when that page is already open
-  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/") || (lastPage === "players" && !["onoff", "peak", "teams"].includes(a.dataset.route)); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
+  document.querySelectorAll(".brand, .nav a").forEach(a => a.addEventListener("click", () => { const same = new URL(a.href).hash === (location.hash || "#/"); if (same) window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); else toTop = true; }));
 
   // moving between pages: the new page is put up at once, then eases in; the photo or logo that was clicked flies to its place on top of it
   const shown = sel => { const el = [...document.querySelectorAll(sel)].find(x => { const b = x.getBoundingClientRect(); return onScreen(b) && b.bottom > 40; }); return el || null; };
-  const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak", "teams", "team"].includes(p) ? p : p === "about" ? p : "players", a: p === "onoff" ? (a || "").split("@")[0] : a, ids: [b, c].filter(Boolean) }; };
+  const cut = h => { const [p, a, b, c] = h.replace(/^#\/?/, "").split("/"); return { p: ["player", "onoff", "peak", "teams", "team"].includes(p) ? p : p === "about" || p === "players" ? p : "home", a: p === "onoff" ? (a || "").split("@")[0] : a, ids: [b, c].filter(Boolean) }; };
   // where a player's photo, or a team's logo, sits on a page
-  const spot = (v, id, tm, landing) => tm && v.p === "teams" ? shown(`#tbody tr[data-tm="${tm}"] .tlogo img:is(.lt, .dk)`) : tm && v.p === "team" ? shown(".crest .tlogo") : v.p === "team" ? shown(`#tbody tr[data-id="${id}"] .av`) : tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[data-tm="${tm}"] .tlogo img`))
+  const spot = (v, id, tm, landing) => v.p === "home" ? (tm ? null : shown(`.h-pic[data-id="${id}"] .h-face`)) : tm && v.p === "teams" ? shown(`#tbody tr[data-tm="${tm}"] .tlogo img:is(.lt, .dk)`) : tm && v.p === "team" ? shown(".crest .tlogo") : v.p === "team" ? shown(`#tbody tr[data-id="${id}"] .av`) : tm ? (v.a ? shown(".tl-logo:is(.lt, .dk)") : shown(`.oo-teams a[data-tm="${tm}"] .tlogo img`))
     : v.p === "players" || v.p === "peak" ? shown(`#pbody tr[data-id="${id}"] .av`) : v.p === "player" ? shown(".hero .shot")
     : v.ids.includes(id) ? shown(`.oo-face[data-id="${id}"] .in`) : shown(`.oo-players [data-id="${id}"] .pic`);
   let at = location.hash, flight = null;
@@ -875,10 +877,28 @@
     const y0 = window.scrollY, follow = () => { box.style.marginTop = y0 - window.scrollY + "px"; };   // stays with the page if it's scrolled mid-flight
     window.addEventListener("scroll", follow, { passive: true });
     const end = () => { if (flight !== end) return; flight = flying = null; window.removeEventListener("scroll", follow); land.style.visibility = ""; box.remove(); ok(); }; flight = end;
-    const far = Math.hypot(a.left - b.left, a.top - b.top), ms = Math.round(Math.min(190, 150 + far / 20));
+    const far = Math.hypot(a.left - b.left, a.top - b.top), ms = Math.round(Math.min(440, 320 + far / 8));   // unhurried, so the eye can follow it; the page underneath is already there
     const m = travelTo(box, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: "none" }], ms);
     if (m) { m.onfinish = m.oncancel = end; setTimeout(end, ms + 250); } else end();
   }
+  // changing pages: the page being left stays on screen for a moment, above the new one, and fades while the new one arrives. Rows out of sight are dropped first, so it is light to move
+  let ghost = null;
+  function leave(page) {
+    if (ghost) ghost(1);
+    const rows = [...page.querySelectorAll("tbody tr")], seen = rows.filter(r => onScreen(r.getBoundingClientRect())), first = seen[0], keep = new Set(seen), r = page.getBoundingClientRect(), y = first && first.getBoundingClientRect().top, box = document.createElement("div");
+    box.className = "ghost"; box.inert = true; box.setAttribute("aria-hidden", "true");
+    rows.forEach(x => { if (!keep.has(x) && x.parentNode.id !== "psize") x.remove(); }); page.querySelectorAll("[id]").forEach(x => { if (x.id !== "psize") x.removeAttribute("id"); });
+    page.style.cssText += `;position:absolute;margin:0;left:${r.left}px;top:${r.top}px;width:${r.width}px`; box.append(page); document.body.append(box);
+    if (first && r.top < 0) page.style.top = r.top + y - first.getBoundingClientRect().top + "px";
+    let going = false; const end = () => { box.remove(); if (ghost === go) ghost = null; };
+    const go = ghost = now => { if (now) return end(); if (going) return; going = true; box.style.opacity = 0;
+      const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: "ease-out" }); a.onfinish = a.oncancel = end; setTimeout(end, 400);
+      if (page.matches(".home")) page.querySelector("canvas").animate([{ transform: "none" }, { transform: "scaleY(0)" }], { duration: 110, easing: "ease-in", fill: "forwards" }); };
+    return go;
+  }
+  // the menu word on the home page and the heading of the page it opens are the same word: one grows into the other
+  const word = v => app.querySelector(v.p === "home" ? `.h-menus [data-k="${v.w}"]` : "h1"), ink0 = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+  const around = n => { const out = []; for (; n && n !== app.firstElementChild; n = n.parentElement) out.push(...[...n.parentElement.children].filter(x => x !== n)); return out; };
   function travel() {
     if (flight) flight();
     ooTake();
@@ -888,24 +908,30 @@
     const same = A.p === "onoff" && B.p === "onoff" && A.a && A.a === B.a, tm = A.p === "onoff" && B.p === "onoff" && !same ? A.a || B.a : A.p === "teams" && B.p === "team" ? B.a : A.p === "team" && B.p === "teams" ? A.a : "";
     const id = same ? B.ids.find(i => !A.ids.includes(i)) || A.ids.find(i => !B.ids.includes(i)) : A.p === "player" ? A.a : B.p === "player" ? B.a : "";
     const el = !(id || tm) || (A.p === B.p && !same && !tm) ? null : spot(A, id, tm), img = el && (el.matches("img") ? el : el.querySelector("img:last-of-type")), a = el && el.getBoundingClientRect(), src = img && (img.currentSrc || img.src);
-    const here = at, was = app.firstElementChild;
+    const here = at, was = app.firstElementChild, W = ["players", "peak", "teams", "onoff"], key = v => W.includes(v.p) && !v.a ? v.p : "", w1 = A.p === "home" ? key(B) : B.p === "home" ? key(A) : "", n0 = w1 && word({ ...A, w: w1 }), r0 = n0 && ink0(n0);
     const parts = () => new Map([".oo-card2", ".oo-players"].map(q => [q, app.querySelector(q)]).filter(x => x[1])), old = same ? new Map([...parts()].map(([q, x]) => [q, x.getBoundingClientRect()])) : null;
     // everything is measured where it will finally sit, before anything on the new page starts to move
-    const arrive = () => { if (at !== here) return;
+    const gone = same || !was ? null : leave(was); if (gone) { if (r0 && onScreen(r0)) n0.style.visibility = "hidden"; if (img) img.style.visibility = "hidden"; }
+    const arrive = () => { if (gone) gone(); if (at !== here) return;
+      const n1 = r0 && onScreen(r0) && word({ ...B, w: w1 }), r1 = n1 && ink0(n1);
       const land = el && spot(B, id, tm, 1), blocks = same ? [...parts()].map(([q, x]) => [x, old.get(q), x.getBoundingClientRect()]) : [];
       if (land) fly(a, src, land);
       if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 180); });
       else if (B.p === "player" || B.p === "team" && tm) settle(app.querySelectorAll(".hero .who, .hero .tot, .main > .sec"));
+      else if (r1 && r1.width) { const b = n1.getBoundingClientRect(), k = r0.height / r1.height; n1.style.transformOrigin = `${r1.left - b.left}px ${r1.top - b.top}px`;
+        around(n1).forEach(x => x.matches("canvas") ? move(x, [{ opacity: 0, transform: "scaleY(.02)" }, { opacity: 1, transform: "none" }], 170) : move(x, [{ opacity: 0 }, { opacity: 1 }], 170, 20)); travelTo(n1, [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${k})` }, { transform: "none" }], 340); }
       else if (land) move(app.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], 240);   // only fades: a page that slid would carry the landing spot with it
       else settle([app.firstElementChild].filter(Boolean)); };
-    const w = route(); if (w && w.then && (app.firstElementChild === was || el && !spot(B, id, tm, 1))) w.then(arrive, () => {}); else arrive();   // some pages, or the picture's place on them, arrive a moment later
+    const w = route(); if (w && w.then && (!app.firstElementChild || app.firstElementChild === was || el && !spot(B, id, tm, 1))) w.then(arrive, () => { if (gone) gone(); }); else arrive();   // some pages, or the picture's place on them, arrive a moment later
     return w;
   }
-  // old addresses still work: everything that was removed opens Players
+  // old addresses still work: everything that was removed opens the home page
   function route() {
     let waitFor, [page, arg, arg2, arg3] = location.hash.replace(/^#\/?/, "").split("/");
-    if (page === "teams" && !TMS.length || page === "team" && !tmsOf[arg]) { page = teamOf[arg] ? "onoff" : TMS.length ? "teams" : "players"; arg2 = arg3 = ""; if (page !== "onoff") arg = ""; history.replaceState(null, "", `#/${page}${arg ? "/" + arg : ""}`); }
-    else if (!["player", "players", "peak", "teams", "team", "onoff", "about"].includes(page)) { if (page) history.replaceState(null, "", "#/"); page = "players"; arg = ""; }
+    if (page === "teams" && !TMS.length || page === "team" && !tmsOf[arg]) { page = teamOf[arg] ? "onoff" : TMS.length ? "teams" : "home"; arg2 = arg3 = ""; if (page !== "onoff") arg = ""; history.replaceState(null, "", `#/${page === "home" ? "" : page}${arg ? "/" + arg : ""}`); }
+    else if (!["player", "players", "peak", "teams", "team", "onoff", "about"].includes(page)) { if (page) history.replaceState(null, "", "#/"); page = "home"; arg = ""; }
+    if (page === "home" && !window.NPVhome) page = "players";   // home.js didn't load
+    if (leaveHome) { leaveHome(); leaveHome = null; } root.dataset.page = page;
     if (page === "players" || page === "peak") { from = page; L = LISTS[page]; }
     if (page === "team") from = "team/" + arg;
     const nav = page === "team" || page === "player" && from.startsWith("team/") ? "teams" : page === "player" ? from : page;
@@ -917,13 +943,14 @@
     else if (page === "teams") renderTeams();
     else if (page === "team") renderTeam(arg);
     else if (page === "about") renderAbout();
+    else if (page === "home") leaveHome = window.NPVhome(app, { pic: (p, w) => pic(p.id, p.y || 0, p.y ? p.tm : "", w), none: p => ini(p.name, p.tm, p.y), team: tmLong, bests: () => window.NPVPAST ? bests() : null, load: seasonsLoad, logo: tm => logo(tm, root.dataset.theme === "dark" ? "500-dark" : "500") });
     else renderPlayers(arg);
     closePal(); hideTip();
     // back to a list from something opened from it: return to the same spot. Everywhere else starts at the top
     if (key !== lastPage) { const back = !toTop && lastPage && (((["players", "peak"].includes(key) || key.startsWith("team/")) && lastPage.startsWith("player/")) || (key === "teams" && lastPage.startsWith("team/")) || (key === "onoff/" && lastPage.startsWith("onoff/"))); jump(back ? spots.get(key) || 0 : 0); }
     else if (toTop) jump(0);
     toTop = false; lastPage = key; ink();
-    document.title = page === "players" ? "NPV: NBA player impact" : (page === "player" && byId[arg] ? byId[arg].name : page === "about" ? "About" : page === "onoff" ? "On/Off" : page === "peak" ? "Peak" : page === "teams" ? "Teams" : page === "team" ? teamName(arg) : page === "player" && window.NPVPAST && NPVPAST.players[arg] ? NPVPAST.players[arg][0] : "Player") + " · NPV";
+    document.title = page === "home" ? "NPV: NBA player impact" : (page === "players" ? "Players" : page === "player" && byId[arg] ? byId[arg].name : page === "about" ? "About" : page === "onoff" ? "On/Off" : page === "peak" ? "Peak" : page === "teams" ? "Teams" : page === "team" ? teamName(arg) : page === "player" && window.NPVPAST && NPVPAST.players[arg] ? NPVPAST.players[arg][0] : "Player") + " · NPV";
     return waitFor;
   }
   document.getElementById("foot-updated").textContent = `Updated ${M.updated} (Melbourne time), through games of ${M.through}.`;
@@ -939,7 +966,7 @@
     if (!thrifty()) seasonsLoad().then(() => idle(() => pastOf(""))).catch(() => {});   // and sorted by player, so the first look at Peak has nothing to wait for
     ooWarmAll();
   }
-  if (root.dataset.in && !window.NPVopen) delete root.dataset.in;   // the opening didn't load: show the page
+  if (root.dataset.in && !window.NPVhome) delete root.dataset.in;   // the opening didn't load: show the page
   const soon = () => Promise.resolve(window.NPVopen).then(() => (window.requestIdleCallback || (f => setTimeout(f, 150)))(warm));
   if (document.readyState === "complete") soon(); else window.addEventListener("load", soon, { once: true });
 })();

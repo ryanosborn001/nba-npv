@@ -1,0 +1,180 @@
+// home.js: the home page. The opening draws one line, every player falls onto it as a mark, a marker runs from worst to best, then the line sinks
+// and the name and number grow into the page. Resting on a menu rearranges the marks into that page's picture; every mark opens a profile.
+// The opening plays once a visit (index.html decides: data-in on <html>). Runs after data.js and before app.js, which calls NPVhome(...) to show it.
+(() => {
+  const D = window.NPV, root = document.documentElement; if (!D) return;
+  const wait = ms => new Promise(r => setTimeout(r, ms)), calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 760px)");
+  const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), out = (x, k = 4) => 1 - Math.pow(1 - cl(x), k), io3 = x => (x = cl(x)) < .5 ? 4 * x ** 3 : 1 - Math.pow(-2 * x + 2, 3) / 2, soft = x => (x = cl(x), x * x * (3 - 2 * x)), mix = (a, b, k) => a + (b - a) * k;
+  const fmt = (v, d = 1) => (Math.abs(v).toFixed(d) == 0 ? "" : v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(d), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  let opened = () => {}; if (root.dataset.in) window.NPVopen = new Promise(r => { opened = r; });   // app.js holds its background downloads until the opening is done
+
+  const P = D.players.filter(p => p.poss >= 250).sort((a, b) => a.npv - b.npv), N = P.length, LO = P[0].npv, HI = P[N - 1].npv, team = Object.fromEntries(D.teams.map(t => [t.tm, t]));
+  const off = p => p.oe + p.op, def = p => p.de + p.dp, net = t => t.oe + t.op + t.de + t.dp, at = (v, x0, x1) => x0 + (v - LO) / (HI - LO) * (x1 - x0);
+  const maxP = Math.max(...P.map(p => p.poss)), size = P.map(p => .3 + .7 * Math.sqrt(p.poss / maxP)), seed = P.map((_, i) => (i * 7919 % 997) / 997);
+  const SCALE = [-8, -4, 0, 4, 8, 12, 16].filter(v => v >= LO && v <= HI), hasTeams = D.teams.every(t => t.oe != null);
+  const MENU = [["players", "Players"], ["peak", "Peak"], ["teams", "Teams"], ["onoff", "On/Off"]].filter(m => m[0] !== "teams" || hasTeams);
+  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 2003–04.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "Offence stands above the line, defence hangs below. Longer is better." };
+  const order = hasTeams ? [...D.teams].sort((a, b) => net(a) - net(b)) : [], slot = {}; order.forEach(t => { const s = P.filter(p => p.tm === t.tm); s.forEach(p => { slot[p.id] = [t, s.indexOf(p), s.length]; }); });
+  const topNet = Math.max(...order.map(t => Math.abs(net(t)))), floorV = Math.min(...P.map(p => Math.min(off(p), def(p)))) - .4, topO = Math.max(...P.map(off)) - floorV, topD = Math.max(...P.map(def)) - floorV;
+  const keep = { state: "players", cur: N - 1 };   // where he left it, for when he comes back
+
+  // app: the element to fill. api: pic(player, width) -> [address, style], none(player) -> initials, logo(team), team(player) -> its name that year, bests() -> each player's best finished season (null until load() is done)
+  window.NPVhome = (app, api) => {
+    app.innerHTML = `<div class="home wait"><canvas aria-hidden="true"></canvas><div class="h-who" aria-hidden="true"><span class="n"></span><span class="v"></span></div>
+      <h1 class="h-sr">NPV: how many points every NBA player adds</h1><nav class="h-menus" aria-label="Pages">${MENU.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join("")}<i></i></nav>
+      <a class="h-hero"><span class="h-row"><span class="h-pic"></span><span class="h-num"><span></span></span></span><span class="h-name"><span></span></span><span class="h-meta"></span></a>
+      <div class="h-codes"></div><p class="h-note"><span></span> <a></a></p></div>`;
+    const el = app.firstElementChild, $ = s => el.querySelector(s), cv = $("canvas"), x = cv.getContext("2d"), who = $(".h-who"), num = $(".h-num span"), nam = $(".h-name span"), pic = $(".h-pic"), meta = $(".h-meta"), hero = $(".h-hero"), codes = $(".h-codes"), menu = [...el.querySelectorAll(".h-menus a")], tick = $(".h-menus i"), cap = $(".h-note span"), open = $(".h-note a");
+    const ac = new AbortController(), on = (t, e, f, o = {}) => t.addEventListener(e, f, { signal: ac.signal, ...o }), dead = () => ac.signal.aborted || !el.isConnected;
+    let W, H, dpr, col, ph, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players";
+
+    const colours = () => { const g = getComputedStyle(root), v = k => g.getPropertyValue(k).trim(); col = { bg: v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), blue: "#1490e0" }; };
+    const fit = () => { W = el.clientWidth; H = el.clientHeight; ph = phone.matches; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; colours(); };
+
+    // ---- the player (or team) on show
+    const season = y => `${y - 1}–${String(y).slice(2)}`, warmed = new Set();
+    // Peak shows the best players since 2003-04 instead of this season's: few enough to pick one out easily. A player who is in both keeps his mark, and the marks left over fold away into the line
+    let A = null, turn = null, seat = null, C = 0;   // mark -> all-time player; the marks on show from lowest to highest; mark -> place in that order; how many are on show
+    function allTime() { const b = api.bests(), n = Math.min(ph ? 50 : 100, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
+      T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = P.map((_, i) => Math.floor(i / N * C));
+      T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= N) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
+      A = seat.map(k => T[k]); SAY.peak = `The ${C} best players since 2003–04, each in his best season.`; return true; }
+    const who1 = i => state === "peak" && A ? A[i] : P[i], place = i => state === "peak" && A ? seat[i] : i, markAt = k => state === "peak" && A ? turn[k] : k, count = () => state === "peak" && A ? C : N;
+    const near = i => { for (let d = -5; d <= 5; d++) { const p = who1(markAt(place(i) + d)); if (p && !warmed.has(p.id)) { warmed.add(p.id); const u = api.pic(p, 144)[0]; if (u) new Image().src = u; } } };
+    function sub(p) {
+      const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
+      return state === "onoff" ? `Offence ${fmt(off(p))}, defence ${fmt(def(p))}` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since 2003–04` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
+    }
+    const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
+    function show(i) {
+      const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.textContent = fmt(p.npv); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
+      pic.dataset.id = p.id; pic.innerHTML = `<span class="h-face">${u ? `<img alt="" decoding="sync" src="${u}" style="${s}">` : api.none(p)}</span>`; clearTimeout(late); near(i); if (!u) return;
+      const box = pic.firstChild, im = box.firstChild; im.onerror = () => { box.innerHTML = api.none(p); };
+      late = setTimeout(() => { const [b] = api.pic(p), big = new Image(); big.alt = ""; big.style.cssText = s; big.onload = () => { if (cur === i && box.isConnected && im.isConnected) box.append(big); }; big.src = b; }, 140);   // the sharp photo follows once he rests
+    }
+    function showTeam(t) { clearTimeout(late); num.textContent = fmt(net(t)); nam.textContent = `${t.city} ${t.name}`; hero.href = `#/team/${t.tm}`; meta.textContent = `Net rating. Won ${t.w}, lost ${t.l}`; delete pic.dataset.id; pic.innerHTML = `<img class="h-logo" alt="" src="${api.logo(t.tm)}">`; }
+
+    // ---- places. Every mark: x, y = where it crosses the line; r = its lean; u, d = length above and below; o = opacity; gu, gd = gap from the line
+    const heroEnd = () => hero.offsetTop + hero.offsetHeight, homeHalf = () => ph ? 48 : Math.min(66, H * .09) * 1.06, homeY = () => Math.round(ph ? (heroEnd() + 22 + H - 96) / 2 - 6 : H * .745) + .5;
+    const mark = f => P.map((p, i) => ({ x: 0, y: 0, r: 0, u: 0, d: 0, o: .5, gu: 0, gd: 0, w: 1, ...f(p, i) }));
+    const level = () => { const x0 = ph ? 20 : 64, y = homeY(), h = homeHalf(); return mark((p, i) => ({ x: at(p.npv, x0, W - x0), y, u: h * size[i], d: h * size[i] })); };
+    let pics, G;
+    function skyline() {
+      const x0 = ph ? 20 : 64, x1 = W - x0, y = Math.round(G.bot) + .5, all = allTime(), n = all ? C : N, gap = all ? (x1 - x0) / (n - 1) : (x1 - x0) / (N - 1), w = all && !ph ? 2 : 1, ex = i => Math.round(x0 + i * gap) + (w === 1 ? .5 : 0), k = (G.bot - G.top) / (all ? A[turn[C - 1]].npv : HI - LO + .4);
+      if (all && state === "peak" && turn[seat[cur]] !== cur) turn[seat[cur]] = cur;   // the player on show keeps the blue mark
+      pics.peak = { y, t: mark((p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }) };
+    }
+    function build() {
+      const x0 = ph ? 20 : 64, x1 = W - x0, top = ph ? heroEnd() + 22 : Math.max(H * .585, heroEnd() + 24), bot = H - (ph ? 96 : 104), pitch = ph ? (x1 - x0) / (N - 1) : Math.max(1, Math.floor((x1 - x0) / (N - 1) * 2) / 2), left = Math.round((x0 + x1 - pitch * (N - 1)) / 2) + .5, ex = i => left + i * pitch, o = ph ? .42 : .6;
+      G = { top, bot, y2: null }; pics = { players: { t: level(), y: homeY() } };
+      skyline();
+      { const k = (bot - top - 10) / (topO + topD), y = Math.round(top + topO * k + 5) + .5; pics.onoff = { y, t: mark((p, i) => ({ x: ex(i), y, o, u: (off(p) - floorV) * k, d: (def(p) - floorV) * k, gu: 4, gd: 4 })) }; }
+      if (!hasTeams) return;
+      const per = ph ? 15 : 30, step = (x1 - x0) / per, lh = (bot - top) / (ph ? 2 : 1), half = ph ? Math.min(26, lh * .22) : Math.min(50, lh * .2), code = ph ? 24 : 0, rise = Math.max(4, (lh - code) / 2 - half - 4), gp = ph ? 1.2 : Math.min(2.5, Math.floor(step / 17 * 2) / 2 || 1), spot = {};
+      order.forEach((t, j) => { const ln = ph && j < 15 ? 1 : 0, y0 = Math.round(top + lh * ln + (lh - code) / 2) + .5; spot[t.tm] = { x: x0 + step * (j % per + .5), y0, y: y0 - net(t) / topNet * rise, cy: top + lh * (ln + 1) - (ph ? 24 : -2) }; });
+      if (ph) G.y2 = spot[order[0].tm].y0;
+      pics.teams = { y: spot[order[29].tm].y0, t: mark((p, i) => { const [t, j, n] = slot[p.id] || [order[0], 0, 1], q = spot[t.tm]; return { x: Math.round(q.x - (n - 1) * gp / 2) + .5 + j * gp, y: q.y, u: half * size[i], d: half * size[i], o: .62 }; }) };
+      codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join("");
+    }
+
+    // ---- drawing
+    const FONT = '500 13px "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif', clear = () => { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.font = FONT; };
+    const label = v => v ? fmt(v, 0) : "0";
+    const scale = (a, b, y) => { x.textAlign = "center"; x.textBaseline = "alphabetic"; for (const v of SCALE) { const p = at(v, a, b); x.fillStyle = v ? col.ink2 : col.ink; x.fillRect(p - .5, y + 12, 1, v ? 6 : 12); x.fillText(label(v), p, y + 40); } };
+    const vis = new Float32Array(N).fill(1);
+    function marks(T, swell) {
+      const c = T[cur]; x.fillStyle = col.ink; for (let i = 0; i < N; i++) { if (i === cur && !group) continue; const t = T[i], n = swell ? Math.exp(-((t.x - c.x) ** 2 + (t.y - c.y) ** 2) / 500) * swell : 0, a = cl(mix(t.o, 1, n) * vis[i]);
+        x.globalAlpha = a; const g = 1 + n, w = t.w; if (Math.abs(t.r) > .001) { x.save(); x.translate(t.x, t.y); x.rotate(t.r); if (t.u) x.fillRect(-w / 2, -t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(-w / 2, t.gd, w, t.d * g); x.restore(); } else { if (t.u) x.fillRect(t.x - w / 2, t.y - t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(t.x - w / 2, t.y + t.gd, w, t.d * g); } }
+      x.globalAlpha = 1;
+    }
+    function marker(t, mu, md, w = 4) { x.save(); x.translate(t.x, t.y); x.rotate(t.r); x.fillStyle = col.blue; x.fillRect(-w / 2, -t.gu - mu, w, mu); if (md) x.fillRect(-w / 2, t.gd, w, md); x.restore(); }
+
+    // ---- movement: every mark is a spring, so changing your mind mid-flight bends its path. A change runs out from the word as a wave
+    const F = ["x", "y", "r", "u", "d", "o", "gu", "gd", "w"], K = F.length, w0 = 80, WAVE = 10;
+    let S, pos, vel, goal, next, due = new Float64Array(N), by, bv = 0, last = 0, running = false, two = 0, ax = 1, mk;
+    const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" ? [t.u + 12, t.d + 12] : [t.u, t.d]; };
+    function snap() { const T = pics[state]; pos = new Float64Array(N * K); vel = new Float64Array(N * K); T.t.forEach((t, i) => F.forEach((f, k) => { pos[i * K + k] = t[f]; })); goal = T.t.slice(); next = goal.slice(); S = T.t.map(t => ({ ...t })); by = T.y; bv = 0; mk = markLen(); ax = state === "players" ? 1 : 0; two = state === "teams" && ph ? 1 : 0; step(last = performance.now()); run(); }
+    function step(now) {
+      const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)), e = Math.exp(-w0 * dt); last = now; let busy = false;
+      for (let i = 0; i < N; i++) {
+        if (goal[i] !== next[i]) { if (now >= due[i]) goal[i] = next[i]; else busy = true; }
+        const T = goal[i], q = S[i]; for (let k = 0; k < K; k++) { const j = i * K + k, to = T[F[k]], d = pos[j] - to, c = vel[j] + w0 * d; if (Math.abs(d) < .004 && Math.abs(vel[j]) < .06) { pos[j] = to; vel[j] = 0; } else { pos[j] = to + (d + c * dt) * e; vel[j] = (vel[j] - w0 * c * dt) * e; busy = true; } q[F[k]] = pos[j]; }
+        if (q.u < 0) q.u = 0; if (q.d < 0) q.d = 0;
+        const v = !group || P[i].tm === group ? 1 : .12; if (Math.abs(vis[i] - v) > .01) { vis[i] += (v - vis[i]) * (1 - Math.exp(-dt * 34)); busy = true; } else vis[i] = v;
+      }
+      const g = pics[state].y, d = by - g, c = bv + w0 * d; by = g + (d + c * dt) * e; bv = (bv - w0 * c * dt) * e; if (Math.abs(d) > .02) busy = true; else by = g;
+      const ease = (v, to, s) => { if (Math.abs(v - to) < .01) return to; busy = true; return v + (to - v) * (1 - Math.exp(-dt * s)); }, pl = state === "players" ? 1 : 0, tw = state === "teams" && ph ? 1 : 0, m = markLen();
+      ax = ease(ax, pl, pl ? 26 : 60); two = ease(two, tw, tw ? 26 : 60); mk = [ease(mk[0], m[0], 34), ease(mk[1], m[1], 34)];
+      clear(); x.fillStyle = col.ink; x.fillRect(0, by - .5, W, 1); if (two && G.y2) { x.globalAlpha = two; x.fillRect(0, G.y2 - .5, W, 1); } if (ax) { x.globalAlpha = ax; scale(ph ? 20 : 64, W - (ph ? 20 : 64), homeY() + homeHalf()); }
+      marks(S, state === "players" ? .3 : 0); if (!group) marker(S[cur], mk[0], mk[1]); return busy;
+    }
+    function run() { if (running) return; running = true; const t = performance.now(); last = t - 8; step(t);   // the first step is drawn at once, in the frame he pointed
+      requestAnimationFrame(function go(now) { if (!dead() && step(Math.max(now, last))) requestAnimationFrame(go); else running = false; }); }
+    function dress() { menu.forEach(m => { if (m.dataset.k === state) { open.textContent = `Open ${m.textContent}`; tick.style.transform = `translate(${m.offsetLeft}px, ${m.offsetTop}px)`; } }); el.style.setProperty("--fold", pics[state].y + "px"); cap.textContent = SAY[state]; open.href = `#/${state}`; codes.classList.toggle("on", state === "teams"); }
+    function become(k, a) {
+      if (k === state || !ready) return; pick(null); state = keep.state = k; const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = P.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
+      next = pics[k].t.slice(); for (let i = 0; i < N; i++) due[i] = now + (d[i] / far * .82 + seed[i] * .18) * WAVE; if (k === "peak") skyline(); dress(); show(cur); calm.matches ? snap() : run();
+    }
+
+    // ---- pointing: anywhere in the band picks the nearest player, and the last one stays on show
+    const spotOf = e => { if (!ready || e.target.closest("a, button")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
+      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1; i < N; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
+    function point(i) { if (i === cur) return; show(i); mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
+    function pick(t) { if (t === group) return; group = t; t ? showTeam(team[t]) : show(cur); if (ready) run(); }
+    const go = i => { location.hash = link(who1(i)); };
+    let was = null, before = null, soon = 0, px = 0, py = 0, pt = 0;
+    // a word answers at once, unless the pointer is only racing over it on its way to the marks
+    const rest = (e, speed) => { const a = e.target; clearTimeout(soon); if (a.dataset.k === state) return; if (speed < .6) become(a.dataset.k, a); else soon = setTimeout(() => become(a.dataset.k, a), 32); };
+    on(el, "pointermove", e => { if (!ready) return; if (e.pointerType === "mouse") { const dt = e.timeStamp - pt, v = dt > 0 && dt < 120 ? Math.hypot(e.clientX - px, e.clientY - py) / dt : 0; px = e.clientX; py = e.clientY; pt = e.timeStamp; if (e.target.dataset.k) rest(e, v); else clearTimeout(soon); } const i = spotOf(e); el.style.cursor = i == null ? "" : "pointer"; if (i != null) point(i); });
+    on(el, "pointerleave", () => clearTimeout(soon));
+    on(el, "pointerdown", () => { was = cur; before = state; });
+    on(el, "click", e => { if (!ready) return skip(); const i = spotOf(e); if (i == null) return; if (e.pointerType === "touch" && i !== was) return point(i); go(i); });
+    menu.forEach(a => { on(a, "focus", () => { if (a.matches(":focus-visible")) become(a.dataset.k, a); }); on(a, "click", e => { if (e.pointerType === "touch" && before !== a.dataset.k) { e.preventDefault(); become(a.dataset.k, a); } }); });   // touch: the first tap shows the picture, the second opens the page
+    on(codes, "pointerover", e => { const a = e.target.closest("a"); if (a && e.pointerType === "mouse") pick(a.dataset.t); }); on(codes, "pointerout", e => { if (e.pointerType === "mouse") pick(null); });
+    on(codes, "focusin", e => { if (e.target.matches(":focus-visible")) pick(e.target.dataset.t); }); on(codes, "focusout", () => pick(null));
+    on(document, "keydown", e => { if (dead()) return ac.abort(); if (!ready) { if (!["Shift", "Meta", "Control", "Alt"].includes(e.key)) skip(); return; } if (e.target.closest("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); point(markAt(cl(place(cur) + d, 0, count() - 1))); } else if (e.key === "Enter" && !e.target.closest("a, button")) go(cur); });
+    on(window, "wheel", () => skip(), { passive: true }); on(window, "touchmove", () => skip(), { passive: true });
+    let rz; on(window, "resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (dead() || !ready || W === el.clientWidth && H === el.clientHeight) return; fit(); build(); dress(); snap(); }, 80); });
+    const theme = new MutationObserver(() => { colours(); if (ready) run(); }); theme.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+    // ---- the opening
+    let skip = () => {};
+    const settle = () => { ready = true; el.classList.remove("wait"); who.remove(); snap(); if (!A) api.load().then(() => { if (dead() || !allTime()) return; build(); if (state !== "peak") return; dress(); show(cur); next = pics.peak.t.slice(); run(); }, () => {}); };
+    const done = () => { skip = () => {}; delete root.dataset.in; opened(); };
+    async function opening() {
+      let quick = false; skip = () => { quick = true; }; root.dataset.in = "2";
+      if (document.fonts) await Promise.race([document.fonts.load('500 40px "Hanken Grotesk"'), wait(400)]); if (dead()) return; fit();
+      const T = { line: 480, ticks: 160, race: 880, stop: 2130, end: 2390 }, half = ph ? 46 : Math.min(66, H * .09), up = ph, v0 = up ? Math.round(W * .27) + .5 : Math.round(H * .5) + .5, A = up ? 118 : 64, B = up ? H - 112 : W - 64, L = up ? H : W, uOf = P.map(p => at(p.npv, A, B));
+      let shown = -1, box; const [wn, wv] = who.children;
+      const tell = (u, i) => { if (i !== shown) { shown = i; wn.textContent = P[i].name; wv.textContent = fmt(P[i].npv); box = [who.offsetWidth, who.offsetHeight]; } const k = (u - A) / (B - A); who.style.transform = up ? `translate(${v0 + half + 26}px, ${H - u - 14 - (1 - k) * (box[1] - 28)}px)` : `translate(${u - k * box[0]}px, ${Math.round(v0 - half - 44 - box[1])}px)`; };
+      const draw = s => {
+        clear(); const f = cl(s.race), at0 = Math.min(N - 1, out(f, 4.2) * soft(f * 6 + .02) * (N - 1)), i0 = Math.floor(at0), i1 = Math.min(N - 1, i0 + 1), m = soft((at0 - i0 - .25) / .75), mu = mix(uOf[i0], uOf[i1], m), racing = s.race >= 0;
+        x.globalAlpha = cl(s.fall * 2 - .9); if (!up) scale(A, B, v0 + half); else { x.textAlign = "right"; x.textBaseline = "middle"; x.fillStyle = col.ink2; for (const v of SCALE) x.fillText(label(v), v0 - half - 16, H - at(v, A, B)); }
+        if (up) x.transform(0, -1, 1, 0, 0, H); x.globalAlpha = 1; x.fillStyle = col.ink; x.fillRect(0, v0 - .5, L * out(s.line, 3), 1);
+        for (let i = 0; i < N; i++) { const u = uOf[i], t = cl((s.fall - (u - A) / (B - A) * .5 - seed[i] * .14) / .36); if (!t) continue; const e = out(t, 3), near = racing && f < 1 ? Math.exp(-(((u - mu) / 20) ** 2)) : 0, h = half * size[i] * (1 + near * .34); x.globalAlpha = e * (racing && u <= mu + .5 ? .72 : .4); x.fillRect(u - .5, v0 - h - (1 - e) * 90, 1, h * 2); }
+        x.globalAlpha = 1; if (racing) { const h = half + 12 + 8 * Math.sin(Math.PI * cl(s.hit)), w = 2 + 2 * out(s.hit); x.fillStyle = col.blue; x.fillRect(mu - w / 2, v0 - h, w, h * 2); tell(mu, m > .5 ? i1 : i0); }
+      };
+      await new Promise(r => { let t0 = 0; requestAnimationFrame(function go(now) { if (dead()) return r(); t0 = t0 || now; const t = quick ? 1e6 : now - t0 + 30, k = (a, b) => cl((t - a) / (b - a)); if (t > T.race) who.style.opacity = k(T.race, T.race + 120); draw({ line: k(0, T.line), fall: k(T.ticks, T.ticks + 1000), race: t > T.race ? k(T.race, T.stop) : -1, hit: k(T.stop, T.stop + 260) }); t < T.end ? requestAnimationFrame(go) : r(); }); });
+      if (dead()) return; if (W !== el.clientWidth || H !== el.clientHeight) { fit(); build(); return void (settle(), done()); }   // the window changed size meanwhile
+
+      // one move: the line opens a little, closes and sinks; the name and number grow into the page's own
+      const ink = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }, n0 = ink(wn), n1 = ink(wv), E = "cubic-bezier(.6, 0, .12, 1)"; who.style.visibility = "hidden"; el.classList.remove("wait"); build(); dress(); root.dataset.in = "3";
+      const anim = []; for (const [n, r] of [[nam, n0], [num, n1]]) { const q = ink(n), b = n.getBoundingClientRect(); n.style.transformOrigin = `${q.left - b.left}px ${q.top - b.top}px`; anim.push(n.animate([{ transform: `translate(${r.left - q.left}px, ${r.top - q.top}px) scale(${r.height / q.height})` }, { transform: "none" }], { duration: 900, delay: 230, easing: E, fill: "backwards" })); }
+      const rise = (n, d, y = 14) => anim.push(n.animate([{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: "none" }], { duration: 520, delay: d, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" }));
+      menu.forEach((a, i) => rise(a, 520 + i * 60, 26)); rise(meta, 900, 6); for (const [n, d] of [[pic, 760], [$(".h-note"), 1000], [tick, 900], [document.querySelector(".topbar"), 700]]) anim.push(n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 520, delay: d, fill: "backwards" }));
+      const from = mark((p, i) => up ? { x: v0, y: H - uOf[i], r: -Math.PI / 2, u: half * size[i], d: half * size[i], o: .72 } : { x: uOf[i], y: v0, u: half * size[i], d: half * size[i], o: .72 }), to = pics.players.t, b0 = up ? [v0, H, v0, 0] : [0, v0, W, v0], b1 = [0, homeY(), W, homeY()];
+      await new Promise(r => { const t0 = performance.now(); (function go() {
+        if (dead()) return r(); const t = quick ? 1e6 : performance.now() - t0, k = io3((t - 260) / 860), g = 17 * Math.sin(Math.PI * cl(t / 620)); if (t >= 1120) return r();
+        const T = from.map((a, i) => { const q = {}; for (const f of F) q[f] = mix(a[f], to[i][f], k); q.gu = q.gd = g; return q; }), b = b0.map((v, i) => mix(v, b1[i], k)), dx = b[2] - b[0], dy = b[3] - b[1], l = Math.hypot(dx, dy) || 1;
+        clear(); if (up) { x.globalAlpha = cl(1 - k * 4); x.textAlign = "right"; x.textBaseline = "middle"; x.fillStyle = col.ink2; for (const v of SCALE) x.fillText(label(v), v0 - half - 16, H - at(v, A, B)); x.globalAlpha = cl(k * 2.5 - 1.5); if (k > .6) scale(20, W - 20, homeY() + homeHalf()); } else scale(T[0].x, T[N - 1].x, T[0].y + g + mix(half, homeHalf(), k));
+        x.globalAlpha = 1; x.strokeStyle = col.ink; x.lineWidth = 1; for (const s of g > .3 ? [-1, 1] : [0]) { x.beginPath(); x.moveTo(b[0] - dy / l * g * s, b[1] + dx / l * g * s); x.lineTo(b[2] - dy / l * g * s, b[3] + dx / l * g * s); x.stroke(); }
+        const h = mix(half, homeHalf(), k) + 12; marks(T, 0); marker(T[cur], h, h); requestAnimationFrame(go); })(); });
+      if (dead()) return; if (quick) anim.forEach(a => a.finish()); settle(); done();
+    }
+    fit();
+    if (root.dataset.in && !calm.matches) { state = keep.state = "players"; show(N - 1); opening().catch(e => { console.error(e); if (!dead()) { fit(); build(); dress(); settle(); } done(); }); }
+    else { show(cur); build(); dress(); if (state === "peak") show(cur); settle(); done(); }
+    // leaving: stop everything
+    return () => { ac.abort(); theme.disconnect(); clearTimeout(soon); clearTimeout(late); clearTimeout(rz); done(); };
+  };
+})();
