@@ -13,25 +13,29 @@
   const OO = window.NPVOO || {}, net = t => t.oe + t.op + t.de + t.dp, at = (v, x0, x1) => x0 + (v - LO) / (HI - LO) * (x1 - x0);
   const maxP = Math.max(...P.map(p => p.poss)), size = P.map(p => .3 + .7 * Math.sqrt(p.poss / maxP)), seed = P.map((_, i) => (i * 7919 % 997) / 997);
   const SCALE = [-8, -4, 0, 4, 8, 12, 16].filter(v => v >= LO && v <= HI), hasTeams = D.teams.every(t => t.oe != null);
-  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 1996–97.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest.", query: "Usage from left to right, true shooting from bottom to top. Set your own limits on any stat, this season or back to 1969–70." };
+  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 1996–97.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest.", query: "Every line is a player. Choose what goes up and across, or set limits on any stat." };
   // on/off: his team's net rating with him on, with him off, and the gap between them, the numbers the On/Off page shows when only he is picked (onoff/home.js, made by R/17_onoff.R)
   const oo = P.map(p => { const v = (OO[p.id] || {})[p.pt || p.tm]; return v ? { on: v[0] - v[1], off: v[2] - v[3], d: v[0] - v[1] - v[2] + v[3] } : null; }), ooTurn = P.map((_, i) => i).filter(i => oo[i]).sort((a, b) => oo[a].d - oo[b].d), M = ooTurn.length, ooSeat = P.map((_, i) => Math.floor(i / N * M)); ooTurn.forEach((i, k) => { ooSeat[i] = k; });
   const MENU = [["players", "Players"], ["peak", "Peak"], ["teams", "Teams"], ["onoff", "On/Off"], ["query", "Query"]].filter(m => m[0] === "teams" ? hasTeams : m[0] !== "onoff" || M);
   const order = hasTeams ? [...D.teams].sort((a, b) => net(a) - net(b)) : [], slot = {}; order.forEach(t => { const s = P.filter(p => p.tm === t.tm); s.forEach(p => { slot[p.id] = [t, s.indexOf(p), s.length]; }); });
   const topNet = Math.max(...order.map(t => Math.abs(net(t))));
-  const keep = { state: "players", cur: N - 1 };   // where he left it, for when he comes back
+  // the Query picture: what can go up and across, and each player's number
+  const BOX = { min: 1, pts: 1, reb: 1 }, AX = Object.entries({ npv: "NPV", off: "Offence", def: "Defence", usg: "Usage", ts: "True shooting", pts: "Points", reb: "Rebounds", ast: "AST%", tpar: "3PA rate", orb: "OREB%", drb: "DREB%", stl: "STL%", blk: "BLK%", tov: "TOV%", min: "Minutes" }), AXN = Object.fromEntries(AX), RATED = ["npv", "off", "def"];
+  const stat = (p, k) => k in BOX ? (p.box ? p.box[k] : null) : k === "npv" ? p.npv : k === "off" ? p.oe + p.op : k === "def" ? p.de + p.dp : p.st && p.st[k] != null ? p.st[k] : null, pct = k => k in BOX || RATED.includes(k) ? "" : "%", said = (k, v) => v == null ? "\u2013" : RATED.includes(k) ? fmt(v) : `${(+v).toFixed(1)}${pct(k)}`;
+  const long = Math.max(...P.map(p => p.g || 0)), often = P.map(p => (p.g || 0) >= long * .3 && (stat(p, "min") || 0) >= 12);
+  const keep = { state: "players", cur: N - 1, ax: ["usg", "npv"] };   // where he left it, for when he comes back
 
   // app: the element to fill. api: pic(player, width) -> [address, style], none(player) -> initials, logo(team), team(player) -> its name that year, bests() -> each player's best finished season (null until load() is done)
   window.NPVhome = (app, api) => {
     app.innerHTML = `<div class="home wait"><canvas aria-hidden="true"></canvas><div class="h-who" aria-hidden="true"><span class="n"></span><span class="v"></span></div>
       <h1 class="h-sr">NPV: how many points every NBA player adds</h1><nav class="h-menus" aria-label="Pages">${MENU.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join("")}<i></i></nav>
       <a class="h-hero"><span class="h-row"><span class="h-pic"></span><span class="h-num"><span></span></span></span><span class="h-name"><span></span></span><span class="h-meta"></span></a>
-      <div class="h-codes"></div><p class="h-note"><span></span> <a></a></p></div>`;
+      <div class="h-codes"></div><div class="h-ax">${[["Up", 1], ["Across", 0]].map(([l, i]) => `<label data-a="${i}"><span class="h-sr">${l}</span><select>${AX.map(([k, n]) => `<option value="${k}"${keep.ax[i] === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}</div><p class="h-note"><span></span> <a></a></p></div>`;
     const el = app.firstElementChild, $ = s => el.querySelector(s), cv = $("canvas"), x = cv.getContext("2d"), who = $(".h-who"), num = $(".h-num span"), nam = $(".h-name span"), pic = $(".h-pic"), meta = $(".h-meta"), hero = $(".h-hero"), codes = $(".h-codes"), menu = [...el.querySelectorAll(".h-menus a")], tick = $(".h-menus i"), cap = $(".h-note span"), open = $(".h-note a");
     const ac = new AbortController(), on = (t, e, f, o = {}) => t.addEventListener(e, f, { signal: ac.signal, ...o }), dead = () => ac.signal.aborted || !el.isConnected;
     let W, H, dpr, col, ph, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players"; if (cur >= N && !api.bests()) cur = N - 1;
 
-    const colours = () => { const g = getComputedStyle(root), v = k => g.getPropertyValue(k).trim(); col = { bg: v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), blue: "#1490e0" }; };
+    const colours = () => { const g = getComputedStyle(root), v = k => g.getPropertyValue(k).trim(); col = { bg: v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), line: v("--line"), blue: "#1490e0" }; };
     const fit = () => { W = el.clientWidth; H = el.clientHeight; ph = phone.matches; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; colours(); };
 
     // ---- the player (or team) on show
@@ -53,7 +57,7 @@
       if (!slow) ahead = setTimeout(() => { add(ph ? 1 : 3); line.unshift(...us.splice(0)); pump(); }, 350); };   // he has stopped here: the full photos beside him too
     function sub(p) {
       const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
-      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "query" && p.st ? `Usage ${p.st.usg}%, true shooting ${p.st.ts}%` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
+      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "query" && p.st ? `${AXN[keep.ax[0]]} ${said(keep.ax[0], stat(p, keep.ax[0]))}, ${AXN[keep.ax[1]]} ${said(keep.ax[1], stat(p, keep.ax[1]))}` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
     }
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
@@ -90,8 +94,7 @@
       G = { top, bot, y2: null }; pics = { players: { t: level(), y: homeY() } };
       skyline();
       { const hi = M ? Math.max(1, oo[ooTurn[M - 1]].d) : 1, lo = M ? Math.min(-1, oo[ooTurn[0]].d) : -1, k = (bot - top) / (hi - lo), y = Math.round(top + hi * k) + .5; pics.onoff = { y, t: mark((p, i) => ({ x: ex(ooSeat[i]), y, w: wo, o: oo[i] ? o : 0, u: oo[i] ? Math.max(0, oo[i].d) * k : 0, d: oo[i] ? Math.max(0, -oo[i].d) * k : 0 })) }; }
-      { const v = k => P.map(p => p.st && p.st[k] != null ? p.st[k] : null), lim = xs => { const s = xs.filter(z => z != null).sort((a, b) => a - b); return [s[Math.floor(s.length * .01)], s[Math.floor(s.length * .99)]]; }, U = v("usg"), T = v("ts"), [u0, u1] = lim(U), [t0, t1] = lim(T), to = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a))), len = ph ? 7 : 10;   // where each player sits by usage and true shooting
-        pics.query = { y: bot + .5, t: mark((p, i) => U[i] == null || T[i] == null ? { x: x0, y: bot, o: 0 } : { x: x0 + to(U[i], u0, u1) * (x1 - x0), y: bot - len - to(T[i], t0, t1) * (bot - top - 2 * len), u: len * size[i], d: len * size[i], w: ph ? 1.5 : 2, o: .62 }) }; }
+      query();
       if (!hasTeams) return fold();
       const per = ph ? 15 : 30, step = (x1 - x0) / per, lh = (bot - top) / (ph ? 2 : 1), half = ph ? Math.min(26, lh * .22) : Math.min(50, lh * .2), code = ph ? 24 : 0, rise = Math.max(4, (lh - code) / 2 - half - 4), gp = ph ? 1.2 : Math.min(2.5, Math.floor(step / 17 * 2) / 2 || 1), spot = {};
       order.forEach((t, j) => { const ln = ph && j < 15 ? 1 : 0, y0 = Math.round(top + lh * ln + (lh - code) / 2) + .5; spot[t.tm] = { x: x0 + step * (j % per + .5), y0, y: y0 - net(t) / topNet * rise, cy: top + lh * (ln + 1) - (ph ? 24 : -2) }; });
@@ -99,6 +102,25 @@
       pics.teams = { y: spot[order[29].tm].y0, t: mark((p, i) => { const [t, j, n] = slot[p.id] || [order[0], 0, 1], q = spot[t.tm]; return { x: Math.round(q.x - (n - 1) * gp / 2) + .5 + j * gp, y: q.y, u: half * size[i], d: half * size[i], o: .62 }; }) };
       codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join(""); paint(); fold();
     }
+
+    // Query: each player where his two numbers put him, on a true scale. Lines that would touch are nudged apart, so nobody sits on anybody
+    let G2;
+    function query() {
+      const [kx, ky] = keep.ax, bot = G.bot - (ph ? 24 : 0), top = G.top + (ph ? 30 : 22), L = ph ? 52 : 112, R = W - (ph ? 20 : 64), X = P.map(p => stat(p, kx)), Y = P.map(p => stat(p, ky)), use = P.map((_, i) => i).filter(i => often[i] && X[i] != null && Y[i] != null), end = xs => { const a = Math.min(...xs), b = Math.max(...xs), m = (b - a) * .03 || 1; return [a - m, b + m]; }, [x0, x1] = end(use.map(i => X[i])), [y0, y1] = end(use.map(i => Y[i]));
+      const h = use.map(i => (ph ? 3 : 4) + (stat(P[i], "min") || 0) / 36 * (ph ? 3 : 5)), sx = v => L + 6 + (v - x0) / (x1 - x0) * (R - L - 12), sy = v => bot - 14 - (v - y0) / (y1 - y0) * (bot - top - 28), Z = use.map((i, n) => ({ i, h: h[n], ax: sx(X[i]), ay: sy(Y[i]), x: sx(X[i]), y: sy(Y[i]) })), gap = ph ? 3 : 5;
+      for (let n = 0; n < 80; n++) { Z.sort((a, b) => a.x - b.x); let hit = false; for (let a = 0; a < Z.length; a++) for (let b = a + 1; b < Z.length && Z[b].x - Z[a].x < gap; b++) { const p = Z[a], q = Z[b], ox = gap - (q.x - p.x), dy = q.y - p.y, oy = p.h + q.h + 2 - Math.abs(dy); if (ox <= .05 || oy <= .05) continue; hit = true; if (ox < oy) { p.x -= ox / 2; q.x += ox / 2; } else { const m = Math.sign(dy || 1) * oy / 2; p.y -= m; q.y += m; } }
+        for (const p of Z) { if (n < 60) { p.x += (p.ax - p.x) * .05; p.y += (p.ay - p.y) * .05; } p.x = cl(p.x, L + 3, R - 3); p.y = cl(p.y, top + p.h, bot - p.h - 3); } if (!hit) break; }
+      const T = mark(() => ({ x: L, y: bot, o: 0 })), ticks = (a, b, n) => { const s = [1, 2, 5, 10, 20].find(s => (b - a) / s <= n) || 50, o = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) o.push(v); return o; }, word = (k, v) => (RATED.includes(k) && v ? fmt(v, 0) : v) + pct(k); Z.forEach(p => { T[p.i] = { ...T[p.i], x: p.x, y: p.y, u: p.h, d: p.h, w: 2, o: .7 }; });
+      pics.query = { y: bot + .5, t: T };
+      // names for the players furthest from the crowd, only where there is room
+      const med = xs => xs.slice().sort((a, b) => a - b)[xs.length >> 1], cx = med(Z.map(p => p.x)), cy = med(Z.map(p => p.y)), names = []; x.font = FONT;
+      for (const p of Z.slice().sort((a, b) => Math.hypot((b.x - cx) / (R - L), (b.y - cy) / (bot - top)) - Math.hypot((a.x - cx) / (R - L), (a.y - cy) / (bot - top))).slice(0, 50)) { if (names.length >= (ph ? 6 : 16)) break; const n = P[p.i].name.split(" ").slice(1).join(" ") || P[p.i].name, w = x.measureText(n).width;
+        for (const [dx, dy] of [[7, 4], [-7 - w, 4], [-w / 2, -p.h - 7], [-w / 2, p.h + 15]]) { const l = p.x + dx, y = p.y + dy; if (l < L || l + w > R + (ph ? 14 : 40) || y < top - 2 || y > bot - 4) continue; if (names.some(q => l < q.x + q.w + 8 && l + w + 8 > q.x && Math.abs(q.y - y) < 16) || Z.some(q => q !== p && q.x > l - 4 && q.x < l + w + 4 && q.y + q.h > y - 13 && q.y - q.h < y + 4)) continue; names.push({ i: p.i, n, x: l, y, w, dx, dy }); break; } }
+      G2 = { L, R, top, bot, xs: ticks(x0, x1, ph ? 4 : 7).map(v => [sx(v), word(kx, v)]), ys: ticks(y0, y1, 5).map(v => [Math.round(sy(v)) + .5, word(ky, v)]).filter(v => v[0] < bot - 8), names };
+      const a = $(".h-ax"); a.children[0].style.cssText = `left:${ph ? 16 : 60}px;top:${top - (ph ? 36 : 38)}px`; a.children[1].style.cssText = `right:${ph ? 16 : 60}px;top:${bot + 24}px`;
+    }
+    function axes(a) { const g = G2; x.globalAlpha = a; x.textBaseline = "alphabetic"; x.textAlign = "right"; for (const [y, t] of g.ys) { x.fillStyle = col.line; x.fillRect(g.L, y - .5, g.R - g.L, 1); x.fillStyle = col.ink2; x.fillText(t, g.L - 10, y + 4); } x.textAlign = "center"; x.fillStyle = col.ink2; for (const [p, t] of g.xs) x.fillText(t, p, g.bot + 20); x.globalAlpha = 1; }
+    function called(a) { x.globalAlpha = a; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillStyle = col.ink; for (const n of G2.names) x.fillText(n.n, S[n.i].x + n.dx, S[n.i].y + n.dy); x.globalAlpha = 1; }
 
     // ---- drawing
     const FONT = '500 13px "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif', clear = () => { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.font = FONT; };
@@ -114,12 +136,12 @@
 
     // ---- movement: every mark is a spring, so changing your mind mid-flight bends its path. A change runs out from the word as a wave
     const F = ["x", "y", "r", "u", "d", "o", "gu", "gd", "w"], K = F.length, w0 = 80, WAVE = 10;
-    let S, pos, vel, goal, next, due, by, bv = 0, last = 0, running = false, two = 0, ax = 1, mk;
-    const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" || state === "query" ? [t.u + 12, t.d + 12] : [t.u, t.d]; };
+    let S, pos, vel, goal, next, due, by, bv = 0, last = 0, running = false, two = 0, ax = 1, qa = 0, mk;
+    const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" ? [t.u + 12, t.d + 12] : state === "query" ? [t.u + 4, t.d + 4] : [t.u, t.d]; };
     // the seasons arrived after the marks were set up: the extra ones join, folded in the line
     function grow() { const n = S.length; if (n >= Q) return; const T = pics[state].t, a = pos, b = vel; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); pos.set(a); vel.set(b); vis = new Float32Array(Q).fill(1); due = new Float64Array(Q);
       for (let i = n; i < Q; i++) { const q = { ...S[host(i)], u: 0, d: 0, o: 0 }; S.push(q); F.forEach((f, k) => { pos[i * K + k] = q[f]; }); goal.push(q); next.push(T[i]); } }
-    function snap() { const T = pics[state]; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); due = new Float64Array(Q); if (vis.length < Q) vis = new Float32Array(Q).fill(1); T.t.forEach((t, i) => F.forEach((f, k) => { pos[i * K + k] = t[f]; })); goal = T.t.slice(); next = goal.slice(); S = T.t.map(t => ({ ...t })); by = T.y; bv = 0; mk = markLen(); ax = state === "players" ? 1 : 0; two = state === "teams" && ph ? 1 : 0; step(last = performance.now()); run(); }
+    function snap() { const T = pics[state]; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); due = new Float64Array(Q); if (vis.length < Q) vis = new Float32Array(Q).fill(1); T.t.forEach((t, i) => F.forEach((f, k) => { pos[i * K + k] = t[f]; })); goal = T.t.slice(); next = goal.slice(); S = T.t.map(t => ({ ...t })); by = T.y; bv = 0; mk = markLen(); ax = state === "players" ? 1 : 0; qa = state === "query" ? 1 : 0; two = state === "teams" && ph ? 1 : 0; step(last = performance.now()); run(); }
     function step(now) {
       const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)), e = Math.exp(-w0 * dt); last = now; let busy = false;
       for (let i = 0; i < S.length; i++) {
@@ -130,21 +152,21 @@
       }
       const g = pics[state].y, d = by - g, c = bv + w0 * d; by = g + (d + c * dt) * e; bv = (bv - w0 * c * dt) * e; if (Math.abs(d) > .02) busy = true; else by = g;
       const ease = (v, to, s) => { if (Math.abs(v - to) < .01) return to; busy = true; return v + (to - v) * (1 - Math.exp(-dt * s)); }, pl = state === "players" ? 1 : 0, tw = state === "teams" && ph ? 1 : 0, m = markLen();
-      ax = ease(ax, pl, pl ? 26 : 60); two = ease(two, tw, tw ? 26 : 60); mk = [ease(mk[0], m[0], 34), ease(mk[1], m[1], 34)];
+      const qq = state === "query" ? 1 : 0; ax = ease(ax, pl, pl ? 26 : 60); qa = ease(qa, qq, qq ? 14 : 70); two = ease(two, tw, tw ? 26 : 60); mk = [ease(mk[0], m[0], 34), ease(mk[1], m[1], 34)];
       clear(); x.fillStyle = col.ink; x.fillRect(0, by - .5, W, 1); if (two && G.y2) { x.globalAlpha = two; x.fillRect(0, G.y2 - .5, W, 1); } if (ax) { x.globalAlpha = ax; scale(ph ? 20 : 64, W - (ph ? 20 : 64), homeY() + homeHalf()); }
-      marks(S, state === "players" ? .3 : 0); if (!group) marker(S[cur], mk[0], mk[1]); return busy;
+      if (qa) axes(qa); marks(S, state === "players" ? .3 : 0); if (qa) called(qa); if (!group) marker(S[cur], mk[0], mk[1]); return busy;
     }
     function run() { if (running) return; running = true; const t = performance.now(); last = t - 8; step(t);   // the first step is drawn at once, in the frame he pointed
       requestAnimationFrame(function go(now) { if (!dead() && step(Math.max(now, last))) requestAnimationFrame(go); else running = false; }); }
-    function dress() { menu.forEach(m => { if (m.dataset.k === state) { open.textContent = `Open ${m.textContent}`; tick.style.transform = `translate(${m.offsetLeft}px, ${m.offsetTop}px)`; } }); el.style.setProperty("--fold", pics[state].y + "px"); cap.textContent = SAY[state]; open.href = `#/${state}`; codes.classList.toggle("on", state === "teams"); }
+    function dress() { menu.forEach(m => { if (m.dataset.k === state) { open.textContent = `Open ${m.textContent}`; tick.style.transform = `translate(${m.offsetLeft}px, ${m.offsetTop}px)`; } }); el.style.setProperty("--fold", pics[state].y + "px"); cap.textContent = SAY[state]; open.href = `#/${state}`; codes.classList.toggle("on", state === "teams"); $(".h-ax").classList.toggle("on", state === "query"); }
     function become(k, a) {
-      if (k === state || !ready) return; pick(null); state = keep.state = k; if (k !== "peak" && cur >= N) cur = host(cur); if (k === "onoff" && M && !oo[cur]) cur = ooTurn[M - 1]; const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = S.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
+      if (k === state || !ready) return; pick(null); state = keep.state = k; if (k !== "peak" && cur >= N) cur = host(cur); if (k === "onoff" && M && !oo[cur]) cur = ooTurn[M - 1]; if (k === "query" && !pics.query.t[cur].o) cur = P.reduce((b, _, i) => pics.query.t[i].o ? i : b, cur); const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = S.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
       next = pics[k].t.slice(); for (let i = 0; i < S.length; i++) due[i] = now + (d[i] / far * .82 + seed[i % N] * .18) * WAVE; if (k === "peak") skyline(); dress(); show(cur); calm.matches ? snap() : run();
     }
 
     // ---- pointing: anywhere in the band picks the nearest player, and the last one stays on show
-    const spotOf = e => { if (!ready || e.target.closest("a, button")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
-      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : state === "query" ? (T[i].o ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) : 1e6) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
+    const spotOf = e => { if (!ready || e.target.closest("a, button, label")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
+      const T = pics[state].t, d = i => state === "query" ? (T[i].o ? Math.hypot(T[i].x - px, Math.max(0, Math.abs(T[i].y - py) - T[i].u)) : 1e6) : Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
     function point(i) { if (i === cur) return; show(i); mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
     function pick(t) { if (t === group) return; group = t; t ? showTeam(team[t]) : show(cur); if (ready) run(); }
     const go = i => { location.hash = link(who1(i)); };
@@ -155,6 +177,7 @@
     on(el, "pointerleave", () => clearTimeout(soon));
     on(el, "pointerdown", () => { was = cur; before = state; });
     on(el, "click", e => { if (!ready) return skip(); const i = spotOf(e); if (i == null) return; if (e.pointerType === "touch" && i !== was) return point(i); go(i); });
+    el.querySelectorAll(".h-ax label").forEach(l => on(l.firstElementChild.nextElementSibling, "change", e => { keep.ax[+l.dataset.a] = e.target.value; query(); more(pics.query.t); if (state !== "query") return; next = pics.query.t.slice(); due.fill(performance.now()); if (!next[cur].o) cur = P.reduce((b, _, i) => next[i].o ? i : b, cur); show(cur); qa = 0; calm.matches ? snap() : run(); }));
     menu.forEach(a => { on(a, "focus", () => { if (a.matches(":focus-visible")) become(a.dataset.k, a); }); on(a, "click", e => { if (e.pointerType === "touch" && before !== a.dataset.k) { e.preventDefault(); become(a.dataset.k, a); } }); });   // touch: the first tap shows the picture, the second opens the page
     on(codes, "pointerover", e => { const a = e.target.closest("a"); if (a && e.pointerType === "mouse") pick(a.dataset.t); }); on(codes, "pointerout", e => { if (e.pointerType === "mouse") pick(null); });
     on(codes, "focusin", e => { if (e.target.matches(":focus-visible")) pick(e.target.dataset.t); }); on(codes, "focusout", () => pick(null));
