@@ -13,10 +13,10 @@
   const OO = window.NPVOO || {}, net = t => t.oe + t.op + t.de + t.dp, at = (v, x0, x1) => x0 + (v - LO) / (HI - LO) * (x1 - x0);
   const maxP = Math.max(...P.map(p => p.poss)), size = P.map(p => .3 + .7 * Math.sqrt(p.poss / maxP)), seed = P.map((_, i) => (i * 7919 % 997) / 997);
   const SCALE = [-8, -4, 0, 4, 8, 12, 16].filter(v => v >= LO && v <= HI), hasTeams = D.teams.every(t => t.oe != null);
-  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 1996–97.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest." };
+  const SAY = { players: `All ${N} players this season, worst to best. Longer marks have played more.`, peak: "Loading every season since 1996–97.", teams: "Each team’s players, gathered. The higher the group, the better the net rating.", onoff: "The team’s net rating with each player on the floor, minus its net rating with him off it. Lowest to highest.", query: "Usage from left to right, true shooting from bottom to top. Set your own limits on any stat, this season or back to 1969–70." };
   // on/off: his team's net rating with him on, with him off, and the gap between them, the numbers the On/Off page shows when only he is picked (onoff/home.js, made by R/17_onoff.R)
   const oo = P.map(p => { const v = (OO[p.id] || {})[p.pt || p.tm]; return v ? { on: v[0] - v[1], off: v[2] - v[3], d: v[0] - v[1] - v[2] + v[3] } : null; }), ooTurn = P.map((_, i) => i).filter(i => oo[i]).sort((a, b) => oo[a].d - oo[b].d), M = ooTurn.length, ooSeat = P.map((_, i) => Math.floor(i / N * M)); ooTurn.forEach((i, k) => { ooSeat[i] = k; });
-  const MENU = [["players", "Players"], ["peak", "Peak"], ["teams", "Teams"], ["onoff", "On/Off"]].filter(m => m[0] === "teams" ? hasTeams : m[0] !== "onoff" || M);
+  const MENU = [["players", "Players"], ["peak", "Peak"], ["teams", "Teams"], ["onoff", "On/Off"], ["query", "Query"]].filter(m => m[0] === "teams" ? hasTeams : m[0] !== "onoff" || M);
   const order = hasTeams ? [...D.teams].sort((a, b) => net(a) - net(b)) : [], slot = {}; order.forEach(t => { const s = P.filter(p => p.tm === t.tm); s.forEach(p => { slot[p.id] = [t, s.indexOf(p), s.length]; }); });
   const topNet = Math.max(...order.map(t => Math.abs(net(t))));
   const keep = { state: "players", cur: N - 1 };   // where he left it, for when he comes back
@@ -53,7 +53,7 @@
       if (!slow) ahead = setTimeout(() => { add(ph ? 1 : 3); line.unshift(...us.splice(0)); pump(); }, 350); };   // he has stopped here: the full photos beside him too
     function sub(p) {
       const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
-      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
+      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "query" && p.st ? `Usage ${p.st.usg}%, true shooting ${p.st.ts}%` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
     }
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
@@ -90,6 +90,8 @@
       G = { top, bot, y2: null }; pics = { players: { t: level(), y: homeY() } };
       skyline();
       { const hi = M ? Math.max(1, oo[ooTurn[M - 1]].d) : 1, lo = M ? Math.min(-1, oo[ooTurn[0]].d) : -1, k = (bot - top) / (hi - lo), y = Math.round(top + hi * k) + .5; pics.onoff = { y, t: mark((p, i) => ({ x: ex(ooSeat[i]), y, w: wo, o: oo[i] ? o : 0, u: oo[i] ? Math.max(0, oo[i].d) * k : 0, d: oo[i] ? Math.max(0, -oo[i].d) * k : 0 })) }; }
+      { const v = k => P.map(p => p.st && p.st[k] != null ? p.st[k] : null), lim = xs => { const s = xs.filter(z => z != null).sort((a, b) => a - b); return [s[Math.floor(s.length * .01)], s[Math.floor(s.length * .99)]]; }, U = v("usg"), T = v("ts"), [u0, u1] = lim(U), [t0, t1] = lim(T), to = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a))), len = ph ? 7 : 10;   // where each player sits by usage and true shooting
+        pics.query = { y: bot + .5, t: mark((p, i) => U[i] == null || T[i] == null ? { x: x0, y: bot, o: 0 } : { x: x0 + to(U[i], u0, u1) * (x1 - x0), y: bot - len - to(T[i], t0, t1) * (bot - top - 2 * len), u: len * size[i], d: len * size[i], w: ph ? 1.5 : 2, o: .62 }) }; }
       if (!hasTeams) return fold();
       const per = ph ? 15 : 30, step = (x1 - x0) / per, lh = (bot - top) / (ph ? 2 : 1), half = ph ? Math.min(26, lh * .22) : Math.min(50, lh * .2), code = ph ? 24 : 0, rise = Math.max(4, (lh - code) / 2 - half - 4), gp = ph ? 1.2 : Math.min(2.5, Math.floor(step / 17 * 2) / 2 || 1), spot = {};
       order.forEach((t, j) => { const ln = ph && j < 15 ? 1 : 0, y0 = Math.round(top + lh * ln + (lh - code) / 2) + .5; spot[t.tm] = { x: x0 + step * (j % per + .5), y0, y: y0 - net(t) / topNet * rise, cy: top + lh * (ln + 1) - (ph ? 24 : -2) }; });
@@ -113,7 +115,7 @@
     // ---- movement: every mark is a spring, so changing your mind mid-flight bends its path. A change runs out from the word as a wave
     const F = ["x", "y", "r", "u", "d", "o", "gu", "gd", "w"], K = F.length, w0 = 80, WAVE = 10;
     let S, pos, vel, goal, next, due, by, bv = 0, last = 0, running = false, two = 0, ax = 1, mk;
-    const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" ? [t.u + 12, t.d + 12] : [t.u, t.d]; };
+    const markLen = () => { const t = pics[state].t[cur], h = homeHalf() + 12; return state === "players" ? [h, h] : state === "teams" || state === "query" ? [t.u + 12, t.d + 12] : [t.u, t.d]; };
     // the seasons arrived after the marks were set up: the extra ones join, folded in the line
     function grow() { const n = S.length; if (n >= Q) return; const T = pics[state].t, a = pos, b = vel; pos = new Float64Array(Q * K); vel = new Float64Array(Q * K); pos.set(a); vel.set(b); vis = new Float32Array(Q).fill(1); due = new Float64Array(Q);
       for (let i = n; i < Q; i++) { const q = { ...S[host(i)], u: 0, d: 0, o: 0 }; S.push(q); F.forEach((f, k) => { pos[i * K + k] = q[f]; }); goal.push(q); next.push(T[i]); } }
@@ -142,7 +144,7 @@
 
     // ---- pointing: anywhere in the band picks the nearest player, and the last one stays on show
     const spotOf = e => { if (!ready || e.target.closest("a, button")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
-      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
+      const T = pics[state].t, d = i => Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : state === "query" ? (T[i].o ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) : 1e6) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
     function point(i) { if (i === cur) return; show(i); mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
     function pick(t) { if (t === group) return; group = t; t ? showTeam(team[t]) : show(cur); if (ready) run(); }
     const go = i => { location.hash = link(who1(i)); };
