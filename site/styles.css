@@ -834,6 +834,6 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
     & { margin-top: -60px; } .h-who { flex-direction: column; align-items: flex-start; gap: 12px; } .h-who .v { font-size: 62px; text-align: left; } .h-who .n { font-size: 21px; }
     .h-menus { left: 20px; right: 16px; top: 72px; display: grid; grid-template-columns: 1fr 1fr; justify-items: start; font-size: min(12.4vw, 7.2vh); line-height: 1.14; } .h-menus i { left: -12px; width: 3px; }
     .h-hero { right: 16px; left: 16px; top: calc(98px + min(28.3vw, 16.4vh)); } .h-row { gap: 14px; justify-content: space-between; } .h-pic { width: 25vw; } .h-num { font-size: min(27vw, 15vh); }
-    .h-name { font-size: 25px; margin-top: 16px; } .h-meta { font-size: 15px; margin-top: 3px; } .h-note { left: 16px; right: 16px; bottom: 14px; font-size: 13px; line-height: 19px; min-height: 38px; } .h-codes a { font-size: 10px; padding: 6px 0; }
+    .h-name { font-size: 25px; margin-top: 16px; } .h-meta { font-size: 15px; margin-top: 3px; } .h-note { left: 16px; right: 16px; bottom: 14px; font-size: 13px; line-height: 19px; min-height: 38px; } .h-codes a { font-size: 9px; padding: 7px 0; }
   }
 }

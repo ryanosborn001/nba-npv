@@ -1,6 +1,6 @@
 // home.js: the home page. The opening draws one line, every player falls onto it as a mark, a marker runs from worst to best, then the line sinks
 // and the name and number grow into the page. Resting on a menu rearranges the marks into that page's picture; every mark opens a profile.
-// The opening plays once a visit (index.html decides: data-in on <html>). Runs after data.js and before app.js, which calls NPVhome(...) to show it.
+// The opening plays whenever someone arrives at the home page from elsewhere, not on a refresh or going back (index.html decides: data-in on <html>). Runs after data.js and before app.js, which calls NPVhome(...) to show it.
 (() => {
   const D = window.NPV, root = document.documentElement; if (!D) return;
   const wait = ms => new Promise(r => setTimeout(r, ms)), calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 760px)");
@@ -41,7 +41,7 @@
       A = seat.map(k => T[k]); SAY.peak = ph ? `The ${C} best players since 2003–04, each in his best season.` : `All ${C} players with a season of +2 or better since 2003–04, each in his best one.`; return true; }
     const who1 = i => state === "peak" && A ? A[i] : P[i], place = i => state === "peak" && A ? seat[i] : i, markAt = k => state === "peak" && A ? turn[k] : k, count = () => state === "peak" && A ? C : N;
     // photos are fetched ahead of the pointer, the players nearest him first: a light copy that is clear at this size for most of the picture, and the full one for those right beside him
-    const MID = 260, sharp = window.NPVhome.sharp || (window.NPVhome.sharp = new Map()), have = u => { const m = sharp.get(u); return !!m && m.complete && m.naturalWidth > 0; }, grab = u => { let m = sharp.get(u); if (!m) { m = new Image(); m.src = u; m.decode().catch(() => {}); sharp.set(u, m); } return m; };
+    const MID = 260, sharp = window.NPVhome.sharp || (window.NPVhome.sharp = new Map()), have = u => { const m = sharp.get(u); return !!m && m.complete && m.naturalWidth > 0; }, grab = u => { let m = sharp.get(u); if (!m) { m = new Image(); m.src = u; sharp.set(u, m); } return m; };
     let line = [], busy = 0, ahead = 0; const pump = () => { while (busy < 12 && line.length && !dead()) { const u = line.shift(); if (sharp.has(u)) continue; busy++; const m = grab(u), next = () => { busy--; pump(); }; m.addEventListener("load", next, { once: true }); m.addEventListener("error", next, { once: true }); } };
     const near = i => { const k = place(i), us = [], add = (n, w) => { for (let d = 1; d <= n; d++) for (const q of [k - d, k + d]) { const p = who1(markAt(q)), u = p && api.pic(p, w)[0]; if (u && !sharp.has(u)) us.push(u); } }, slow = api.thrifty();
       add(slow ? 2 : ph ? 25 : state === "peak" ? C : 100, MID); line = us.splice(0); clearTimeout(ahead); if (root.dataset.in) return void (ahead = setTimeout(pump, 2600)); pump();

@@ -426,7 +426,7 @@
       return `<tr class="${x.poss < 500 ? "few" : ""}${x.y === on ? " on" : ""}" data-y="${x.y}"><td class="num"><button type="button" aria-label="Show ${x.when}">${x.when}</button></td><td><span class="tmtag">${tmAb(x)}</span></td><td class="r num hx">${x.g}</td><td class="r num hx">${Math.round(x.poss).toLocaleString()}</td>${c(x, "off")}${c(x, "def")}<td class="hb"><div><i class="${x.npv < 0 ? "dn" : "up"}" style="width:${w.toFixed(1)}%"></i></div></td>${c(x, "npv").replace("hv", "hv hn")}</tr>`; }).join("")}</tbody></table></div>`;
   }
   const histNote = rows => `Points added per 100 possessions, and where he ranked that season. Click a season to see it above.${rows.some(x => x.poss < 500) ? " Faded seasons have under 500 possessions and aren't ranked." : ""}`;
-  const back = () => `<div class="crumbs"><a href="#/${from}">Back to ${from === "peak" ? "Peak" : from.startsWith("team/") ? `the ${teamOf[from.slice(5)].name}` : "all players"}</a></div>`;
+  const back = () => `<div class="crumbs"><a href="#/${from === "home" ? "" : from}">Back to ${from === "home" ? "home" : from === "peak" ? "Peak" : from.startsWith("team/") ? `the ${teamOf[from.slice(5)].name}` : "all players"}</a></div>`;
   const sec = (h, body, note = "", c = "") => `<section class="sec ${c}"><div class="sec-h"><h2>${h}</h2>${note ? `<p>${note}</p>` : ""}</div><div class="sec-b">${body}</div></section>`;
   // offence and defence with their factors, for this season or a past one
   const canOpen = p => p.y && p.y !== NOW || p.el && p.el.oe;   // the four factors open up to show what they're made of
@@ -933,8 +933,8 @@
     if (page === "home" && !window.NPVhome) page = "players";   // home.js didn't load
     if (leaveHome) { leaveHome(); leaveHome = null; } root.dataset.page = page;
     if (page === "players" || page === "peak") { from = page; L = LISTS[page]; }
-    if (page === "team") from = "team/" + arg;
-    const nav = page === "team" || page === "player" && from.startsWith("team/") ? "teams" : page === "player" ? from : page;
+    if (page === "team") from = "team/" + arg; if (page === "home") from = "home";
+    const nav = page === "team" || page === "player" && from.startsWith("team/") ? "teams" : page === "player" ? from === "home" ? "players" : from : page;
     document.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === nav ? "page" : "false"));
     const key = page === "player" || page === "team" ? page + "/" + arg : page === "onoff" ? "onoff/" + (arg || "").split("@")[0] : page;
     if (page === "player") waitFor = renderPlayer(arg, +arg2 || 0);
