@@ -17,7 +17,7 @@
   <link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
   <link rel="manifest" href="site.webmanifest">
-  <script>(function(){try{var t=localStorage.getItem("npv-theme");}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();</script>
+  <script>(function(){try{var t=localStorage.getItem("npv-theme");}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(/^#?\/?$/.test(location.hash))document.documentElement.dataset.page="home";})();</script>
   <script>(function(){try{if(/^#?\/?$/.test(location.hash)&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!sessionStorage.getItem("npv-open")){sessionStorage.setItem("npv-open","1");document.documentElement.dataset.in="1";}}catch(e){}})();</script>
   <link rel="preconnect" href="https://a.espncdn.com">
   <link rel="preconnect" href="https://cdn.nba.com">
@@ -34,7 +34,7 @@
     <div class="topbar-inner">
       <a class="brand" href="#/" aria-label="NPV, Net Possession Value"><b>np<i>v</i></b><span>net possession value</span></a>
       <nav class="nav" aria-label="Main">
-        <a href="#/" data-route="players">Players</a>
+        <a href="#/players" data-route="players">Players</a>
         <a href="#/peak" data-route="peak">Peak</a>
         <a href="#/teams" data-route="teams">Teams</a>
         <a href="#/onoff" data-route="onoff">On/Off</a>
@@ -66,7 +66,7 @@
 
   <script src="data.js"></script>
   <script src="heads.js"></script>
-  <script src="intro.js"></script>
+  <script src="home.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
