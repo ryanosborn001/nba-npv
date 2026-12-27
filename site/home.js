@@ -1,6 +1,6 @@
 // home.js: the home page. The opening draws one line, every player falls onto it as a mark, a marker runs from worst to best, then the line sinks
 // and the name and number grow into the page. Resting on a menu rearranges the marks into that page's picture; every mark opens a profile.
-// The opening plays once a visit (index.html decides: data-in on <html>). Runs after data.js and before app.js, which calls NPVhome(...) to show it.
+// The opening plays whenever someone arrives at the home page from elsewhere, not on a refresh or going back (index.html decides: data-in on <html>). Runs after data.js and before app.js, which calls NPVhome(...) to show it.
 (() => {
   const D = window.NPV, root = document.documentElement; if (!D) return;
   const wait = ms => new Promise(r => setTimeout(r, ms)), calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 760px)");
@@ -32,15 +32,20 @@
     const fit = () => { W = el.clientWidth; H = el.clientHeight; ph = phone.matches; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; colours(); };
 
     // ---- the player (or team) on show
-    const season = y => `${y - 1}–${String(y).slice(2)}`, warmed = new Set();
-    // Peak shows the best players since 2003-04 instead of this season's: few enough to pick one out easily. A player who is in both keeps his mark, and the marks left over fold away into the line
+    const season = y => `${y - 1}–${String(y).slice(2)}`;
+    // Peak shows the best players since 2003-04 instead of this season's: everyone who has had a +2 season (the best 50 on a phone, where that many would be too thin to tap). A player who is in both keeps his mark, and the marks left over fold away into the line
     let A = null, turn = null, seat = null, C = 0;   // mark -> all-time player; the marks on show from lowest to highest; mark -> place in that order; how many are on show
-    function allTime() { const b = api.bests(), n = Math.min(ph ? 50 : 100, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
+    function allTime() { const b = api.bests(), n = b && Math.min(ph ? 50 : b.filter(p => p.npv >= 2).length, N); if (!b || A && C === n) return !!A; C = n; const T = [...b].sort((a, c) => c.npv - a.npv).slice(0, C).reverse(), own = new Map(P.map((p, i) => [p.id, i])), used = new Set(); turn = Array(C);
       T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = P.map((_, i) => Math.floor(i / N * C));
       T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= N) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
-      A = seat.map(k => T[k]); SAY.peak = `The ${C} best players since 2003–04, each in his best season.`; return true; }
+      A = seat.map(k => T[k]); SAY.peak = ph ? `The ${C} best players since 2003–04, each in his best season.` : `All ${C} players with a season of +2 or better since 2003–04, each in his best one.`; return true; }
     const who1 = i => state === "peak" && A ? A[i] : P[i], place = i => state === "peak" && A ? seat[i] : i, markAt = k => state === "peak" && A ? turn[k] : k, count = () => state === "peak" && A ? C : N;
-    const near = i => { for (let d = -5; d <= 5; d++) { const p = who1(markAt(place(i) + d)); if (p && !warmed.has(p.id)) { warmed.add(p.id); const u = api.pic(p, 144)[0]; if (u) new Image().src = u; } } };
+    // photos are fetched ahead of the pointer, the players nearest him first: a light copy that is clear at this size for most of the picture, and the full one for those right beside him
+    const MID = 260, sharp = window.NPVhome.sharp || (window.NPVhome.sharp = new Map()), have = u => { const m = sharp.get(u); return !!m && m.complete && m.naturalWidth > 0; }, grab = u => { let m = sharp.get(u); if (!m) { m = new Image(); m.src = u; sharp.set(u, m); } return m; };
+    let line = [], busy = 0, ahead = 0; const pump = () => { while (busy < 12 && line.length && !dead()) { const u = line.shift(); if (sharp.has(u)) continue; busy++; const m = grab(u), next = () => { busy--; pump(); }; m.addEventListener("load", next, { once: true }); m.addEventListener("error", next, { once: true }); } };
+    const near = i => { const k = place(i), us = [], add = (n, w) => { for (let d = 1; d <= n; d++) for (const q of [k - d, k + d]) { const p = who1(markAt(q)), u = p && api.pic(p, w)[0]; if (u && !sharp.has(u)) us.push(u); } }, slow = api.thrifty();
+      add(slow ? 2 : ph ? 25 : state === "peak" ? C : 100, MID); line = us.splice(0); clearTimeout(ahead); if (root.dataset.in) return void (ahead = setTimeout(pump, 2600)); pump();
+      if (!slow) ahead = setTimeout(() => { add(ph ? 1 : 3); line.unshift(...us.splice(0)); pump(); }, 350); };   // he has stopped here: the full photos beside him too
     function sub(p) {
       const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
       return state === "onoff" ? `Offence ${fmt(off(p))}, defence ${fmt(def(p))}` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since 2003–04` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
@@ -48,10 +53,17 @@
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
       const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.textContent = fmt(p.npv); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
-      pic.dataset.id = p.id; pic.innerHTML = `<span class="h-face">${u ? `<img alt="" decoding="sync" src="${u}" style="${s}">` : api.none(p)}</span>`; clearTimeout(late); near(i); if (!u) return;
+      const [b] = api.pic(p), [m] = api.pic(p, MID), at0 = !u ? "" : have(b) ? b : have(m) ? m : u; clearTimeout(late);
+      pic.dataset.id = p.id; pic.innerHTML = `<span class="h-face">${u ? `<img alt="" decoding="sync" src="${at0}" style="${s}">` : api.none(p)}</span>`; near(i); if (!u || at0 === b) return;
       const box = pic.firstChild, im = box.firstChild; im.onerror = () => { box.innerHTML = api.none(p); };
-      late = setTimeout(() => { const [b] = api.pic(p), big = new Image(); big.alt = ""; big.style.cssText = s; big.onload = () => { if (cur === i && box.isConnected && im.isConnected) box.append(big); }; big.src = b; }, 140);   // the sharp photo follows once he rests
+      // whichever clearer copy arrives first goes on top; the full one always wins
+      let full = false; const put = v => () => { if (cur !== i || !box.isConnected || !im.isConnected || full) return; full = v === b; const n = new Image(); n.alt = ""; n.decoding = "sync"; n.style.cssText = s; n.src = v; box.append(n); }, get = v => have(v) ? put(v)() : grab(v).addEventListener("load", put(v), { once: true });
+      if (at0 !== m) get(m); late = setTimeout(() => get(b), have(m) ? 120 : 60);
     }
+    // a team's own colour, made lighter or darker only as far as it needs to be readable on the page
+    const lum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0), teamInk = tm => { const dark = root.dataset.theme === "dark", h = team[tm].color, c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), bg = dark ? .004 : .91, to = dark ? 255 : 0;
+      for (let k = 0; ; k += .05) { const q = c.map(v => Math.round(mix(v, to, k))), l = lum(q); if (k >= 1 || (Math.max(l, bg) + .05) / (Math.min(l, bg) + .05) >= 4.6) return `rgb(${q})`; } };
+    const paint = () => codes.querySelectorAll("a").forEach(a => { a.style.color = teamInk(a.dataset.t); });
     function showTeam(t) { clearTimeout(late); num.textContent = fmt(net(t)); nam.textContent = `${t.city} ${t.name}`; hero.href = `#/team/${t.tm}`; meta.textContent = `Net rating. Won ${t.w}, lost ${t.l}`; delete pic.dataset.id; pic.innerHTML = `<img class="h-logo" alt="" src="${api.logo(t.tm)}">`; }
 
     // ---- places. Every mark: x, y = where it crosses the line; r = its lean; u, d = length above and below; o = opacity; gu, gd = gap from the line
@@ -60,7 +72,7 @@
     const level = () => { const x0 = ph ? 20 : 64, y = homeY(), h = homeHalf(); return mark((p, i) => ({ x: at(p.npv, x0, W - x0), y, u: h * size[i], d: h * size[i] })); };
     let pics, G;
     function skyline() {
-      const x0 = ph ? 20 : 64, x1 = W - x0, y = Math.round(G.bot) + .5, all = allTime(), n = all ? C : N, gap = all ? (x1 - x0) / (n - 1) : (x1 - x0) / (N - 1), w = all && !ph ? 2 : 1, ex = i => Math.round(x0 + i * gap) + (w === 1 ? .5 : 0), k = (G.bot - G.top) / (all ? A[turn[C - 1]].npv : HI - LO + .4);
+      const x0 = ph ? 20 : 64, x1 = W - x0, y = Math.round(G.bot) + .5, all = allTime(), n = all ? C : N, one = Math.ceil(dpr), gap = Math.max(1, Math.floor((x1 - x0) / (n - 1) * one) / one), w = all && !ph && gap >= 5 ? 2 : 1, x2 = Math.round((x0 + x1 - gap * (n - 1)) / 2) + (w === 1 ? .5 : 0), ex = i => x2 + i * gap, k = (G.bot - G.top) / (all ? A[turn[C - 1]].npv : HI - LO + .4);
       if (all && state === "peak" && turn[seat[cur]] !== cur) turn[seat[cur]] = cur;   // the player on show keeps the blue mark
       pics.peak = { y, t: mark((p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }) };
     }
@@ -74,7 +86,7 @@
       order.forEach((t, j) => { const ln = ph && j < 15 ? 1 : 0, y0 = Math.round(top + lh * ln + (lh - code) / 2) + .5; spot[t.tm] = { x: x0 + step * (j % per + .5), y0, y: y0 - net(t) / topNet * rise, cy: top + lh * (ln + 1) - (ph ? 24 : -2) }; });
       if (ph) G.y2 = spot[order[0].tm].y0;
       pics.teams = { y: spot[order[29].tm].y0, t: mark((p, i) => { const [t, j, n] = slot[p.id] || [order[0], 0, 1], q = spot[t.tm]; return { x: Math.round(q.x - (n - 1) * gp / 2) + .5 + j * gp, y: q.y, u: half * size[i], d: half * size[i], o: .62 }; }) };
-      codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join("");
+      codes.innerHTML = [...order].reverse().map(t => `<a href="#/team/${t.tm}" data-t="${t.tm}" aria-label="${esc(t.city + " " + t.name)}" style="left:${spot[t.tm].x - step / 2}px;width:${step}px;top:${spot[t.tm].cy}px">${t.tm}</a>`).join(""); paint();
     }
 
     // ---- drawing
@@ -83,7 +95,7 @@
     const scale = (a, b, y) => { x.textAlign = "center"; x.textBaseline = "alphabetic"; for (const v of SCALE) { const p = at(v, a, b); x.fillStyle = v ? col.ink2 : col.ink; x.fillRect(p - .5, y + 12, 1, v ? 6 : 12); x.fillText(label(v), p, y + 40); } };
     const vis = new Float32Array(N).fill(1);
     function marks(T, swell) {
-      const c = T[cur]; x.fillStyle = col.ink; for (let i = 0; i < N; i++) { if (i === cur && !group) continue; const t = T[i], n = swell ? Math.exp(-((t.x - c.x) ** 2 + (t.y - c.y) ** 2) / 500) * swell : 0, a = cl(mix(t.o, 1, n) * vis[i]);
+      const c = T[cur], own = group && teamInk(group); x.fillStyle = col.ink; for (let i = 0; i < N; i++) { if (i === cur && !group) continue; if (own) x.fillStyle = P[i].tm === group ? own : col.ink; const t = T[i], n = swell ? Math.exp(-((t.x - c.x) ** 2 + (t.y - c.y) ** 2) / 500) * swell : 0, a = cl(mix(t.o, 1, n) * vis[i]);
         x.globalAlpha = a; const g = 1 + n, w = t.w; if (Math.abs(t.r) > .001) { x.save(); x.translate(t.x, t.y); x.rotate(t.r); if (t.u) x.fillRect(-w / 2, -t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(-w / 2, t.gd, w, t.d * g); x.restore(); } else { if (t.u) x.fillRect(t.x - w / 2, t.y - t.gu - t.u * g, w, t.u * g); if (t.d) x.fillRect(t.x - w / 2, t.y + t.gd, w, t.d * g); } }
       x.globalAlpha = 1;
     }
@@ -135,7 +147,7 @@
     on(document, "keydown", e => { if (dead()) return ac.abort(); if (!ready) { if (!["Shift", "Meta", "Control", "Alt"].includes(e.key)) skip(); return; } if (e.target.closest("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); point(markAt(cl(place(cur) + d, 0, count() - 1))); } else if (e.key === "Enter" && !e.target.closest("a, button")) go(cur); });
     on(window, "wheel", () => skip(), { passive: true }); on(window, "touchmove", () => skip(), { passive: true });
     let rz; on(window, "resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (dead() || !ready || W === el.clientWidth && H === el.clientHeight) return; fit(); build(); dress(); snap(); }, 80); });
-    const theme = new MutationObserver(() => { colours(); if (ready) run(); }); theme.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    const theme = new MutationObserver(() => { colours(); paint(); if (ready) run(); }); theme.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
     // ---- the opening
     let skip = () => {};
@@ -175,6 +187,6 @@
     if (root.dataset.in && !calm.matches) { state = keep.state = "players"; show(N - 1); opening().catch(e => { console.error(e); if (!dead()) { fit(); build(); dress(); settle(); } done(); }); }
     else { show(cur); build(); dress(); if (state === "peak") show(cur); settle(); done(); }
     // leaving: stop everything
-    return () => { ac.abort(); theme.disconnect(); clearTimeout(soon); clearTimeout(late); clearTimeout(rz); done(); };
+    return () => { ac.abort(); theme.disconnect(); clearTimeout(soon); clearTimeout(late); clearTimeout(ahead); clearTimeout(rz); done(); };
   };
 })();
