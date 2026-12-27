@@ -214,7 +214,7 @@
   const est = y => !!y && y < REAL, EST = `<small class="est">estimate</small>`;
   const DOUBT = { 1997: "it’s the first season with play-by-play", 2004: "it was rated without the season before it", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   // seasons.js has 2003-04 onwards, early.js the seasons before (scripts/build_early_seasons.py). They download together and are used as one
-  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2004"), ooScript("early.js?v=1955")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
+  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2005"), ooScript("early.js?v=1955")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
     P.players = { ...E.players, ...P.players }; P.seasons = { ...E.seasons, ...P.seasons }; P.photos = { ...E.photos, ...P.photos }; Object.assign(HEAD, E.heads); P.bare = new Set([...P.bare, ...E.bare]); P.then = Object.fromEntries(Object.entries(E.teams).map(([t, xs]) => [t, xs.map(o => [t, ...o])])); SEAS = P; }).catch(e => { seas = null; throw e; }));
   const threeLoad = () => ooScript("three.js");   // three.js: three seasons rated together, made by scripts/build_three.py
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
@@ -865,9 +865,9 @@
     ["Player", [["age", "Age", 1, 2, 0, "His age on 1 February of that season."], ["ht", "Height", 1, 2, 0, "Listed height. Type it as 6-10."]]]];
   const QS = Object.fromEntries(QG.flatMap(g => g[1]).map(([k, l, step, give, pct, tip]) => [k, { k, l, step, give, pct, tip: tip || statTip[k] || "" }]));
   const RATE = ["npv", "off", "def", "oe", "op", "de", "dp"], BOXK = { min: 0, pts: 1, reb: 2, ast_g: 3, stl_g: 4, blk_g: 5, tov_g: 6 }, BOXN = ["min", "pts", "reb", "ast", "stl", "blk", "tov"], OPS = [["ge", "at least"], ["le", "at most"], ["in", "between"]];
-  let Q = { s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [{ k: "pts", op: "ge", v: 25 }, { k: "ast", op: "ge", v: 30 }], sort: "npv", dir: -1, drawn: 0, who: null, one: false };
+  let Q = { s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [{ k: "pts", op: "ge", v: 25 }, { k: "ast", op: "ge", v: 30 }], sort: "npv", dir: -1, drawn: 0, who: null, one: false, real: false };
   // the seasons looked at, and one season's players: x = the rating line, q = [per game, stats, percentiles]
-  const qSpan = () => Q.s === "now" ? [NOW] : span(FIRST, NOW);
+  const qSpan = () => Q.s === "now" ? [NOW] : span(Q.real ? REAL : FIRST, NOW);
   const qSea = {}, qBio = () => window.NPVBIO || {};
   function seasonRows(y) {
     if (qSea[y]) return qSea[y];
@@ -894,11 +894,11 @@
   const fitsOne = (S, r, c) => passes(c, val(S, r, c.k)) && enough(S, r, c.k);
   const set = c => c.v != null && (c.op !== "in" || c.w != null);
   // the address
-  const qWrite = () => [`s_${Q.s}`, Q.pos.length ? "p_" + Q.pos.join("") : "", Q.one ? "b" : "", Q.who ? `w_${Q.who.id}_${Q.who.y}_${Q.who.mode}` : "", Q.sort !== "npv" || Q.dir !== -1 ? `o_${Q.sort.replace("_", ".")}_${Q.dir < 0 ? "d" : "a"}` : "", ...Q.rows.filter(set).map(c => [c.k.replace("_", "."), c.op, c.v, ...(c.op === "in" ? [c.w] : [])].join("_"))].filter(Boolean).join("~");
+  const qWrite = () => [`s_${Q.s}`, Q.pos.length ? "p_" + Q.pos.join("") : "", Q.one ? "b" : "", Q.real ? "r" : "", Q.who ? `w_${Q.who.id}_${Q.who.y}_${Q.who.mode}` : "", Q.sort !== "npv" || Q.dir !== -1 ? `o_${Q.sort.replace("_", ".")}_${Q.dir < 0 ? "d" : "a"}` : "", ...Q.rows.filter(set).map(c => [c.k.replace("_", "."), c.op, c.v, ...(c.op === "in" ? [c.w] : [])].join("_"))].filter(Boolean).join("~");
   function qRead(s) {
-    const n = { ...Q, s: "now", pos: [], rows: [], sort: "npv", dir: -1, who: null, one: false }, num = v => v !== "" && isFinite(v) ? +v : null, key = k => k.replace(".", "_");
+    const n = { ...Q, s: "now", pos: [], rows: [], sort: "npv", dir: -1, who: null, one: false, real: false }, num = v => v !== "" && isFinite(v) ? +v : null, key = k => k.replace(".", "_");
     decodeURIComponent(s).split("~").forEach(t => { const [k, a, b, c] = t.split("_"), K = key(k);
-      if (k === "s") n.s = a === "now" ? "now" : "all"; else if (k === "p") n.pos = ["G", "F", "C"].filter(p => (a || "").includes(p)).slice(0, 1); else if (k === "b") n.one = true;
+      if (k === "s") n.s = a === "now" ? "now" : "all"; else if (k === "p") n.pos = ["G", "F", "C"].filter(p => (a || "").includes(p)).slice(0, 1); else if (k === "b") n.one = true; else if (k === "r") n.real = true;
       else if (k === "w") { if (+b >= FIRST && +b <= NOW) n.who = { id: a, y: +b, mode: ["more", "range", "tight"].includes(c) ? c : "more" }; }
       else if (k === "o") { const q = key(t.slice(2, -2)); if (QS[q] || ["name", "y"].includes(q)) { n.sort = q; n.dir = /a$/.test(t) ? 1 : -1; } }
       else if (QS[K] && OPS.some(o => o[0] === a) && num(b) != null) n.rows.push({ k: K, op: a, v: num(b), w: num(c) }); });
@@ -910,7 +910,7 @@
   function renderQuery(arg) {
     if (arg) { const was = qWrite(); if (was !== arg) { Q = qRead(arg); Q.drawn = 0; } }
     app.innerHTML = `<div class="pg pg-players pg-query"><div class="side"><h1 class="qsay" id="qsay"></h1>
-      <div class="qbar"><span class="count" id="qcount" aria-live="polite"></span><span class="qdo"><button type="button" class="withest" id="qone" title="Show each player once, in his best season that fits">One per player</button><button type="button" class="btn ghost sm" id="qadd">Add a stat</button><span id="qwho"></span></span></div>
+      <div class="qbar"><span class="count" id="qcount" aria-live="polite"></span><span class="qdo"><button type="button" class="withest" id="qone" title="Show each player once, in his best season that fits">One per player</button><button type="button" class="withest" id="qreal" title="Leave out the seasons before 1996–97, which are estimates from box scores">No estimates</button><button type="button" class="btn ghost sm" id="qclear">Clear</button><button type="button" class="btn ghost sm" id="qadd">Add a stat</button><span id="qwho"></span></span></div>
       </div><div class="main"><div class="table-wrap"><table class="players-table"><thead id="qhead"></thead><tbody id="qbody"></tbody></table></div><p class="qnote" id="qnote" hidden></p></div></div>`;
     const $ = s => app.querySelector(s), $$ = s => app.querySelectorAll(s), page = app.firstElementChild;
     const WORD = { "": "Players", G: "Guards", F: "Forwards", C: "Centres" }, low = l => /[A-Z]{2}|%|\d/.test(l) || l === "NPV" ? l : l[0].toLowerCase() + l.slice(1), small = c => c.k === "ht" ? feet : v => v, wide = v => `width:${Math.max(2, String(v ?? "").length) + .5}ch`;
@@ -929,7 +929,7 @@
     const statList = (at, done, drop) => pop(at, `<div class="qcols">${QG.map(([h, ks]) => `<div><p>${h}</p>${ks.map(([k, l]) => `<button type="button" data-v="${k}"${Q.rows.some(c => c.k === k) ? " disabled" : ""}>${l}</button>`).join("")}</div>`).join("")}</div>${drop ? `<button type="button" class="qoff" data-v="-">Remove this stat</button>` : ""}`, done);
     // ---- the query is the title: every word and number in it can be clicked
     function say(focus) {
-      shutPop(); const w = Q.who, n = Q.rows.length, where = `<button type="button" id="qpos" aria-haspopup="true">${WORD[Q.pos[0] || ""]}</button> <button type="button" id="qera">${Q.s === "now" ? "this season" : "in any season"}</button>`;
+      shutPop(); const w = Q.who, n = Q.rows.length, where = `<button type="button" id="qpos" aria-haspopup="true">${WORD[Q.pos[0] || ""]}</button> <button type="button" id="qera">${Q.s === "now" ? "this season" : Q.real ? "in any season since " + yrs(REAL) : "in any season"}</button>`;
       const bit = (c, i, bare) => `<span class="qbit">${bare && c.op !== "le" ? "" : `<button type="button" class="qop" data-i="${i}">${{ ge: "at least", le: "at most", in: "between" }[c.op]}</button> `}${field(c, i, 0)}${c.op === "in" ? ` ${bare ? "to" : "and"} ${field(c, i, 1)}` : ""} <button type="button" class="qk" data-i="${i}" aria-haspopup="true">${esc(low(QS[c.k].l))}</button><button type="button" class="qx" data-i="${i}" aria-label="Remove ${esc(QS[c.k].l)}">${X}</button></span>`;
       const list = bare => Q.rows.map((c, i) => bit(c, i, bare)).reduce((a, b, i) => a + (i === 0 ? "" : bare ? ", " : i === n - 1 ? " and " : ", ") + b, "");
       $("#qsay").className = "qsay" + (!w && n > 4 ? " many" : "");
@@ -940,7 +940,7 @@
       $$(".qv").forEach(x => { x.oninput = () => { const c = Q.rows[+x.dataset.i]; c[+x.dataset.w ? "w" : "v"] = qNum(c.k, x.value); x.style.cssText = wide(x.value); Q.loose = !!Q.who; run(1); }; x.onfocus = () => x.select(); x.onchange = () => { if (Q.loose) { Q.loose = false; Q.who = null; say(`.qv[data-i="${x.dataset.i}"]`); run(1); } }; x.onkeydown = e => { if (e.key === "Enter") x.blur(); }; });
       $$(".qk").forEach(b => b.onclick = () => { const i = +b.dataset.i; statList(b, k => { if (k === "-") Q.rows.splice(i, 1); else Q.rows[i] = fresh(k); say(k === "-" ? "#qadd" : `.qv[data-i="${i}"]`); run(1); }, true); });
       $$(".qx").forEach(b => b.onclick = () => { Q.rows.splice(+b.dataset.i, 1); if (!Q.rows.length) Q.who = null; say("#qadd"); run(1); });
-      $("#qone").hidden = Q.s === "now"; $("#qone").setAttribute("aria-pressed", Q.one); matchBar(); if (focus && $(focus)) $(focus).focus({ preventScroll: true });
+      ["one", "real"].forEach(k => { const b = $("#q" + k); b.hidden = Q.s === "now"; b.setAttribute("aria-pressed", Q[k]); }); $("#qclear").hidden = !Q.rows.length && !Q.who; matchBar(); if (focus && $(focus)) $(focus).focus({ preventScroll: true });
     }
     // a new stat starts at a number about one player in ten reaches; while matching, at his own number
     function fresh(k) {
@@ -963,9 +963,8 @@
         inp.onkeydown = e => { const bs = [...box.querySelectorAll(".qhits button")], n = bs.findIndex(b => b.matches(".on")); if (e.key === "Enter") { e.preventDefault(); take(Math.max(0, n)); } else if (e.key === "Escape") { inp.value = ""; list(); } else if (/Arrow(Up|Down)/.test(e.key) && bs.length) { e.preventDefault(); bs[n].classList.remove("on"); bs[(n + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].classList.add("on"); } };
         box.onpointerdown = e => { const b = e.target.closest(".qhits button"); if (b) { e.preventDefault(); take(+b.dataset.n); } }; return; }
       box.className = "qon"; box.onpointerdown = null; const ss = seasonsOf(w.id).map(x => x.y).sort((a, b) => b - a), keep = () => Q.rows.map(c => c.k);
-      box.innerHTML = `${dd("qy", "", (ss.length ? ss : [w.y]).map(y => [y, yrs(y)]), w.y)}<span class="seg" role="group" aria-label="How to match">${[["more", "More than"], ["range", "Range"], ["tight", "Tight range"]].map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${w.mode === k}">${l}</button>`).join("")}</span><button type="button" class="qlink" id="qstop">Stop matching</button>`;
+      box.innerHTML = `${dd("qy", "", (ss.length ? ss : [w.y]).map(y => [y, yrs(y)]), w.y)}<span class="seg" role="group" aria-label="How to match">${[["more", "More than"], ["range", "Range"], ["tight", "Tight range"]].map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${w.mode === k}">${l}</button>`).join("")}</span>`;
       DDH.qy = v => { Q.who = { ...w, y: +v }; matched(MATCH.filter(k => Q.rows.some(c => c.k === k)).concat(keep().filter(k => !MATCH.includes(k)))); }; box.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { Q.who = { ...w, mode: b.dataset.mode }; matched(keep()); });
-      $("#qstop").onclick = () => { Q.who = null; Q.rows = []; say(); run(1); $("#qname").focus({ preventScroll: true }); };
     }
     const failed = () => { if (page.isConnected) { $("#qbody").innerHTML = `<tr><td class="muted qnone">Couldn't load every season. Refresh to try again.</td></tr>`; $("#qcount").textContent = ""; } };
     let turn = 0, hits = [], more = null;
@@ -1004,6 +1003,8 @@
     }
     const down = () => { if (!page.isConnected) return window.removeEventListener("scroll", down); const b = $("#qbody"); while (more && b.getBoundingClientRect().bottom < innerHeight * 3 && more(40)); }; window.addEventListener("scroll", down, { passive: true });
     $("#qone").onclick = () => { Q.one = !Q.one; $("#qone").setAttribute("aria-pressed", Q.one); run(1); };
+    $("#qreal").onclick = () => { Q.real = !Q.real; say("#qreal"); run(1); };
+    $("#qclear").onclick = () => { Q.rows = []; Q.who = null; if (!["name", "y", "npv"].includes(Q.sort)) { Q.sort = "npv"; Q.dir = -1; } say("#qadd"); run(1); };
     $("#qadd").onclick = e => statList(e.currentTarget, k => { Q.rows.push(fresh(k)); say(`.qv[data-i="${Q.rows.length - 1}"]`); run(1); });
     say(); run(); if (Q.who && !nameOf(Q.who.id)) seasonsLoad().then(() => { if (page.isConnected) say(); }).catch(() => {});
     if (!thrifty()) idle(() => { if (page.isConnected) qGet(span(FIRST, NOW)).catch(() => {}); });   // the rest of history follows quietly, so "All seasons" has nothing to wait for
