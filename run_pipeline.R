@@ -47,7 +47,7 @@ tryCatch({ XP <- player_positions(S$box); S$box[, pos := XP$pos[match(id, XP$id)
 # a failure here only leaves the season stats off the player pages
 PF <- tryCatch(player_profile(S$events, C, S$box, R), error = function(e) { warn_data(paste("Player season stats not updated:", conditionMessage(e))); NULL })
 # what each factor is made of; a failure only leaves the breakdowns off the player pages
-EL <- tryCatch(factor_elements(C, S$events, R, N$credits), error = function(e) { log_msg("Factor pieces not updated: ", conditionMessage(e), level = "WARN"); NULL })
+EL <- tryCatch(factor_elements(C, S$events, R, N$credits), error = function(e) { warn_data(paste("Factor breakdowns are missing today:", conditionMessage(e))); NULL })
 # today's teams, for the site only: everything above uses the team each player actually played for
 RT <- tryCatch(current_teams(copy(R)), error = function(e) { warn_data(paste("Rosters not updated:", conditionMessage(e))); R })
 # the Teams tab; a failure hides it for the day

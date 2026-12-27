@@ -305,7 +305,7 @@
   }
   function renderList() {
     app.innerHTML = `<div class="pg pg-players"><div class="side"><div class="page-head">${peak() ? `<div class="ttl"><h1>Peak</h1>${gridWhen()}</div><div class="seg spans" role="group" aria-label="Seasons rated together">${[["", "1yr NPV"], ["1", "3yr NPV"]].map(([v, l]) => `<button type="button" data-span="${v}" aria-pressed="${!!v === L.three}">${l}</button>`).join("")}</div><button type="button" class="withest" aria-pressed="${L.est}" title="Add seasons before ${yrs(REAL)}, estimated from box scores">With estimates</button>` : "<h1>Players</h1>"}<span class="count" id="pcount"></span></div>
-      <p class="lede">${lede()}</p>
+      <p class="lede">${lede()}</p>${!peak() && M.games < 600 ? `<p class="early">Early in the season, so small gaps in NPV don’t mean much yet.</p>` : ""}
       <div class="toolbar ptools">
         <label class="field"><span class="sr-only">Filter players by name</span>${LENS}<input class="input" id="pfind" type="search" placeholder="Find a player" autocomplete="off" value="${esc(L.find)}"></label>
         <div class="seg" role="group" aria-label="Positions (pick one or more)"><button type="button" data-pos="">All</button>${POS.map(([k, l]) => `<button type="button" data-pos="${k}">${l}</button>`).join("")}</div>
@@ -865,7 +865,7 @@
     ["Player", [["age", "Age", 1, 2, 0, "His age on 1 February of that season."], ["ht", "Height", 1, 2, 0, "Listed height. Type it as 6-10."]]]];
   const QS = Object.fromEntries(QG.flatMap(g => g[1]).map(([k, l, step, give, pct, tip]) => [k, { k, l, step, give, pct, tip: tip || statTip[k] || "" }]));
   const RATE = ["npv", "off", "def", "oe", "op", "de", "dp"], BOXK = { min: 0, pts: 1, reb: 2, ast_g: 3, stl_g: 4, blk_g: 5, tov_g: 6 }, BOXN = ["min", "pts", "reb", "ast", "stl", "blk", "tov"], OPS = [["ge", "at least"], ["le", "at most"], ["in", "between"]];
-  const READY = [["Rim protectors who shoot threes", "all", "blk_ge_4~fg3_ge_35~tpar_ge_25"], ["30 points a game on great shooting", "all", "pts_ge_30~rts_ge_5"], ["Big playmakers", "all", "ht_ge_82~ast_ge_25"], ["Lockdown guards", "all", "stl_ge_3~def_ge_2"], ["Stars at 22 or younger", "all", "age_le_22~npv_ge_5"], ["Under 20% usage, still elite", "all", "usg_le_20~npv_ge_5"]];
+  const READY = [["Rim protectors who shoot threes", "all", "blk_ge_4~fg3_ge_35~tpar_ge_25"], ["30 points a game on great shooting", "all", "pts_ge_30~rts_ge_5"], ["Big playmakers", "all", "ht_ge_82~ast_ge_25"], ["Lockdown guards", "all", "p_G~stl_ge_3~def_ge_1.5"], ["Stars at 22 or younger", "all", "age_le_22~npv_ge_5"], ["Under 20% usage, still elite", "all", "usg_le_20~npv_ge_5"]];
   let Q = { s: "now", a: 0, b: 0, pos: [], tm: "ALL", min: 500, rows: [], sort: "npv", dir: -1, drawn: 0, who: null, wide: 1 };
   // the seasons looked at, and one season's players: x = the rating line, q = [per game, stats, percentiles]
   const qSpan = () => Q.s === "now" ? [NOW] : Q.s === "all" ? span(FIRST, NOW) : span(Math.min(Q.a, Q.b), Math.max(Q.a, Q.b));

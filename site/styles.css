@@ -881,3 +881,4 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (max-width: 420px) { :root .nav a { font-size: 13.5px; margin: 0 3px; padding: 0; } :root .topbar-inner { gap: 6px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 32px; } }
 @media (min-width: 1180px) { #qrows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #qrows .qrow { flex-wrap: nowrap; gap: 5px; } #qrows .dd:first-child .dd-btn { width: 150px; padding: 0 10px 0 12px; } #qrows .dd:nth-child(2) .dd-btn { width: 98px; padding: 0 10px 0 12px; } #qrows .qvs { gap: 5px; font-size: 13px; } #qrows .input.qv { width: 76px; padding: 0 4px 0 12px; } #qrows .qpc { padding: 0 9px; } #qrows .qready { grid-column: 1 / -1; } }
 .pg-query .players-table .nmw small { display: block !important; }
+.early { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
