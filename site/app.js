@@ -214,7 +214,7 @@
   const est = y => !!y && y < REAL, EST = `<small class="est">estimate</small>`;
   const DOUBT = { 1997: "it’s the first season with play-by-play", 2004: "it was rated without the season before it", 2016: "the play-by-play is missing some made shots" };   // seasons to treat with more care, and why
   // seasons.js has 2003-04 onwards, early.js the seasons before (scripts/build_early_seasons.py). They download together and are used as one
-  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2004"), ooScript("early.js?v=1955")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
+  let seas = null; const seasonsLoad = () => seas || (seas = Promise.all([ooScript("seasons.js?v=2005"), ooScript("early.js?v=1955")]).then(() => { const P = window.NPVPAST, E = window.NPVEARLY;
     P.players = { ...E.players, ...P.players }; P.seasons = { ...E.seasons, ...P.seasons }; P.photos = { ...E.photos, ...P.photos }; Object.assign(HEAD, E.heads); P.bare = new Set([...P.bare, ...E.bare]); P.then = Object.fromEntries(Object.entries(E.teams).map(([t, xs]) => [t, xs.map(o => [t, ...o])])); SEAS = P; }).catch(e => { seas = null; throw e; }));
   const threeLoad = () => ooScript("three.js");   // three.js: three seasons rated together, made by scripts/build_three.py
   // teams under the name they had that season: [team today, first and last season, short name, full name, colour]
