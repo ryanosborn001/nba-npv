@@ -935,7 +935,7 @@
       document.addEventListener("pointerdown", off, true); document.addEventListener("keydown", esc_, true);
       p.onclick = e => { const x = e.target.closest("[data-v]"); if (x) { shutPop(); done(x.dataset.v); } }; const f = p.querySelector(focus || "button:not([disabled])"); if (f) f.focus({ preventScroll: true });
     }
-    const statList = (at, done, drop) => pop(at, `<div class="qcols">${QG.map(([h, ks]) => `<div><p>${h === "Per game" && Q.per ? "Per 100 possessions" : h}</p>${ks.map(([k, l]) => `<button type="button" data-v="${k}"${Q.rows.some(c => c.k === k) ? " disabled" : ""}>${l}</button>`).join("")}</div>`).join("")}</div>${drop ? `<button type="button" class="qoff" data-v="-">Remove this stat</button>` : ""}`, done);
+    const statList = (at, done, drop) => pop(at, `<div class="qcols">${QG.map(([h, ks]) => `<div><p>${h === "Per game" && Q.per ? "Per 100 possessions" : h}</p>${ks.map(([k, l]) => `<button type="button" data-v="${k}"${Q.rows.some(c => c.k === k) ? " disabled" : ""}>${Q.per && k === "min" ? "Minutes per game" : l}</button>`).join("")}</div>`).join("")}</div>${drop ? `<button type="button" class="qoff" data-v="-">Remove this stat</button>` : ""}`, done);
     // ---- the query is the title: every word and number in it can be clicked
     function say(focus) {
       shutPop(); const w = Q.who, n = Q.rows.length, where = `<button type="button" id="qpos" aria-haspopup="true">${WORD[Q.pos[0] || ""]}</button> <button type="button" id="qera">${Q.s === "now" ? "this season" : Q.est ? "in any season" : "in any season since " + yrs(REAL)}</button>`;
