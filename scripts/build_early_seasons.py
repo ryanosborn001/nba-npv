@@ -1,16 +1,14 @@
-# COPY of scripts/build_early_seasons.py that takes the first season. From the site folder (NBA NPV-seasons):
-#   python "scripts/build_early_seasons.py" --from 1955 [--src <early folder>] [--out <folder>] [--stats-only]
-# --out: put early.js and stats/ there instead of into the site (for trying out). --stats-only: only the stats files of the seasons before 1969-70, no ratings needed.
-# What differs from the original: the first season, the *_pre70.csv files are read too, and before 1969-70 a player with no position that season gets
-# that of the team he played most for, or else his career one. From 1969-70 on the result is the same as the original's.
-# ---- the original's own notes:
+# The seasons before 2003-04. From the site folder:
+#   python "scripts/build_early_seasons.py" [--from 1974] [--src <early folder>] [--out <folder>]
+# The site starts in 1973-74, the first season with steals, blocks and offensive rebounds: the four factors need them. Earlier estimates (back to 1954-55, --from 1955) exist but were taken off the site.
+# --out: put early.js and stats/ there instead of into the site (for trying out). Afterwards run build_three.py, build_bio.py and query_extra.py.
 # Seasons before 2003-04, for Peak, player pages and the home page: writes site/early.js and data/preview/stats/<season>.js. From the project folder:
 #   python scripts/build_early_seasons.py ["<early folder>"]       (default ../NBA NPV-backtest/data/early; run again whenever its files change)
-# 1996-97 to 2002-03: real NPV from play-by-play (targets/). 1969-70 to 1995-96: estimates from box scores (est/). The rest of the folder: ids.csv (who is
+# 1996-97 to 2002-03: real NPV from play-by-play (targets/). 1973-74 to 1995-96: estimates from box scores (est/). The rest of the folder: ids.csv (who is
 # who), teams.csv (names and colours of the time), photos.csv, bref/ (box-score totals, for teams, games, positions and the season stats).
 import argparse, csv, json, os, sys, glob, re
 from collections import defaultdict, Counter
-ap = argparse.ArgumentParser(); ap.add_argument("--from", dest="first", type=int, default=1955); ap.add_argument("--src", default="../NBA NPV-backtest/data/early"); ap.add_argument("--out"); ap.add_argument("--stats-only", action="store_true"); AR = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument("--from", dest="first", type=int, default=1974); ap.add_argument("--src", default="../NBA NPV-backtest/data/early"); ap.add_argument("--out"); ap.add_argument("--stats-only", action="store_true"); AR = ap.parse_args()
 SRC, FIRST = AR.src, AR.first; STATS = AR.out + "/stats" if AR.out else "data/preview/stats"; EARLY = AR.out + "/early.js" if AR.out else "site/early.js"; os.makedirs(STATS, exist_ok=True)
 rows = lambda f: list(csv.DictReader(open(os.path.join(SRC, f), encoding="utf-8-sig")))
 both = lambda f: rows(f) + (rows("pre70/" + f.replace(".csv", "_pre70.csv")) if FIRST < 1970 else [])

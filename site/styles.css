@@ -890,6 +890,12 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (max-width: 760px) {
   .qcols { grid-template-columns: repeat(2, auto); max-height: 56vh; overflow-y: auto; } .qpop button { padding: 9px 10px; } .qr .qx { opacity: 1; } .qfind .input { font-size: 16px; } .pg-query .nmw small .tf { display: none !important; } .pg-query .nmw small .ts { display: inline !important; }
 }
-@media (max-width: 420px) { :root .nav a { font-size: 13.5px; margin: 0 3px; padding: 0; } :root .topbar-inner { gap: 6px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 32px; } }
+@media (max-width: 420px) { :root .nav a { font-size: 12.75px; letter-spacing: -.01em; margin: 0 2px; padding: 0; } :root .topbar-inner { gap: 4px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 27px; } }
+@media (max-width: 374px) { :root .nav a { font-size: 12px; margin: 0 1px; letter-spacing: -.02em; } :root .tools .iconbtn { width: 24px; } }
 .early { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
 
+/* his playoff runs on a profile */
+.hist.po tbody tr { cursor: default; } .hist.po tbody tr:hover td { background: transparent; } .hist.po .sum td { font-weight: 600; } .hist.po .pf { display: none; }
+@media (max-width: 760px) { .hist.po .pf { display: block; font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--ink-2); } }
+.tog { display: inline; } .c-runs .est { display: block; line-height: 1.2; }
+@media (max-width: 480px) { .tog { display: flex; gap: 8px; margin-top: 10px; } .tog .withest { margin: 0; } }

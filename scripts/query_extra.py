@@ -11,7 +11,7 @@ for r in rows(S + "early/bref/Player_Totals.csv"):
     y = int(r["season"])
     if y < 1997 and r["lg"] == "NBA": old.setdefault((y, site.get(r["player_id"])), r)
 r2 = lambda v: (lambda z: int(z) if z == int(z) else z)(round(v, 2))
-for y in range(1955, 2027):
+for y in range(1974, 2027):
     ex = {(nba.get(r["id"]) if y <= 2003 else r["id"]): r for r in rows(f"{S}extra/{y}.csv")} if y >= 1997 else {}   # to 2002-03 the plays carry the NBA's own numbers
     for d in OUT:
         head, J = load(f"{d}/{y}.js")
