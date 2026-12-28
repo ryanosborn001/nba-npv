@@ -33,7 +33,7 @@
       <div class="h-codes"></div><div class="h-ax">${[["Up", 1], ["Across", 0]].map(([l, i]) => `<label data-a="${i}"><span class="h-sr">${l}</span><select>${AX.map(([k, n]) => `<option value="${k}"${keep.ax[i] === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}</div><p class="h-note"><span></span> <a></a></p></div>`;
     const el = app.firstElementChild, $ = s => el.querySelector(s), cv = $("canvas"), x = cv.getContext("2d"), who = $(".h-who"), num = $(".h-num span"), nam = $(".h-name span"), pic = $(".h-pic"), meta = $(".h-meta"), hero = $(".h-hero"), codes = $(".h-codes"), menu = [...el.querySelectorAll(".h-menus a")], tick = $(".h-menus i"), cap = $(".h-note span"), open = $(".h-note a");
     const ac = new AbortController(), on = (t, e, f, o = {}) => t.addEventListener(e, f, { signal: ac.signal, ...o }), dead = () => ac.signal.aborted || !el.isConnected;
-    let W, H, dpr, col, ph, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players"; if (cur >= N && !api.bests()) cur = N - 1;
+    let W, H, dpr, col, ph, pics, { state, cur } = keep, ready = false, group = null, hot = null, late = 0; if (!MENU.some(m => m[0] === state)) state = "players"; if (cur >= N && !api.bests()) cur = N - 1;
 
     const colours = () => { const g = getComputedStyle(root), v = k => g.getPropertyValue(k).trim(); col = { bg: v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), line: v("--line"), blue: "#1490e0" }; };
     const fit = () => { W = el.clientWidth; H = el.clientHeight; ph = phone.matches; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; colours(); };
@@ -47,8 +47,11 @@
       T.forEach((p, k) => { const i = own.get(p.id); if (i != null) { turn[k] = i; used.add(i); } }); seat = Array.from({ length: Q }, (_, i) => Math.floor((i < N ? i / N : (i - N) / (Q - N)) * C));
       T.forEach((p, k) => { if (turn[k] == null) { let i = Math.round((k + .5) / C * N), d = 0; while (used.has(i) || i < 0 || i >= Q) { d = d > 0 ? -d : 1 - d; i = Math.round((k + .5) / C * N) + d; } turn[k] = i; used.add(i); } seat[turn[k]] = k; });
       A = seat.map(k => T[k]); SAY.peak = `All ${C} players with a season of +1.5 or better since ${api.since}, each in his best one.`; return true; }
-    const who1 = i => state === "peak" && A ? A[i] : P[i], sorted = () => state === "peak" && A ? [seat, turn, C] : state === "onoff" && M ? [ooSeat, ooTurn, M] : null, place = i => { const s = sorted(); return s ? s[0][i] : i; }, markAt = k => { const s = sorted(); return s ? s[1][k] : k; }, count = () => { const s = sorted(); return s ? s[2] : N; };
-    const worth = i => state === "onoff" && oo[i] ? oo[i].d : who1(i).npv;   // the big number
+    // he stays on show from picture to picture. On Peak, someone below the +1.5 players is a guest: his own best season, marked left of everyone
+    let guest = keep.guest, mine = null; const visiting = () => state === "peak" && !!A && !!guest && cur < N && A[cur].id !== P[cur].id, bestOf = p => (mine || (mine = new Map((api.bests() || []).map(b => [b.id, b])))).get(p.id), rts = p => p.st && p.st.ts != null ? +(p.st.ts - api.lg).toFixed(1) : null;
+    const lost = () => state === "peak" ? visiting() && !bestOf(P[cur]) : state === "onoff" ? !oo[cur] : state === "query" ? !!pics && !pics.query.t[cur].o : false;   // this picture has no mark for him
+    const who1 = i => state === "peak" && A ? i === cur && visiting() ? bestOf(P[i]) || P[i] : A[i] : P[i], sorted = () => state === "peak" && A ? [seat, turn, C] : state === "onoff" && M ? [ooSeat, ooTurn, M] : null, place = i => { const s = sorted(); return s ? s[0][i] : i; }, markAt = k => { const s = sorted(); return s ? s[1][k] : k; }, count = () => { const s = sorted(); return s ? s[2] : N; };
+    const worth = i => state === "onoff" ? oo[i] && oo[i].d : state === "query" ? rts(P[i]) : state === "peak" && lost() ? null : who1(i).npv;   // the big number
     // photos are fetched ahead of the pointer, the players nearest him first: a light copy that is clear at this size for most of the picture, and the full one for those right beside him
     const MID = 260, sharp = window.NPVhome.sharp || (window.NPVhome.sharp = new Map()), have = u => { const m = sharp.get(u); return !!m && m.complete && m.naturalWidth > 0; }, grab = u => { let m = sharp.get(u); if (!m) { m = new Image(); m.src = u; sharp.set(u, m); } return m; };
     let line = [], busy = 0, ahead = 0; const pump = () => { while (busy < 12 && line.length && !dead()) { const u = line.shift(); if (sharp.has(u)) continue; busy++; const m = grab(u), next = () => { busy--; pump(); }; m.addEventListener("load", next, { once: true }); m.addEventListener("error", next, { once: true }); } };
@@ -57,11 +60,12 @@
       if (!slow) ahead = setTimeout(() => { add(ph ? 1 : 3); line.unshift(...us.splice(0)); pump(); }, 350); };   // he has stopped here: the full photos beside him too
     function sub(p) {
       const t = team[p.tm], T = t ? `${t.city} ${t.name}` : p.tm, b = state === "peak" && p.y;
-      const q = state === "onoff" && oo[P.indexOf(p)]; return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off` : b ? `${api.team(p)}, ${season(p.y)}. No. ${C - seat[A.indexOf(p)]} since ${api.since}` : state === "query" && p.st ? `${AXN[keep.ax[0]]} ${said(keep.ax[0], stat(p, keep.ax[0]))}, ${AXN[keep.ax[1]]} ${said(keep.ax[1], stat(p, keep.ax[1]))}` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
+      const n = P.indexOf(p), q = state === "onoff" && oo[n]; if (state === "onoff" && !q) return `${T}. No On/Off number yet`; if (state === "peak" && !b && A) return `${T}. No finished season on Peak yet`;
+      return q ? `Net rating ${fmt(q.on)} with him on, ${fmt(q.off)} with him off${ph ? "" : `. No. ${M - ooSeat[n]} of ${M}`}` : b ? `${api.team(p)}, ${season(p.y)}. No. ${visiting() ? 1 + api.bests().filter(z => z.npv > p.npv).length : C - seat[A.indexOf(p)]} since ${api.since}` : state === "query" && p.st ? `${AXN[keep.ax[0]]} ${said(keep.ax[0], stat(p, keep.ax[0]))}, ${AXN[keep.ax[1]]} ${said(keep.ax[1], stat(p, keep.ax[1]))}${lost() ? ". Too few minutes for the graph" : ""}` : state === "teams" && t ? `${T}, net rating ${fmt(net(t))}, No. ${order.length - order.indexOf(t)} of ${order.length}` : `${T}, ${p.pos}, No. ${N - P.indexOf(p)} of ${N}`;
     }
     const link = p => `#/player/${p.id}${p.y ? "/" + p.y : ""}`;
     function show(i) {
-      const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.innerHTML = big(worth(i)); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
+      const p = who1(i), [u, s] = api.pic(p, 144); cur = keep.cur = i; num.innerHTML = (worth(i) == null ? "\u2013" : big(worth(i))) + (state === "query" ? "<small>rTS</small>" : ""); nam.textContent = p.name; meta.textContent = sub(p); hero.href = link(p);
       const [b] = api.pic(p), [m] = api.pic(p, MID), at0 = !u ? "" : have(b) ? b : have(m) ? m : u; clearTimeout(late);
       pic.dataset.id = p.id; pic.innerHTML = `<span class="h-face">${u ? `<img alt="" decoding="sync" src="${at0}" style="${s}">` : api.none(p)}</span>`; near(i); if (!u || at0 === b) return;
       const box = pic.firstChild, im = box.firstChild; im.onerror = () => { box.innerHTML = api.none(p); };
@@ -81,12 +85,13 @@
     const mark = f => P.map((p, i) => ({ x: 0, y: 0, r: 0, u: 0, d: 0, o: .5, gu: 0, gd: 0, w: 1, ...f(p, i) })), host = i => Math.floor((i - N) / Math.max(1, Q - N) * N);   // host: the mark an extra one hides behind
     const more = (T, f) => { for (let i = N; i < Q; i++) T.push(f ? { ...T[0], ...f(null, i) } : { ...T[host(i)], u: 0, d: 0, o: 0 }); return T; };
     const level = () => { const x0 = ph ? 20 : 64, y = homeY(), h = homeHalf(); return mark((p, i) => ({ x: at(p.npv, x0, W - x0), y, u: h * size[i], d: h * size[i] })); };
-    let pics, G;
+    let G;
     const spread = (x0, x1, n, w = 1) => i => w < 1 ? x0 + i * (x1 - x0) / (n - 1) : Math.round((x0 + i * (x1 - x0) / (n - 1)) * dpr) / dpr + (w === 1 ? .5 : 0), thin = (x0, x1, n) => Math.min(1, (x1 - x0) / (n - 1));   // n marks from one side to the other, each on a whole pixel. On a phone they are narrower than a pixel and touch
     function skyline() {
       const x0 = ph ? 20 : 64, x1 = W - x0, y = Math.round(G.bot) + .5, all = allTime(), n = all ? C : N, w = all && !ph && (x1 - x0) / (n - 1) >= 5 ? 2 : thin(x0, x1, n), ex = spread(x0, x1, n, w), k = (G.bot - G.top) / (all ? A[turn[C - 1]].npv : HI - LO + .4);
-      if (all && state === "peak" && turn[seat[cur]] !== cur) turn[seat[cur]] = cur;   // the player on show keeps the blue mark
-      const f = (p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }; pics.peak = { y, t: more(mark(f), f) };
+      const g = visiting(); if (g && turn[seat[cur]] === cur) { const j = seat.findIndex((q, i) => q === seat[cur] && i !== cur); if (j >= 0) turn[seat[cur]] = j; }   // he has left the row, so a spare mark takes over there
+      if (all && state === "peak" && !g && turn[seat[cur]] !== cur) turn[seat[cur]] = cur;   // the player on show keeps the blue mark
+      const f = (p, i) => !all ? { x: ex(i), y, o: .5, u: (p.npv - LO + .4) * k } : g && i === cur ? { x: x0 - (ph ? 10 : 18), y, w, o: .5, u: lost() ? 0 : Math.max(5, who1(i).npv * k) } : { x: ex(seat[i]), y, w, o: turn[seat[i]] === i ? .5 : 0, u: turn[seat[i]] === i ? A[i].npv * k : 0 }; pics.peak = { y, t: more(mark(f), f) };
     }
     function build() {
       const fold = () => { for (const k in pics) if (k !== "peak") more(pics[k].t); };
@@ -154,30 +159,44 @@
       const ease = (v, to, s) => { if (Math.abs(v - to) < .01) return to; busy = true; return v + (to - v) * (1 - Math.exp(-dt * s)); }, pl = state === "players" ? 1 : 0, tw = state === "teams" && ph ? 1 : 0, m = markLen();
       const qq = state === "query" ? 1 : 0; ax = ease(ax, pl, pl ? 26 : 60); qa = ease(qa, qq, qq ? 14 : 70); two = ease(two, tw, tw ? 26 : 60); mk = [ease(mk[0], m[0], 34), ease(mk[1], m[1], 34)];
       clear(); x.fillStyle = col.ink; x.fillRect(0, by - .5, W, 1); if (two && G.y2) { x.globalAlpha = two; x.fillRect(0, G.y2 - .5, W, 1); } if (ax) { x.globalAlpha = ax; scale(ph ? 20 : 64, W - (ph ? 20 : 64), homeY() + homeHalf()); }
-      if (qa) axes(qa); marks(S, state === "players" ? .3 : 0); if (qa) called(qa); if (!group) marker(S[cur], mk[0], mk[1]); return busy;
+      if (qa) axes(qa); marks(S, state === "players" ? .3 : 0); if (qa) called(qa); if (!group && !lost()) marker(S[cur], mk[0], mk[1]); return busy;
     }
     function run() { if (running) return; running = true; const t = performance.now(); last = t - 8; step(t);   // the first step is drawn at once, in the frame he pointed
       requestAnimationFrame(function go(now) { if (!dead() && step(Math.max(now, last))) requestAnimationFrame(go); else running = false; }); }
     function dress() { menu.forEach(m => { if (m.dataset.k === state) { open.textContent = `Open ${m.textContent}`; tick.style.transform = `translate(${m.offsetLeft}px, ${m.offsetTop}px)`; } }); el.style.setProperty("--fold", pics[state].y + "px"); cap.textContent = SAY[state]; open.href = `#/${state}`; codes.classList.toggle("on", state === "teams"); $(".h-ax").classList.toggle("on", state === "query"); }
     function become(k, a) {
-      if (k === state || !ready) return; pick(null); state = keep.state = k; if (k !== "peak" && cur >= N) cur = host(cur); if (k === "onoff" && M && !oo[cur]) cur = ooTurn[M - 1]; if (k === "query" && !pics.query.t[cur].o) cur = P.reduce((b, _, i) => pics.query.t[i].o ? i : b, cur); const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = S.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
-      next = pics[k].t.slice(); for (let i = 0; i < S.length; i++) due[i] = now + (d[i] / far * .82 + seed[i % N] * .18) * WAVE; if (k === "peak") skyline(); dress(); show(cur); calm.matches ? snap() : run();
+      if (k === state || !ready) return; pick(null); keep.state = k; if (state === "peak" && A && !visiting() && A[cur].id !== (P[cur] || {}).id) cur = keep.own ?? (cur < N ? cur : host(cur)); else keep.own = cur; guest = keep.guest = true; state = k;   // a retired player isn't in the other pictures: back to the last one who is
+      if (k === "peak") skyline(); const now = performance.now(), b = el.getBoundingClientRect(), r = a.getBoundingClientRect(), ox = r.left - b.left + r.width / 2, oy = r.top - b.top; let far = 1; const d = S.map((_, i) => { const q = Math.hypot(pos[i * K] - ox, (pos[i * K + 1] - oy) * .4); far = Math.max(far, q); return q; });
+      next = pics[k].t.slice(); for (let i = 0; i < S.length; i++) due[i] = now + (d[i] / far * .82 + seed[i % N] * .18) * WAVE; dress(); show(cur); calm.matches ? snap() : run();
     }
 
     // ---- pointing: anywhere in the band picks the nearest player, and the last one stays on show
     const spotOf = e => { if (!ready || e.target.closest("a, button, label")) return null; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; if (state === "players" ? Math.abs(py - homeY()) > homeHalf() + 46 : py < G.top - 12 || py > G.bot + 22) return null;
-      const T = pics[state].t, d = i => state === "query" ? (T[i].o ? Math.hypot(T[i].x - px, Math.max(0, Math.abs(T[i].y - py) - T[i].u)) : 1e6) : Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return markAt(place(b)); };
-    function point(i) { if (i === cur) return; show(i); mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
+      const T = pics[state].t, d = i => state === "query" ? (T[i].o ? Math.hypot(T[i].x - px, Math.max(0, Math.abs(T[i].y - py) - T[i].u)) : 1e6) : Math.abs(T[i].x - px) + (state === "teams" ? Math.max(0, Math.abs(T[i].y - py) - T[i].u) * (ph ? 1 : .05) : 0); let b = 0; for (let i = 1, n = state === "peak" ? T.length : N; i < n; i++) if (d(i) < d(b)) b = i; return visiting() && b === cur ? null : markAt(place(b)); };
+    let since = 0, kept = null;   // when this player came up, and the last one he stopped to look at: { i, t: when he moved off him }
+    function point(i, back) { const g = visiting(), now = performance.now(); if (i === cur && !g) return; if (!g && !back) { if (now - since > 280) { kept = { i: cur, t: now }; const [a, b] = path[0] || [0, 0]; trip = { x: a, y: b, x0: a, y0: b, len: 0 }; } } since = now; guest = keep.guest = false; show(i); if (g) { skyline(); next = pics.peak.t.slice(); due.fill(now); } mk = markLen(); codes.querySelector(".hot")?.classList.remove("hot"); if (state === "teams") codes.querySelector(`[data-t="${P[i].tm}"]`)?.classList.add("hot"); run(); }
     function pick(t) { if (t === group) return; group = t; t ? showTeam(team[t]) : show(cur); if (ready) run(); }
     const go = i => { location.hash = link(who1(i)); };
+    // on the way from a player to the menu, the players passed over are left alone. aim: has the pointer been heading there for the last tenth of a second (or straight up, off a row of marks)?
+    // left: he has gone. If he went in one straight run from the player he had stopped on, go back to that one
+    let held = false, still = 0, ax0 = 0, path = [], trip = null; const flat = () => state !== "teams" && state !== "query";
+    function aim(e) { const x = e.clientX, y = e.clientY, t = e.timeStamp; path.push([x, y, t]); while (path.length > 2 && t - path[1][2] > 110) path.shift(); if (trip) { const d = Math.hypot(x - trip.x, y - trip.y); if (d >= 8) { trip.len += d; trip.x = x; trip.y = y; } }
+      if (t - path[0][2] > 300) { path = [[x, y, t]]; return false; } const vx = x - path[0][0], vy = y - path[0][1]; if (vy > -3) return held && vy <= 0 && Math.abs(vx) < 4; if (flat() && -vy > Math.abs(vx)) return true; if (-vy < .14 * Math.abs(vx)) return false;
+      const r = menu[0].parentNode.getBoundingClientRect(), x0 = r.left - 30, x1 = r.right + 40, y0 = r.top - 20, y1 = r.bottom + 30; if (y <= y1) return x >= x0 && x <= x1 || (x > x1) === (vx < 0); const at1 = x + vx * (y1 - y) / vy, at0 = x + vx * (y0 - y) / vy; return Math.max(at0, at1) >= x0 && Math.min(at0, at1) <= x1; }
+    function left(e, h) { const k = kept, q = trip; kept = trip = null; if (!k || !q || k.i === cur || !h && performance.now() - since > 280 || performance.now() - k.t > 1600) return; if (q.len + Math.hypot(e.clientX - q.x, e.clientY - q.y) < 1.12 * Math.hypot(e.clientX - q.x0, e.clientY - q.y0) + 6) point(k.i, true); }
     let was = null, before = null, soon = 0, px = 0, py = 0, pt = 0;
     // a word answers at once, unless the pointer is only racing over it on its way to the marks
     const rest = (e, speed) => { const a = e.target; clearTimeout(soon); if (a.dataset.k === state) return; if (speed < .6) become(a.dataset.k, a); else soon = setTimeout(() => become(a.dataset.k, a), 32); };
-    on(el, "pointermove", e => { if (!ready) return; if (e.pointerType === "mouse") { const dt = e.timeStamp - pt, v = dt > 0 && dt < 120 ? Math.hypot(e.clientX - px, e.clientY - py) / dt : 0; px = e.clientX; py = e.clientY; pt = e.timeStamp; if (e.target.dataset.k) rest(e, v); else clearTimeout(soon); } const i = spotOf(e); el.style.cursor = i == null ? "" : "pointer"; if (i != null) point(i); });
+    on(el, "pointermove", e => { if (!ready) return; if (e.pointerType === "mouse") { const dt = e.timeStamp - pt, v = dt > 0 && dt < 120 ? Math.hypot(e.clientX - px, e.clientY - py) / dt : 0; px = e.clientX; py = e.clientY; pt = e.timeStamp; if (e.target.dataset.k) rest(e, v); else clearTimeout(soon); }
+      const i = spotOf(e); el.style.cursor = i == null ? "" : "pointer"; clearTimeout(still); if (e.pointerType !== "mouse") { held = false; if (i != null) point(i); return; }
+      const to = aim(e); if (i == null) { const h = held; held = false; return left(e, h); }
+      const h = held; held = i !== cur && to; if (held && !h && performance.now() - since > 280) kept = null;   // he had stopped on this one
+      if (!held) { ax0 = e.clientX; return point(i); }
+      if (flat() ? Math.abs(e.clientX - ax0) > 14 : true) still = setTimeout(() => { held = false; if (!dead()) { ax0 = e.clientX; point(i); } }, 140); });
     on(el, "pointerleave", () => clearTimeout(soon));
     on(el, "pointerdown", () => { was = cur; before = state; });
-    on(el, "click", e => { if (!ready) return skip(); const i = spotOf(e); if (i == null) return; if (e.pointerType === "touch" && i !== was) return point(i); go(i); });
-    el.querySelectorAll(".h-ax label").forEach(l => on(l.firstElementChild.nextElementSibling, "change", e => { keep.ax[+l.dataset.a] = e.target.value; query(); more(pics.query.t); if (state !== "query") return; next = pics.query.t.slice(); due.fill(performance.now()); if (!next[cur].o) cur = P.reduce((b, _, i) => next[i].o ? i : b, cur); show(cur); qa = 0; calm.matches ? snap() : run(); }));
+    on(el, "click", e => { if (!ready) return skip(); const i = held ? cur : spotOf(e); if (i == null) return; if (e.pointerType === "touch" && i !== was) return point(i); go(i); });
+    el.querySelectorAll(".h-ax label").forEach(l => on(l.firstElementChild.nextElementSibling, "change", e => { keep.ax[+l.dataset.a] = e.target.value; query(); more(pics.query.t); if (state !== "query") return; next = pics.query.t.slice(); due.fill(performance.now()); show(cur); qa = 0; calm.matches ? snap() : run(); }));
     menu.forEach(a => { on(a, "focus", () => { if (a.matches(":focus-visible")) become(a.dataset.k, a); }); on(a, "click", e => { if (e.pointerType === "touch" && before !== a.dataset.k) { e.preventDefault(); become(a.dataset.k, a); } }); });   // touch: the first tap shows the picture, the second opens the page
     on(codes, "pointerover", e => { const a = e.target.closest("a"); if (a && e.pointerType === "mouse") pick(a.dataset.t); }); on(codes, "pointerout", e => { if (e.pointerType === "mouse") pick(null); });
     on(codes, "focusin", e => { if (e.target.matches(":focus-visible")) pick(e.target.dataset.t); }); on(codes, "focusout", () => pick(null));
@@ -222,8 +241,8 @@
     }
     fit();
     if (root.dataset.in && !calm.matches) { state = keep.state = "players"; show(N - 1); opening().catch(e => { console.error(e); if (!dead()) { fit(); build(); dress(); settle(); } done(); }); }
-    else { show(cur); build(); dress(); if (state === "peak") show(cur); settle(); done(); }
+    else { show(cur); build(); dress(); if (state === "peak" || state === "query") show(cur); settle(); done(); }
     // leaving: stop everything
-    return () => { ac.abort(); theme.disconnect(); clearTimeout(soon); clearTimeout(late); clearTimeout(ahead); clearTimeout(rz); done(); };
+    return () => { ac.abort(); theme.disconnect(); clearTimeout(soon); clearTimeout(still); clearTimeout(late); clearTimeout(ahead); clearTimeout(rz); done(); };
   };
 })();
