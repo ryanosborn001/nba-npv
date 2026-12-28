@@ -26,10 +26,10 @@
 
   // ---------------- motion. Everything still works, without movement, for anyone who has asked their device for less of it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), EASE = "cubic-bezier(.16, 1, .3, 1)";
-  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 170), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
+  const move = (el, frames, ms, delay = 0) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: Math.min(ms, 260), delay, easing: EASE, fill: "backwards" }); };   // short on purpose, and only ever on top of a page that is already there
   // anything that travels across the screen: starts gently, slows gently, and lands exactly where the real thing sits
   const GLIDE = "cubic-bezier(.35, 0, .1, 1)", travelTo = (el, frames, ms) => { if (el && el.animate && !calm.matches) return el.animate(frames, { duration: ms, easing: GLIDE, fill: "backwards" }); };
-  const settle = (els, step = 10, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 170, from + Math.min(i, 5) * step));
+  const settle = (els, step = 10, from = 0) => [...els].forEach((el, i) => move(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 260, from + Math.min(i, 5) * step));
   const onScreen = r => r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   // redraw a list and let everything glide from where it was to where it is now; newcomers fade up
   function glide(find, draw) {
@@ -41,7 +41,7 @@
       if (!a) { move(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220, Math.min(n++, 10) * 8); return; }
       const x = a.left - b.left, y = a.top - b.top; if (Math.abs(x) + Math.abs(y) < 1) return;
       el.classList.add("gliding"); el.style.zIndex = y > 0 ? 2 : 1;
-      const m = travelTo(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 190); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
+      const m = travelTo(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 280); if (m) m.onfinish = m.oncancel = () => { el.classList.remove("gliding"); el.style.zIndex = ""; };
     });
   }
 
@@ -236,7 +236,7 @@
   const peaks = {};   // "best": each player's best finished season with real NPV; "beste": estimates too; or one year
   const bests = e => { const k = e ? "beste" : "best"; return peaks[k] || (pastOf(""), peaks[k] = [...past].flatMap(([id, xs]) => { const x = best(e ? xs : xs.filter(x => !x.est)); return x ? [{ ...x, name: (byId[id] || { name: SEAS.players[id][0] }).name }] : []; })); };
   // the Playoffs section: the best runs, one year's playoffs, or whole careers with how far each beat what his regular season says to expect
-  const VIEWS = [["best", "Peak"], ["year", "By year"], ["career", "Career"]], FIN = ["", "Round 1", "Round 2", "Conf. finals", "Finals", "Won title"], POST_POSS = 250, POST_G = 30, postRuns = y => NPVPO.runs[y] || NPVPO.old.runs[y], postYears = e => [NPVPO.runs, ...(e ? [NPVPO.old.runs] : [])].flatMap(x => Object.keys(x).map(Number)).sort((a, b) => b - a), postWhen = () => L.view === "year" ? L.when || postYears()[0] : 0;
+  const VIEWS = [["best", "Peak"], ["career", "Career"], ["year", "By year"]], FIN = ["", "Round 1", "Round 2", "Conf. finals", "Finals", "Won title"], POST_POSS = 250, POST_G = 30, postRuns = y => NPVPO.runs[y] || NPVPO.old.runs[y], postYears = e => [NPVPO.runs, ...(e ? [NPVPO.old.runs] : [])].flatMap(x => Object.keys(x).map(Number)).sort((a, b) => b - a), postWhen = () => L.view === "year" ? L.when || postYears()[0] : 0;
   const whole = () => post() && L.view === "career";   // whole: one row per career
   // careers with estimates: whole careers from 1973-74 take the place of the row that starts in 1997
   let every = null; const careers = e => !e ? NPVPO.career : every || (every = (o => [...NPVPO.old.career, ...NPVPO.career.filter(x => !o.has(x[0]))])(new Set(NPVPO.old.career.map(x => x[0]))));
@@ -317,6 +317,8 @@
     app.innerHTML = `<div class="stub">Loading…</div>`;
     return seasonsLoad().then(() => { if (cut(location.hash).p === "peak") renderList(); }, () => { if (cut(location.hash).p === "peak") app.innerHTML = `<div class="stub">Couldn't load past seasons. Refresh to try again.</div>`; });
   }
+  // the playoffs for the home page's picture: every real career since 1997
+  let hp = null; const homePost = () => hp || !SEAS || !window.NPVPO ? hp : hp = { careers: NPVPO.career.map(r => ({ id: r[0], name: (byId[r[0]] || { name: SEAS.players[r[0]][0] }).name, tm: r[1], y: r[2], g: r[6], npv: r[12], when: r[4] === r[5] ? String(r[4]) : `${r[4]}–${r[5]}`, career: 1 })) };
   function renderPlayoffs() {
     if (SEAS && window.NPVPO) return void renderList();
     app.innerHTML = `<div class="stub">Loading…</div>`; const here = () => cut(location.hash).p === "playoffs";
@@ -1153,8 +1155,8 @@
     if (first && r.top < 0) page.style.top = r.top + y - first.getBoundingClientRect().top + "px";
     let going = false; const end = () => { box.remove(); if (ghost === go) ghost = null; };
     const go = ghost = now => { if (now) return end(); if (going) return; going = true; box.style.opacity = 0;
-      const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: "ease-out" }); a.onfinish = a.oncancel = end; setTimeout(end, 400);
-      if (page.matches(".home")) page.querySelector("canvas").animate([{ transform: "none" }, { transform: "scaleY(0)" }], { duration: 110, easing: "ease-in", fill: "forwards" }); };
+      const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: "ease-out" }); a.onfinish = a.oncancel = end; setTimeout(end, 400);
+      if (page.matches(".home")) page.querySelector("canvas").animate([{ transform: "none" }, { transform: "scaleY(0)" }], { duration: 170, easing: "ease-in", fill: "forwards" }); };
     return go;
   }
   // the menu word on the home page and the heading of the page it opens are the same word: one grows into the other
@@ -1177,10 +1179,10 @@
       const n1 = r0 && onScreen(r0) && word({ ...B, w: w1 }), r1 = n1 && ink0(n1);
       const land = el && spot(B, id, tm, 1), blocks = same ? [...parts()].map(([q, x]) => [x, old.get(q), x.getBoundingClientRect()]) : [];
       if (land) fly(a, src, land);
-      if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 180); });
+      if (same) blocks.forEach(([x, o, n]) => { const dy = o ? o.top - n.top : 0; if (!o) move(x, [{ opacity: 0 }, { opacity: 1 }], 240); else if (Math.abs(dy) > 1) travelTo(x, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], 260); });
       else if (B.p === "player" || B.p === "team" && tm) settle(app.querySelectorAll(".hero .who, .hero .tot, .main > .sec"));
       else if (r1 && r1.width) { const b = n1.getBoundingClientRect(), k = r0.height / r1.height; n1.style.transformOrigin = `${r1.left - b.left}px ${r1.top - b.top}px`;
-        around(n1).forEach(x => x.matches("canvas") ? move(x, [{ opacity: 0, transform: "scaleY(.02)" }, { opacity: 1, transform: "none" }], 170) : move(x, [{ opacity: 0 }, { opacity: 1 }], 170, 20)); travelTo(n1, [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${k})` }, { transform: "none" }], 340); }
+        around(n1).forEach(x => x.matches("canvas") ? move(x, [{ opacity: 0, transform: "scaleY(.02)" }, { opacity: 1, transform: "none" }], 260) : move(x, [{ opacity: 0 }, { opacity: 1 }], 240, 20)); travelTo(n1, [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${k})` }, { transform: "none" }], 340); }
       else if (land) move(app.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], 240);   // only fades: a page that slid would carry the landing spot with it
       else settle([app.firstElementChild].filter(Boolean)); };
     const w = route(); if (w && w.then && (!app.firstElementChild || app.firstElementChild === was || el && !spot(B, id, tm, 1))) w.then(arrive, () => { if (gone) gone(); }); else arrive();   // some pages, or the picture's place on them, arrive a moment later
@@ -1206,7 +1208,7 @@
     else if (page === "teams") renderTeams();
     else if (page === "team") renderTeam(arg);
     else if (page === "about") renderAbout();
-    else if (page === "home") leaveHome = window.NPVhome(app, { pic: (p, w) => pic(p.id, p.y || 0, p.y ? p.tm : "", w), none: p => ini(p.name, p.tm, p.y), team: tmLong, bests: () => SEAS ? bests() : null, since: yrs(REAL), lg: lgTS(), thrifty, load: seasonsLoad, logo: tm => logo(tm, root.dataset.theme === "dark" ? "500-dark" : "500") });
+    else if (page === "home") leaveHome = window.NPVhome(app, { pic: (p, w) => pic(p.id, p.y || 0, p.y ? p.tm : "", w), none: p => ini(p.name, p.tm, p.y), team: tmLong, bests: () => SEAS ? bests() : null, since: yrs(REAL), lg: lgTS(), thrifty, load: seasonsLoad, post: homePost, loadPost: () => Promise.all([seasonsLoad(), postLoad()]), logo: tm => logo(tm, root.dataset.theme === "dark" ? "500-dark" : "500") });
     else renderPlayers(arg);
     closePal(); hideTip();
     // back to a list from something opened from it: return to the same spot. Everywhere else starts at the top
