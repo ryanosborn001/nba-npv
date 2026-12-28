@@ -42,6 +42,7 @@ build_site <- function(R, credits, box, games, CV = NULL, OWN = NULL, OC = NULL,
     if (!is.null(r$played_tm) && r$played_tm != r$tm) out$pt <- r$played_tm   # traded: the team these stats are from (R/20_rosters.R)
     if (nrow(b) && !is.na(b$pos)) out$pos <- b$pos          # G, F or C (R/19_positions.R)
     if (nrow(b)) out$box <- lapply(b[, .(g, min, pts, reb, oreb, dreb, ast, stl, blk, tov)], function(x) round(x / b$g, 1))
+    if (nrow(b) && isTRUE(b$tov > 0)) out$box$atr <- round(b$ast / b$tov, 2)   # for the Query page
     if (!is.null(PF)) { pf <- PF[id == r$id]; if (nrow(pf)) out$st <- as.list(pf[, -"id"])
       pc <- attr(PF, "pc")[id == r$id]; if (nrow(pc) && any(!is.na(pc[, -"id"]))) out$pc <- as.list(pc[, -"id"]) }   # season stats (R/18_profile.R)
     if (!is.null(EL)) { el <- EL[id == r$id]; if (nrow(el)) out$el <- lapply(setNames(names(ELEMENTS), names(ELEMENTS)), function(k) r1(unlist(el[, paste0(k, "_", ELEMENTS[[k]]), with = FALSE], use.names = FALSE))) }   # R/22_elements.R
