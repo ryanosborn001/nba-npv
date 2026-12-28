@@ -1,8 +1,9 @@
 # site/playoffs.js: playoff NPV for every run of 250+ possessions and every career of 30+ games, 1996-97 onwards.
 # From playoff games alone: 0 is the average player in those playoffs. Reads the ratings made in the backtest folder (24_ to 35_playoffs_*.R): python scripts/build_playoffs.py
+#   A player's years and career come from one model (40_ and 42_playoffs_joint*.R): each year leans on his whole playoff career, and the career is the average of his years
 #   runs[year]: id, team, games, possessions, the four parts, NPV, expected, finish (1 and 2 = went out in that round, 3 = conference finals, 4 = Finals, 5 = champions)
 #   career: id, main team, his last year there, runs, first and last year, games, possessions, the four parts, NPV, expected
-#   old: the same two for 1973-74 to 1995-96, estimated from playoff box scores (backtest/37_ to 39_playoffs_old*.R). Its careers are whole careers of everyone who played in one of those
+#   old: the same two for 1973-74 to 1995-96, estimated from playoff box scores (backtest/37_, 39_ and 43_playoffs_old*.R). Its careers are whole careers of everyone who played in one of those
 #   playoffs, and take the place of his row in career when estimates are shown; his years from 1997 on count as real in them
 # expected = what his regular season form usually turns into over that many playoff possessions. A playoff number from few games is held close to 0 and
 #   a full season's isn't, so taking one from the other would make every star a faller. Here his regular season NPV, against the average player in those playoffs, is multiplied by
