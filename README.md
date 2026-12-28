@@ -4,6 +4,12 @@ A player impact metric built from every play of the NBA season: **how many point
 
 **Live dashboard: [ryanosborn001.github.io/nba-npv](https://ryanosborn001.github.io/nba-npv/)**
 
+[![The NPV home page on Playoffs: 262 careers of 60+ playoff games, rating across and games played up, with LeBron James top right](docs/og.png)](https://ryanosborn001.github.io/nba-npv/)
+
+- **Real ratings for 31 seasons** (1996–97 to today, plus the playoffs), built from the play-by-play of more than 35,000 games
+- **Estimates back to 1973–74** from box scores, tested against seasons where the real rating is known and always marked as estimates
+- **Backtested on 22 seasons:** predicts the rest of a season better than team averages do (correlation 0.46 against 0.39)
+
 ```
 NPV = O-Eff + O-Poss + D-Eff + D-Poss
 ```
@@ -22,15 +28,17 @@ All four are in points per 100 possessions, so they add up to NPV.
 Every factor is judged **on/off and lineup-adjusted** (in the style of regularised adjusted plus-minus, RAPM), so a player is credited for what changes when he's on the floor, separated from his teammates and opponents. Individual stats only set a starting estimate: each factor's uses box-score rates chosen for that factor, plus his role (position, usage or playing time) (2P/3P shooting against shot-zone expectations and free-throw rate for O-Eff, rebound %, turnover types, block %, steals), and the lineup data decides how far to trust them.
 
 The dashboard opens on a home page and has these sections, with light and dark modes and search (`/` or ⌘K):
-- **Home:** every player as a mark on one line, which rearranges into a picture of each page: everyone this season, the best seasons since 1996–97, the teams, and offence against defence. Every mark opens a profile.
-- **Players:** the four factors, offence and defence totals and NPV per 100 possessions for players with 250+ possessions (search finds the rest), switchable to per game, with position, team (pick from the logos), name and rookie/sophomore filters. Traded players move to their new team overnight and keep their season's numbers. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score, shooting, shot selection and role stats (shot quality and shot making, rim and mid-range, usage, assist, rebound, steal and block rates and more) with percentiles by position, and what his season is worth against his salary.
+- **Home:** every player as a mark on one line, which rearranges into a picture of each page: everyone this season, the best seasons since 1996–97, playoff careers, the teams, on/off differences, and any two stats against each other. Every mark opens a profile.
+- **Players:** the four factors, offence and defence totals and NPV per 100 possessions for players with 250+ possessions (search finds the rest), switchable to per game, with position, team (pick from the logos), name and rookie/sophomore filters. Traded players move to their new team overnight and keep their season's numbers. Each player's page shows his NPV, offence and defence with league ranks (gold, silver and bronze for the top three), the four factors, his box score, shooting, shot selection and role stats (shot quality and shot making, rim and mid-range, usage, assist, rebound, steal and block rates and more) with percentiles by position, his playoff runs, and what his season is worth against his salary.
 - **Peak:** every player's best finished season since 1996–97, or any one season back to 1973–74, with the same filters. It starts there because the league didn't record steals, blocks or offensive rebounds before then, and all four factors need them. Seasons before 1996–97 have no play-by-play, so theirs are estimates from box scores: they are marked as estimates and join the all-time list only with the "With estimates" button. The 3yr NPV tab rates three seasons in a row as one sample. Player pages also show each past season's NPV, league ranks, per-game numbers and season stats, with percentiles against players at the same position that season.
 - **Playoffs:** NPV from playoff games alone, as best runs (conference finals or further), year by year, or whole careers (30+ games) with how far each player beat what his regular season says to expect. Real from 1997; 1974 to 1996 are estimates from playoff box scores, marked as such and off by default.
 - **On/Off:** pick a team, then one player to see the team's results with him on and off the floor, or two teammates to see both on, only one, or neither, for any season or range of seasons since 1996–97: minutes, offence, defence, net and the four factors, with the difference underneath. Actual results, not adjusted, so a traded player stays with the team he played those minutes for.
+- **Teams:** every team's record, projected record, playoff chances and offence and defence this season, from its results and from its players' NPV, with a page for each team.
+- **Query:** find players by any mix of stats, this season or across every season, per game or per 100 possessions, with position and one-per-player filters. The search is written out as a headline and saved in the link.
 
-A short About page is linked from the footer. **Teams** shows every team's record, projected record, playoff chances and offence and defence this season, from its results and from its players' NPV, with a page for each team. Earlier pages (Home, Compare, Contracts, Standings and the old Teams pages) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
+A short About page is linked from the footer. Earlier pages (Home, Compare, Contracts, Standings and the old Teams pages) were taken off the site to keep it simple and are stored in [`archive/full-site`](archive/full-site); the pipeline still calculates everything behind them.
 
-> Play-by-play, box scores, schedules and headshots: ESPN's public data. Older headshots: NBA. Salaries and positions: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
+> Play-by-play, box scores, schedules and headshots: ESPN's public data. Play-by-play for 1996–97 to 2002–03 and older headshots: NBA. Salaries and positions: Basketball-Reference. A personal, non-commercial project; not affiliated with the NBA, ESPN or any team.
 
 ---
 
@@ -73,6 +81,8 @@ A short About page is linked from the footer. **Teams** shows every team's recor
 
 - **Data checks every run** (`R/09_checks.R`): points rebuilt from the play-by-play match the box score (small ESPN play-by-play gaps are logged; a game off by more than 6 points fails); each player's minutes from the rebuilt lineups match the box score; exactly five players per side on every play; both teams' possession counts agree.
 - **Backtest on past seasons.** Rating players partway through a season and predicting the margins of the remaining games from the lineups that actually played, averaged over 2021–22 to 2025–26: correlation 0.47 (the first version's weightings 0.45, plain RAPM with last season 0.44, team average 0.37). It beat the team average in all 16 tests from 2018–19 on. Counting last season more would score slightly higher (0.48); it's kept at 20% so a rating reflects this season. The total holds up better than the split: D-Eff comes out somewhat too large and D-Poss too small.
+- **Every season since 2003–04.** The same test over 2003–04 to 2024–25: correlation 0.46, against 0.39 for team averages.
+- **Estimates for older seasons.** Trained on 2003–04 onwards and tested on 1996–97 to 2002–03, where real NPV is known: correlation 0.92 and a typical miss of 0.8 points for a regular season, 0.85 and 0.6 points for a playoff run, 0.81 and 1.1 points for a playoff career.
 - **Against public RAPM, by rank (before the December 2026 weightings):** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.84 overall (0.80 offence, 0.77 defence), median rank gap 26 places, 0.79 rank agreement within teams. V1's priors (box-score stats in any factor) scored 0.85; the gap is within noise. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
@@ -141,7 +151,7 @@ inputs/contracts.csv       salaries from Basketball-Reference (local only)
 site/                      the dashboard source (index.html, app.js, styles)
 archive/full-site/         the earlier, larger dashboard, stored
 docs/                      the built site served by GitHub Pages
-scripts/                   last-season download, past seasons (build_past_seasons.R from 2003-04, build_early_seasons.py before that), positions, photos, daily run and schedule
+scripts/                   last-season download, past seasons (build_past_seasons.R from 2003-04, build_early_seasons.py before that), three-year ratings, playoffs, positions, photos, daily run and schedule
 SPEC.md                    the full design spec
 ```
 
@@ -154,6 +164,7 @@ SPEC.md                    the full design spec
 ## Credits
 
 - NBA play-by-play, box scores, schedules, player experience and headshots: ESPN's public data.
+- Play-by-play for 1996–97 to 2002–03: NBA.com, through [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data).
 - Older players' headshots and season photos: NBA.
 - Salaries and each season's positions: Basketball-Reference (sports-reference.com).
 - Team logos are trademarks of their NBA teams, loaded from ESPN and used only to identify each team. This project isn't affiliated with or endorsed by the NBA or its teams.
