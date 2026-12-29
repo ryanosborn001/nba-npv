@@ -757,7 +757,7 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (min-width: 761px) and (max-width: 1040px) {
   .tf { display: none; } .ts { display: inline; }
   :root .players-table :is(td, th) { padding-left: 4.5px; padding-right: 4.5px; }
-  .players-table :is(.c-tm:not(.c-fin), .c-y) { display: none; }
+  .players-table :is(.c-tm, .c-y) { display: none; }
   :root .players-table :is(td, th).c-npv { padding-right: 11px; }
   .players-table .c-rank { width: 28px; }
   :root .players-table .av { width: 38px; height: 38px; }
@@ -896,9 +896,3 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (max-width: 420px) { :root .nav a { font-size: 12.75px; letter-spacing: -.01em; margin: 0 2px; padding: 0; } :root .topbar-inner { gap: 4px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 27px; } }
 @media (max-width: 374px) { :root .nav a { font-size: 12px; margin: 0 1px; letter-spacing: -.02em; } :root .tools .iconbtn { width: 24px; } }
 .early { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
-
-/* his playoff runs on a profile */
-.hist.po tbody tr { cursor: default; } .hist.po tbody tr:hover td { background: transparent; } .hist.po .sum td { font-weight: 600; } .hist.po .pf { display: none; }
-@media (max-width: 760px) { .hist.po .pf { display: block; font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--ink-2); } }
-.tog { display: inline; } .c-runs .est { display: block; line-height: 1.2; }
-@media (max-width: 480px) { .tog { display: flex; gap: 8px; margin-top: 10px; } .tog .withest { margin: 0; } }
