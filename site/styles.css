@@ -896,3 +896,5 @@ html { scrollbar-gutter: stable; }   /* pages don't shift sideways when the scro
 @media (max-width: 420px) { :root .nav a { font-size: 12.75px; letter-spacing: -.01em; margin: 0 2px; padding: 0; } :root .topbar-inner { gap: 4px; } :root .tools { gap: 0; } :root .tools .iconbtn { width: 27px; } }
 @media (max-width: 374px) { :root .nav a { font-size: 12px; margin: 0 1px; letter-spacing: -.02em; } :root .tools .iconbtn { width: 24px; } }
 .early { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+@media (min-width: 1100px) { :root .stcards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; } }
+@media (min-width: 700px) and (max-width: 1099px) { :root .stcards { grid-template-columns: 1fr 1fr; gap: 36px 40px; } }

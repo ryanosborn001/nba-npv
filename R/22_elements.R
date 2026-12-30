@@ -5,7 +5,7 @@
 # regression is linear once its strengths are set, so putting each piece through the same steps, at the same
 # strengths, gives each player a value per piece, and his pieces add up to his factor exactly. Nothing is refitted and no rating changes.
 
-ELEMENTS <- list(oe = c("shots", "line", "rim", "mid", "three", "ft"), de = c("shots", "line", "rim", "mid", "three"),
+ELEMENTS <- list(oe = c("play", "shots", "line", "rim", "mid", "three", "ft"), de = c("shots", "line", "rim", "mid", "three"),
                  op = c("stolen", "other", "reb"), dp = c("stolen", "other", "reb"))
 
 # points per shot chance above expectation, piece by piece. Same rows, in the same order, as S (from eff_rows)
@@ -56,6 +56,15 @@ prev_pieces <- function() {
   out <- list(eff = eff_pieces(S, C, E), tov = tov_pieces(T, cr), key_eff = S[, .(game_id, chance)], key_poss = T[, .(game_id, chance)]); saveRDS(out, f); out
 }
 
+# Playmaking as a piece of its own. The other offence pieces measure the whole team with him on court, so his passing is spread through them.
+# For each piece: what it gives, on average, for the points a player's assists create, allowing for his shooting, usage and position.
+# That part comes out of the piece and the parts add up to Playmaking, so the total is unchanged. P: players x pieces; F: their stats, same order
+PLAY_STATS <- c("profile", "fg2_x", "fg3_x", "ft_x", "ftr", "ast_pts", "usg", "pos_g", "pos_c")
+playmaking <- function(P, F, poss) {
+  F <- as.data.frame(F)[, PLAY_STATS]; r <- which(poss >= 500 & complete.cases(F)); X <- cbind(1, as.matrix(F)); b <- lm.wfit(X[r, ], P[r, ], poss[r])$coefficients["ast_pts", ]
+  a <- F$ast_pts - weighted.mean(F$ast_pts, poss, na.rm = TRUE); a[is.na(a)] <- 0; part <- outer(a, b); cbind(play = rowSums(part), P - part)
+}
+
 # R: tonight's ratings (build_npv), whose models were kept in KEEP. Returns id + one column per piece, e.g. oe_rim
 factor_elements <- function(C, E, R, cr, PREV = prev_rows()) {
   S <- eff_rows(C, E, attr(cr, "values")$Esc); T <- poss_rows(C, cr); A <- eff_pieces(S, C, E); V <- tov_pieces(T, cr); B <- prev_pieces()
@@ -66,6 +75,8 @@ factor_elements <- function(C, E, R, cr, PREV = prev_rows()) {
   tab <- function(id, M, n, pre) { i <- match(id, R$id); w <- fcoalesce(as.numeric(R[[n]][i]), 0); M <- sweep(M, 2, colSums(M * w) / sum(w)); colnames(M) <- paste0(pre, "_", colnames(M)); data.table(id = id, M) }   # an average player is 0 on every piece
   O <- Reduce(function(a, b) merge(a, b, by = "id"), list(tab(e$id, e$o, "off_poss", "oe"), tab(e$id, e$d[, ELEMENTS$de], "def_poss", "de"), tab(t$id, t$o, "off_poss", "op"), tab(r$id, r$o, "off_poss", "op"), tab(t$id, t$d, "def_poss", "dp"), tab(r$id, r$d, "def_poss", "dp")))
   O <- O[id %in% R$id]      # not players who only played last season
+  k <- paste0("oe_", setdiff(ELEMENTS$oe, "play")); D <- as.data.frame(KEEP$eff$D); Q <- playmaking(as.matrix(O[, ..k]), D[match(O$id, D$id), ], R$poss[match(O$id, R$id)])
+  O[, oe_play := Q[, "play"]]; for (j in k) set(O, j = j, value = Q[, j])
   # they must add up to the factors, or none are shown. The two are solved in different ways, so a few hundredths apart is normal (the page shows one decimal and squares them up)
   full <- c(oe = "o_eff", de = "d_eff", op = "o_poss", dp = "d_poss"); i <- match(O$id, R$id)
   off <- sapply(names(full), function(k) max(abs(rowSums(O[, paste0(k, "_", ELEMENTS[[k]]), with = FALSE]) - R[[full[[k]]]][i])[R$poss[i] >= 250]))

@@ -42,11 +42,25 @@ player_profile <- function(E, C, box, R) {
   B <- Reduce(function(x, y) merge(x, y, by = "id", all.x = TRUE), list(B, own, OFF, DEF, RB, setnames(cnt("o"), "N", "o_poss"), setnames(cnt("d"), "N", "d_poss")))
   for (n in setdiff(names(B), c("id", "sq", "sm"))) set(B, which(is.na(B[[n]])), n, 0)
 
+  # stops: steals, blocks the defence recovered (the next rebound was his team's) and offensive fouls drawn, per 100 opponent possessions.
+  # ESPN has only named who drew an offensive foul from 2005-06 to 2016-17; in other seasons they're left out
+  W <- E[, .(game_id, ord, type, text, p2, scoring, shot, ft)]; setorder(W, game_id, ord)
+  W[, last_shot := nafill(fifelse(shot | (ft & !grepl("Technical", type)), ord, NA_integer_), "locf"), by = game_id]
+  rb <- unique(W[grepl("Rebound", type) & !is.na(last_shot), .(game_id, ord = last_shot, def = grepl("Defensive", type))], by = c("game_id", "ord"))
+  bk <- W[shot == TRUE & !scoring & !is.na(p2) & grepl("block", text, ignore.case = TRUE), .(game_id, ord, id = p2)]; bk[, rec := rb[bk, on = c("game_id", "ord"), def]]
+  of <- W[grepl("Offensive Foul|Offensive Charge", type, ignore.case = TRUE) & !grepl("Turnover", type)]; named <- nrow(of) > 0 && mean(!is.na(of$p2)) > 0.95
+  hit <- function(ids) { n <- table(ids); v <- as.numeric(n[B$id]); v[is.na(v)] <- 0; v }
+  B[, `:=`(blkr_n = hit(bk[rec == TRUE, id]), offd_n = if (named) hit(of$p2) else 0)]
+  per <- function(v) fifelse(B$d_poss > 0, 100 * v / B$d_poss, NA_real_); lg <- function(v) 100 * sum(v) / sum(B$d_poss)
+
   B[, uses := fga + 0.44 * fta + tov]
   out <- B[, .(id, ts = pct(pts, 2 * (fga + 0.44 * fta)), sm, rim_pct = pct(rim_m, rim_a), mid_pct = pct(mid_m, mid_a), fg3 = pct(fg3m, fg3a), ft = pct(ftm, fta),
                 sq, rim_rate = pct(rim_a, rim_a + mid_a + fg3a), mid_rate = pct(mid_a, rim_a + mid_a + fg3a), tpar = pct(fg3a, rim_a + mid_a + fg3a), ftr = pct(fta, fga),
                 unast = pct(m - assisted, m), usg = pct(uses, tm_plays), ast = pct(ast, tm_made - fgm), tov = pct(tov, uses), orb = pct(oreb, orb_ch), drb = pct(dreb, drb_ch),
                 stl = pct(stl, d_poss), blk = pct(blk, opp_two))]
+  s <- B$stl + B$blkr_n + B$offd_n; f <- B$stl + B$offd_n
+  out[, `:=`(stop = round(per(s), 1), rstop = round(per(s) - lg(s), 1), blkr = round(per(B$blkr_n), 1))]
+  if (named) out[, `:=`(offd = round(per(B$offd_n), 1), rftov = round(per(f) - lg(f), 1))]
 
   # percentile among players at his position (guard, forward or centre, R/19_positions.R) with 500+ possessions. A shooting number also needs enough
   # attempts: one a game his team's season so far for each kind of shot, half that for free throws, three a game for the overall ones.

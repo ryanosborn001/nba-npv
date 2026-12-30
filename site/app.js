@@ -400,26 +400,32 @@
   // ---------------- player profile
   // season stats on a player's page, with percentiles among players at his position (worked out in R/18_profile.R)
   // [key, label, explanation, style]: style stats describe how he plays, so their percentile is never green or red
+  const STOPTIP = no => `Stops per 100 opponent possessions while he’s on court: steals${no ? " and" : ","} blocks his team recovered${no ? ". Offensive fouls drawn aren’t counted, because the play-by-play doesn’t name who drew them that season" : " and offensive fouls drawn"}.`;
   const STATS = [
     ["Shooting", [["usg", "Usage", "Share of his team’s plays he finishes while on court, with a shot, free throws or a turnover.", 1], ["sm", "Shot making", "Points he scores per 100 shots above what an average player would from the same spots. Free throws not included."], ["rim_pct", "Rim FG%", "Field-goal % within 4 feet of the basket."],
       ["mid_pct", "Mid FG%", "Field-goal % on every other two, floaters and short jumpers included."], ["fg3", "3P%"], ["ft", "FT%"]]],
     ["Shot selection", [["sq", "Shot quality", "Points an average player would score per 100 shots from the spots he shoots from. The league average is about 108."], ["rim_rate", "Rim rate", "Share of his shots taken within 4 feet of the basket. Rim, mid and 3PA rate add up to 100%.", 1],
       ["mid_rate", "Mid rate", "Share of his shots that are any other two, floaters and short jumpers included.", 1], ["tpar", "3PA rate", "Share of his shots that are threes.", 1],
       ["ftr", "FT rate", "Free throws attempted per 100 shots."], ["unast", "Unast%", "Share of his made shots that nobody assisted: the ones he created himself.", 1]]],
-    ["Playmaking and defence", [["ast", "AST%", "Share of teammates' made shots he assisted while on court."],
-      ["tov", "TOV%", "Turnovers per 100 plays he finishes. A high percentile means few turnovers."], ["orb", "OREB%", "Share of available offensive rebounds he took while on court."], ["drb", "DREB%", "Share of available defensive rebounds he took while on court."],
-      ["stl", "STL%", "Steals per 100 opponent possessions while he’s on court."], ["blk", "BLK%", "Share of opponents' twos he blocked while on court."]]]];
-  // what each factor is made of (R/22_elements.R)
+    ["Playmaking and rebounding", [["ast", "AST%", "Share of teammates' made shots he assisted while on court."],
+      ["tov", "TOV%", "Turnovers per 100 plays he finishes. A high percentile means few turnovers."], ["orb", "OREB%", "Share of available offensive rebounds he took while on court."], ["drb", "DREB%", "Share of available defensive rebounds he took while on court."]]],
+    ["Defence", [["stop", "STOP%", STOPTIP], ["rstop", "rSTOP%", "His STOP% minus the league average that season."], ["stl", "STL%", "Steals per 100 opponent possessions while he’s on court."],
+      ["offd", "Off fouls drawn", "Charges and other offensive fouls he drew, per 100 opponent possessions."], ["rftov", "rFTOV", "Forced turnovers: steals and offensive fouls drawn per 100 opponent possessions, minus the league average that season."],
+      ["blk", "BLK%", "Share of opponents' twos he blocked while on court."], ["blkr", "Blocks recovered", "Blocks where his team got the ball, per 100 opponent possessions."]]]];
+  // what each factor is made of: the finer pieces (R/22_elements.R, model/kinds.R) added up into broad skills. [name, which pieces, what it covers]
   const MADE = {
-    oe: ["Shot quality", "Getting to the line", "Finishing at the rim", "Mid-range", "Three-point shooting", "Free-throw shooting"],
-    op: ["Turnovers stolen", "Other turnovers", "Offensive rebounds"],
-    de: ["Shot quality allowed", "Keeping them off the line", "Rim defence", "Mid-range defence", "Three-point defence"],
-    dp: ["Steals", "Other forced turnovers", "Defensive rebounds"] };
+    oe: [["Playmaking", [0], "Points his passing adds, worked out from the points his assists create."], ["Shooting", [3, 4, 5, 6], "How well shots go in with him on court: at the rim, mid-range, threes and free throws."], ["Shot quality", [1], "How good his team’s shots are with him on court, by where they’re taken from."], ["Drawing fouls", [2], "How often his team gets to the free-throw line with him on court."]],
+    op: [["Turnover suppression", [0, 1, 2, 3], "How well his team looks after the ball with him on court."], ["Offensive rebounding", [4], "Second chances his team wins with him on court."]],
+    de: [["Rim protection", [2], "How well he and his team stop finishes at the rim while he’s on court."], ["Jump-shot defence", [3, 4], "How well opponents are held from mid-range and three with him on court."], ["Shot quality allowed", [0], "How well his team keeps opponents to difficult shots with him on court."], ["Defending without fouling", [1], "How well his team keeps opponents off the free-throw line with him on court."]],
+    dp: [["Forcing turnovers", [0, 1], "Steals and other turnovers his team forces with him on court."], ["Defensive rebounding", [2], "How well his team finishes possessions with a rebound when he’s on court."]] };
+  // seasons before 2003-04 have no playmaking piece and two kinds of turnover
+  const MADE0 = { oe: [["Shooting", [2, 3, 4, 5], MADE.oe[1][2]], ["Shot quality", [0], MADE.oe[2][2]], ["Drawing fouls", [1], MADE.oe[3][2]]], op: [["Turnover suppression", [0, 1], MADE.op[0][2]], ["Offensive rebounding", [2], MADE.op[1][2]]] };
+  const skills = (p, k) => k === "oe" && p.el.oe.length < 7 || k === "op" && p.el.op.length < 5 ? MADE0[k] : MADE[k], skill = (p, k) => skills(p, k).map(([, ix]) => ix.reduce((a, i) => a + p.el[k][i], 0));
   // percentile in the league, among the same players as the ranks (500+ possessions)
   const elPool = {};
   function elPct(p, k, i) {
     if (p.poss < 500) return null;
-    const key = (p.y || NOW) + k + i, xs = elPool[key] || (elPool[key] = poolFor(p).filter(x => x.poss >= 500 && x.el && x.el[k]).map(x => x.el[k][i])), v = p.el[k][i];
+    const key = (p.y || NOW) + k + i, xs = elPool[key] || (elPool[key] = poolFor(p).filter(x => x.poss >= 500 && x.el && x.el[k]).map(x => skill(x, k)[i])), v = skill(p, k)[i];
     const below = xs.filter(x => x < v).length, same = xs.filter(x => x === v).length;
     return Math.min(99, Math.max(1, Math.round(100 * (below + same / 2) / xs.length)));
   }
@@ -430,10 +436,10 @@
     return left ? xs : out.map(x => x / 10);
   }
   // past seasons: pieces/<year>.js, made by backtest/12_pieces.R
-  const piecesLoad = y => ooScript(`pieces/${y}.js`).then(() => { if (piecesLoad[y]) return; piecesLoad[y] = 1; const P = NPVPIECES[y]; past.forEach(xs => xs.forEach(x => { const v = x.y === y && P[x.id]; if (v) x.el = { oe: v[0], op: v[1], de: v[2], dp: v[3] }; })); });
-  const madeOf = (p, k) => { const v = tidy(p.el[k], p[k]);
-    return `<div class="made-h"><span>Made up of</span><span>percentile</span></div><ul>${MADE[k].map((name, i) => { const q = elPct(p, k, i);
-      return `<li><b>${name}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>`; };
+  const piecesLoad = y => ooScript(`pieces/${y}.js?v=2`).then(() => { if (piecesLoad[y]) return; piecesLoad[y] = 1; const P = NPVPIECES[y]; past.forEach(xs => xs.forEach(x => { const v = x.y === y && P[x.id]; if (v) x.el = { oe: v[0], op: v[1], de: v[2], dp: v[3] }; })); });
+  const madeOf = (p, k) => { const v = tidy(skill(p, k), p[k]);
+    return `<div class="made-h"><span>Made up of</span><span>percentile</span></div><ul>${skills(p, k).map(([name, , tip], i) => { const q = elPct(p, k, i);
+      return `<li><b>${tl(name, tip)}</b><span class="${cls(v[i])}">${sg(v[i])}</span><span class="pc${q == null ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : ""}">${q == null ? "–" : q}</span></li>`; }).join("")}</ul>`; };
   // his ratings season by season, each with where it ranked that year; a click on a season opens it under Impact
   function seasonTable(rows, on) {
     const top = Math.max(6, ...rows.map(x => Math.abs(x.npv)));
@@ -465,7 +471,7 @@
   const gridMine = xs => `<div class="dd sgrid mine" data-dd="mine"><button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false"><span class="cur"></span>${CHEV}</button>
       <div class="dd-menu" role="listbox" aria-label="Season">${yearBtns(xs.map(x => x.y).reverse(), yrs)}</div></div>`;
   // per game and season stats for the season being looked at. Past seasons: stats/<year>.js, made by backtest/16_profile_past.R
-  const statsLoad = y => ooScript(`stats/${y}.js`);
+  const statsLoad = y => ooScript(`stats/${y}.js?v=2`);
   let lgNow = 0; const lgTS = () => lgNow || (lgNow = (() => { let a = 0, b = 0; D.players.forEach(p => { const x = p.box, ts = p.st && p.st.ts; if (x && ts) { a += x.pts * p.g; b += x.pts * p.g / ts; } }); return a / b; })());   // the league's true shooting this season
   function statsOf(id, y) {
     if (y === NOW) { const p = byId[id]; return p && p.box && p.box.g ? { b: p.box, st: p.st, pc: p.pc, lg: lgTS() } : null; }
@@ -475,9 +481,9 @@
   function yearSecs(d, y, pos) {
     if (!d) return "";
     const { b, st, pc, lg, no = [] } = d, n = (v, l, tip = "", c = "") => `<span><b class="${c}">${v}</b>${tl(l, tip)}</span>`, f = v => v == null ? "–" : (+v).toFixed(1);
-    const val = k => st[k] == null ? "–" : k === "sm" ? sg(st[k]) : st[k].toFixed(st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
+    const val = k => st[k] == null ? "–" : k === "sm" || k === "rftov" ? sg(st[k]) : k === "rstop" ? sg(st[k]) + "%" : k === "offd" || k === "blkr" ? st[k].toFixed(1) : st[k].toFixed(st[k] === 100 && k !== "sq" ? 0 : 1) + (k === "sq" ? "" : "%");
     const row = ([k, l, tip, style]) => { const q = pc && pc[k], tone = q == null || style ? "" : q >= 75 ? " pos" : q <= 25 ? " neg" : "";
-      return `<div><dt>${tl(l, tip)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
+      return `<div><dt>${tl(l, typeof tip === "function" ? tip(!("offd" in st)) : tip)}</dt><dd>${val(k)}</dd>${pc ? `<dd class="pc${tone}">${q == null ? "–" : q}</dd>` : ""}</div>`; };
     const has = st && st.ts != null, r = has ? st.ts - lg : 0, who = `${POSN[pos] || "players"} in ${yrs(y)}`;
     return sec("Per game", `<div class="line">${["min", "pts", "reb", "ast", "stl", "blk", "tov"].filter(k => !no.includes(k)).map(k => n(f(b[k]), k)).join("")}${has ? n(f(st.ts) + "%", "true shooting", TIP.ts + (pc && pc.ts != null ? ` Percentile among ${who}: ${pc.ts}.` : "")) + n(sg(r), "rTS", `Relative true shooting: his true shooting minus the league average that season (${lg.toFixed(1)}%). Plus is better than average.`, cls(r)) : ""}</div>`, `${yrs(y)} season.`)
       + (st ? sec("Season stats", `<div class="stcards">${STATS.map(([h, rows]) => [h, rows.filter(r => r[0] in st)]).filter(x => x[1].length).reduce((a, x) => { if (a.length === 1 && x[1].length === 1) a[0][1].push(...x[1]); else a.push(x); return a; }, []).map(([h, rows]) => `<div class="stcard"><h3>${h}${pc ? `<span>percentile</span>` : ""}</h3><dl>${rows.map(row).join("")}</dl></div>`).join("")}</div>`, `${yrs(y)} season.${pc ? ` Percentiles are against other ${who}.` : ""}`, "wide") : "");
