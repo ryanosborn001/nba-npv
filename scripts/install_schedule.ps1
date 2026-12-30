@@ -5,8 +5,8 @@
 param([switch]$Remove)
 $name = 'NPV daily'
 if ($Remove) { Unregister-ScheduledTask -TaskName $name -Confirm:$false; 'Daily NPV run removed.'; exit }
-$script = Join-Path $PSScriptRoot 'run_daily.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+$script = Join-Path $PSScriptRoot 'run_hidden.vbs'   # starts run_daily.ps1 with no window
+$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "//B `"$script`""
 $trigger = New-ScheduledTaskTrigger -Daily -At '20:00'
 # StartWhenAvailable = run as soon as possible after a missed start
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6)
