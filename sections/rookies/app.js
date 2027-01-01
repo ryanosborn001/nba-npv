@@ -155,7 +155,7 @@
     app.querySelectorAll("th[data-c]").forEach(h => { const on = h.dataset.c === cm.s; on ? h.setAttribute("aria-sort", cm.d > 0 ? "ascending" : "descending") : h.removeAttribute("aria-sort"); h.querySelector(".arrow").classList.toggle("up", on && cm.d > 0); });
   }
 
-  const GROUPS = [["Scoring", ["ts", "sm", "ft", "fg3", "rim_pct", "usg", "fta100", "unast"]], ["Passing and rebounds", ["ast", "ast_tov", "a_3", "tov", "orb", "drb"]], ["Defence and role", ["stl", "blk", "stk_pf", "pf", "on_off", "best", "ddbl", "starts", "mpg"]]], LESS = new Set(["tov", "pf"]);
+  const GROUPS = [["Scoring", ["ts", "sm", "ft", "fg3", "rim_pct", "usg", "fta100", "unast"]], ["Passing and rebounds", ["ast", "ast_tov", "a_3", "tov", "orb", "drb"]], ["Defence and role", ["stl", "blk", "stk_pf", "pf", "on_off", "best", "starts", "mpg"]]], LESS = new Set(["tov", "pf"]);
   function player(id) {
     const r = by[id]; if (!r) return location.hash = "#/list"; redo = () => MARKS.set({}, true); const [tn, col] = team(r.t), all = place(R, x => x.q[0]), ap = place(old, pkv);
     const big = (k, v, s) => `<div><span class="k">${k}</span><b>${v}</b><small>${s}</small></div>`, peak = r.st === "fringe" ? ["Fringe", "or out of the NBA"] : r.pk == null ? ["–", "too early"] : [sg(r.pk), r.pe ? `${yr(r.pe - 2).slice(0, 4)}–${String(r.pe).slice(2)}${r.st === "sofar" ? " · so far" : ` · #${ap.get(id)}`}` : ""];
