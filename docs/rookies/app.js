@@ -18,7 +18,7 @@
   const S3 = R.filter(r => r.pk != null), K = window.CAREER, kr = Object.fromEntries(K.rows.map(x => [x[0], x])), root = document.documentElement;
   let redo = () => {}, draw = () => {};
   MARKS.data(R);
-  const mem = { y: 0, k: "", p: "", q: "", s: "q", d: -1, n: 60 }, fac = { s: 1, d: -1, all: false, k: "stk_pf" };
+  const mem = { y: 0, k: "", p: "", q: "", s: "q", d: -1, n: 60 }, fac = { s: 2, d: -1, all: false, k: "stk_pf" };
 
   function path(r, ranks) {
     const f = m => m.has(r.id) ? (m.get(r.id) - 1) / Math.max(1, m.n - 1) : null, v = ranks.map(f), p = v.map((x, i) => x == null ? null : [6 + i * 100, 5 + x * 30]).filter(Boolean); if (p.length < 2) return "";
@@ -101,19 +101,17 @@
   const bars = (L, d = 2) => { const lo = Math.min(0, ...L.map(x => x.v)), hi = Math.max(0, ...L.map(x => x.v)), w = hi - lo || 1, z = -lo / w * 100; return `<div class="bars" style="--z:${z}%">${L.map(x => `<div class="bar"><span class="nm">${x.n}${x.s ? `<small>${x.s}</small>` : ""}</span><span class="tr"><i class="${x.v < 0 ? "n" : ""}" style="--o:${x.v < 0 ? "100%" : "0"};left:${x.v < 0 ? z + x.v / w * 100 : z}%;width:${Math.abs(x.v) / w * 100}%"></i></span><span class="vl ${cl(x.v)}">${sg(x.v, d)}</span></div>`).join("")}</div>`; };
   const lab = k => k === "blkd" ? "Low blocked shot rate" : D.names[k][0];      // in the models every factor is a plus
   const ten = L => `<ol class="ten">${L.map(([k, v], i) => `<li><b>${i + 1}</b><span class="nm">${lab(k)}</span><span class="tr"><i style="width:${v / L[0][1] * 100}%"></i></span><span class="vl">${Math.round(v * 100)}%</span></li>`).join("")}</ol>`;
-  const signs = s => { const L = D.signs.filter(x => x[1] * s > 0), m = Math.abs(D.signs[0][1]); return `<ol class="ten">${L.map(([k, v], i) => `<li><b>${i + 1}</b><span class="nm">${D.names[k][0]}</span><span class="tr"><i class="${s < 0 ? "n" : ""}" style="width:${Math.abs(v) / m * 100}%"></i></span><span class="vl">${sg(v, 2)}</span></li>`).join("")}</ol>`; };
   function factors() {
     const n = k => D.names[k], A = D.acc, pc = v => Math.round(v * 100) + "%", acc = [["Predicted against actual", A.pure.r, 1]];
     // best at the top, worst at the very bottom (or the other way round)
-    const S = D.every.slice().sort((a, b) => a[fac.s] == null ? 1 : b[fac.s] == null ? -1 : (a[fac.s] - b[fac.s]) * fac.d), r2 = v => v == null ? "–" : `<span class="${cl(v)}">${sg(v, 2)}</span>`;
+    const S = D.every.slice().sort((a, b) => a[fac.s] == null ? 1 : b[fac.s] == null ? -1 : (a[fac.s] - b[fac.s]) * fac.d), r2 = (v, ok) => v == null ? "–" : `<span class="${ok ? cl(v) : "no"}">${sg(v, 2)}</span>`;
     const th = (c, t) => `<th class="r sortable" data-c="${c}" ${fac.s === c ? `aria-sort="${fac.d < 0 ? "descending" : "ascending"}"` : ""}><span class="thl">${t}<span class="arrow${fac.d > 0 ? " up" : ""}"></span></span></th>`;
     app.innerHTML = `${head("Factors", `How rookie-season stats relate to peak 3-year ${M}.`, `<div class="toolbar ptools">${swi()}<select class="sel" id="fk" aria-label="Stat">${D.show.filter(k => k !== "best").map(k => `<option value="${k}">${D.names[k][0]}</option>`).join("")}</select></div>`, `${S3.length.toLocaleString()} rookies`)}${PICT}
-      <section class="sec wide f1"><div class="sec-h"><h2>Correlation with peak 3-year ${M}</h2></div><div class="duo trio"><div><h3>Positive</h3>${signs(1)}</div><div><h3>Negative</h3>${signs(-1)}</div><div><h3>No effect</h3><ol class="ten no">${D.nothing.map(([k, v], i) => `<li><b>${i + 1}</b><span class="nm">${D.names[k][0]}</span><span class="vl">${sg(v, 2)}</span></li>`).join("")}</ol></div></div></section>
-      <section class="sec wide"><div class="sec-h"><h2>Model weights</h2><p>Share of R²</p></div><div>${ten(D.top)}</div></section>
+      <section class="sec wide f1"><div class="sec-h"><h2>Model weights</h2><p>Share of R²</p></div><div>${ten(D.top)}</div></section>
       <section class="sec"><div class="sec-h"><h2>Accuracy</h2><p>Out-of-sample r</p></div><div><div class="fit">${acc.map(([a, v, on]) => `<div class="${on ? "on" : ""}"><span>${a}</span><span class="tr"><i style="width:${v * 78}%"></i>${v.toFixed(2)}</span></div>`).join("")}</div>
         <table class="vs"><tbody>${[[`Top 20% of predictions reaching +2 ${M}`, pc(A.pure.top)], [`Bottom 80% reaching +2 ${M}`, pc(A.pure.rest)], ["MAE", A.pure.miss.toFixed(2)], ["MAE, average as prediction", A.guess.miss.toFixed(2)]].map(x => `<tr><td>${x[0]}</td><td class="r num">${x[1]}</td></tr>`).join("")}</tbody></table></div></section>
-      <section class="sec wide"><div class="sec-h"><h2>All stats</h2><p>Partial r controls for the stats in the model</p></div>
-        <div class="table-wrap"><table class="st-t"><thead><tr><th>Stat</th>${th(1, "r")}${th(2, "Partial r")}<th class="r">Significant</th></tr></thead><tbody>${S.slice(0, fac.all ? 999 : 20).map(s => `<tr><td class="stat-n">${n(s[0])[0]}</td><td class="r num">${r2(s[1])}</td><td class="r num">${r2(s[2])}</td><td class="r">${s[3] == null ? "–" : s[3] ? `<span class="ok">Yes</span>` : `<span class="no">No</span>`}</td></tr>`).join("")}</tbody></table></div><button class="btn ghost more" id="all">${fac.all ? "Show fewer" : `Show all ${S.length}`}</button></section>`;
+      <section class="sec wide"><div class="sec-h"><h2>All stats</h2><p>Correlation with peak ${M} beyond the stats in the model</p></div>
+        <div class="table-wrap"><table class="st-t"><thead><tr><th>Stat</th>${th(2, "Effect")}<th class="r">Significant</th></tr></thead><tbody>${S.slice(0, fac.all ? 999 : 20).map(s => `<tr><td class="stat-n">${n(s[0])[0]}</td><td class="r num">${r2(s[2], s[3])}</td><td class="r">${s[3] == null ? "–" : s[3] ? `<span class="ok">Yes</span>` : `<span class="no">No</span>`}</td></tr>`).join("")}</tbody></table></div><button class="btn ghost more" id="all">${fac.all ? "Show fewer" : `Show all ${S.length}`}</button></section>`;
     $("#fk").value = fac.k; $("#fk").onchange = e => { fac.k = e.target.value; redo(); }; redo = () => show("factors", PIC.factors(boxOf(), fac.k), fac.k);
     const keep = f => { const y = scrollY; f(); factors(); scrollTo(0, y); };
     $("#all").onclick = () => keep(() => fac.all = !fac.all);
