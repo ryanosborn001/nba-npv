@@ -1,9 +1,9 @@
 # run_pipeline.R: NPV (Net Possession Value), one command from download to site.
 #   Rscript run_pipeline.R
-# games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV
+# games -> play-by-play -> events, lineups, chances -> checks -> O/D-Poss, O/D-Eff -> NPV -> the site
 
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
-for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters", "21_shots", "22_elements", "23_teams"))
+for (f in c("utils", "01_fetch_pbp", "02_parse", "03_lineups_chances", "04_build_games", "05_poss", "06_eff", "07_team_totals", "08_npv", "09_checks", "10_build_site", "11_publish", "12_player_info", "13_contract", "14_oncourt", "15_wins", "16_recent", "17_onoff", "18_profile", "19_positions", "20_rosters", "21_shots", "22_elements", "23_teams", "24_sections"))
   source(file.path("R", paste0(f, ".R")))
 
 log_msg("=== NPV: pipeline start ===")
@@ -41,7 +41,7 @@ log_msg(sprintf("Contracts: %.0f%% of players have a salary | %.1f points per wi
                 100 * KM$coverage, KM$points_per_win, KM$dollars_per_win / 1e6))
 OC <- oncourt_stats(S$events, C)
 WN <- run_wins(R, KM$points_per_win)
-# site positions: replaces ESPN's label from here on (the ratings above are already done); a failure keeps ESPN's
+# site positions: replaces ESPN's label from here on (the ratings above only use positions to start guards, forwards and centres from the same average); a failure keeps ESPN's
 tryCatch({ XP <- player_positions(S$box); S$box[, pos := XP$pos[match(id, XP$id)]]
   log_msg(sprintf("Positions: %d changed from ESPN's label", XP[pos != espn, .N])) }, error = function(e) warn_data(paste("Positions not corrected:", conditionMessage(e))))
 # a failure here only leaves the season stats off the player pages
@@ -58,6 +58,8 @@ tryCatch(build_onoff(S$chances, S$events, S$box), error = function(e) warn_data(
 # the same for the shot charts
 tryCatch(build_shots(S$events, RT), error = function(e) warn_data(paste("Shot charts not updated:", conditionMessage(e))))
 tryCatch(keep_full_site(), error = function(e) warn_data(paste("Stored full site not updated:", conditionMessage(e))))
+# the homepage and the other sections; a failure leaves yesterday's in place
+tryCatch(build_sections(RT), error = function(e) warn_data(paste("Homepage not updated:", conditionMessage(e))))
 publish_site()
 top <- R[poss >= 800][1:5]
 log_msg("Top NPV (800+ possessions): ", paste(sprintf("%s %+.1f", top$name, top$npv), collapse = ", "))

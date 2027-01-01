@@ -9,7 +9,7 @@
 # 3. Seeds 1-15 in each conference with NBA tiebreakers, then the play-in (7v8, 9v10,
 #    loser 7/8 v winner 9/10) to get the chance of reaching the playoffs either way.
 #
-# Tiebreakers (NBA rules, simplified - documented in the README):
+# Tiebreakers (NBA rules, simplified - documented in METHOD.md):
 #   two teams  : head-to-head, division leader, division record (same division only),
 #                conference record, random draw
 #   3+ teams   : division leader, head-to-head among all tied, division record (all same

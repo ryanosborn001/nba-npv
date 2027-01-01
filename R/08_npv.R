@@ -45,7 +45,8 @@ build_npv <- function(C, E, box, prev = prev_ratings(), PREV = prev_rows(), F = 
   X <- poss_table(cr, P, box)[, !c("o_poss", "d_poss", "o_poss_pg", "d_poss_pg")]
   Esc <- attr(cr, "values")$Esc
   PM <- poss_model(C, E, cr, box, P, prev = prev$poss, PREV = PREV, F = F, fix = fix$poss)
-  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff, PREV = PREV, F = F, fix = fix$eff)
+  EF <- eff_table(C, E, box, P, Esc, cr, prev = prev$eff, PREV = PREV, F = F, fix = fix$eff,
+                  even = list(pos = player_positions(box)[, .(id, pos)], poss = attr(PM, "start")))   # every position starts level (R/06_eff.R, step 3b)
   R <- merge(merge(X, PM, by = "id", all.x = TRUE), EF, by = "id", all.x = TRUE)
   for (k in c("o_eff", "o_poss", "d_eff", "d_poss")) set(R, which(is.na(R[[k]])), k, 0)
   R[, npv := o_eff + o_poss + d_eff + d_poss]

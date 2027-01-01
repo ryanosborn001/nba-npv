@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-section="season">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>NPV: Net Possession Value 2026–27</title>
   <meta name="description" content="NPV (Net Possession Value): how many points every NBA player adds per 100 possessions, updated nightly.">
   <meta property="og:title" content="NPV: NBA player impact">
-  <meta property="og:description" content="How many points every NBA player adds per 100 possessions: this season and every season since 1973–74. Updated every night.">
-  <meta property="og:image" content="https://ryanosborn001.github.io/nba-npv/og.png?v=5">
+  <meta property="og:description" content="How many points every NBA player adds per 100 possessions: this season, every season since 1973–74, the playoffs and rookies.">
+  <meta property="og:image" content="https://ryanosborn001.github.io/nba-npv/og.png?v=6">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1254">
-  <meta property="og:url" content="https://ryanosborn001.github.io/nba-npv/">
+  <meta property="og:url" content="https://ryanosborn001.github.io/nba-npv/season/">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
@@ -26,13 +26,16 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@700&text=npv&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
+<link rel="expect" href="#drawn" blocking="render">
+<link rel="stylesheet" href="../shared/sections.css">
+<script type="speculationrules">{"prefetch":[{"where":{"selector_matches":".sections a:not([aria-current]), .brand"},"eagerness":"eager"}]}</script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ro" viewBox="40 8 198 136"><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M52 138C60 104 70 66 82 30M44 48C62 22 112 8 122 32C130 54 98 76 74 80C92 84 100 108 118 122C138 136 150 108 156 86C164 54 192 34 210 50C228 68 214 112 186 122C160 130 148 104 160 78C170 56 196 46 232 52"/></symbol></svg>
 
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#/" aria-label="NPV, Net Possession Value"><b>np<i>v</i></b><span>net possession value</span></a>
+      <a class="brand" href="../" aria-label="NPV home"><b>np<i>v</i></b></a><nav class="sections" aria-label="Sections"><a data-k="season" href="#/" aria-current=true>Season</a><a data-k="playoffs" href="../playoffs/#/">Playoffs</a><a data-k="rookies" href="../rookies/#/">Rookies</a></nav>
       <nav class="nav" aria-label="Main">
         <a href="#/players" data-route="players">Players</a>
         <a href="#/peak" data-route="peak">Peak</a>
@@ -70,5 +73,5 @@
   <script src="onoff/home.js"></script>
   <script src="home.js"></script>
   <script src="app.js"></script>
-</body>
+<script src="../shared/ids.js"></script><script src="../shared/sections.js"></script><i id="drawn" hidden></i></body>
 </html>

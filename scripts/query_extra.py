@@ -1,8 +1,8 @@
 # Assists per turnover for past seasons, put into stats/<season>.js after the seven per-game numbers (the Query page reads them). Run after build_early_seasons.py or 16_profile_past.R has written a season.
-#   python scripts/query_extra.py [stats folder ...]      (default data/preview/stats docs/stats)
+#   python scripts/query_extra.py [stats folder ...]      (default data/preview/stats docs/season/stats)
 # From ../NBA NPV-backtest: data/extra/<season>.csv (backtest/18_query_extra.R, 1996-97 on) and data/early/bref (box-score totals before that).
 import csv, json, sys
-S = "../NBA NPV-backtest/data/"; OUT = sys.argv[1:] or ["data/preview/stats", "docs/stats"]
+S = "../NBA NPV-backtest/data/"; OUT = sys.argv[1:] or ["data/preview/stats", "docs/season/stats"]
 rows = lambda f: list(csv.DictReader(open(f, encoding="utf-8-sig"))); num = lambda v: None if v in (None, "", "NA") else float(v)
 def load(f): t = open(f, encoding="utf-8").read(); i = t.index('{"'); return t[:i], json.loads(t[i:t.rindex("}") + 1])
 who = [r for f in ("ids.csv", "pre70/ids_pre70.csv") for r in rows(S + "early/" + f)]; site = {r["bref_id"]: r["site_id"] for r in who}; nba = {r["nba_id"]: r["site_id"] for r in who if r["nba_id"] not in ("", "NA")}

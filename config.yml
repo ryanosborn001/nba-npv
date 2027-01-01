@@ -1,4 +1,4 @@
-# NPV: Net Possession Value (see SPEC.md)
+# NPV: Net Possession Value (see METHOD.md)
 default:
   season: 2027                 # ESPN season label for 2026-27
   season_label: "2026-27"
@@ -9,5 +9,6 @@ default:
     raw_dir: "data/raw"
     cache_dir: "data/cache"
     log_dir: "logs"
-    site_dir: "docs"
+    docs_dir: "docs"           # the whole public site
+    site_dir: "docs/season"    # the Season pages
   publish: true                # push docs/ to GitHub Pages after each daily run

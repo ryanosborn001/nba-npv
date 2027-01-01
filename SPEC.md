@@ -64,7 +64,8 @@ A **replacement level** (this season's sub-400-possession players) is used for c
   - Players on bad teams still have room to prove themselves.
 - **Priors:** each player starts from a prior built from **this season's box score**, before the lineup data takes over.
   - The prior itself is blended with **replacement level** until it earns trust: about half box score by 1,000 possessions, 80% by 2,000.
-  - Each factor's prior uses box-score rates chosen for that factor, plus position, usage or playing time. The full list is in the README, section 4.
+  - Each factor's prior uses box-score rates chosen for that factor, plus position, usage or playing time. The full list is in METHOD.md, section 4.
+  - Guards, forwards and centres as groups start from the same average: the difference between them comes off the D-Eff start (`even_start()` in `R/06_eff.R`).
 - **This season and last, with time decay:** last season's chances are in the regressions at 20% weight each, to lean on this season (about 65% of a regular's data in late December, over 80% by April). They help separate current teammates because last season's lineups differed.
 - **Overlapping pairs:** a player who shares most of his possessions with a stronger teammate (by prior) gets extra pull toward his own prior (1x at 30% shared, up to 3x at 100%), so a pair's together-effect goes to the stronger player.
 - **Spread:** no widening step is applied at this strength. No calibration to team results.
@@ -78,13 +79,14 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 
 ## Output
 
-- **Public dashboard on GitHub Pages** (`ryanosborn001/nba-npv`), cut down to two sections on 23 December 2026:
-  - **Players** (landing page): sortable by NPV, offence, defence or any factor, per 100 possessions or per game; position, team and experience filters. A player's team comes from ESPN's current rosters, read nightly, so trades show the next day; his numbers stay the same. Each player has one page: NPV, offence and defence with ranks, the four factors, season stats (shooting, shot selection, playmaking and defence) with percentiles among guards, forwards or centres (ESPN's position, corrected in positions.csv), box score, and his season's value against his salary.
-  - **On/Off:** a team's actual results with one player on and off the floor, or two players together and apart, with the difference underneath.
-  - **About:** a short explanation, linked from the footer.
-  - The earlier pages (Home, Compare, Contracts, Standings, Teams) are stored in `archive/full-site`.
+- **Public site on GitHub Pages** (`ryanosborn001/nba-npv`), one site since 1 January 2027:
+  - **Homepage:** one set of marks that draws this season's players, the playoff runs or the rookie classes.
+  - **Season:** Players, Peak, Teams, On/Off and Query, rebuilt nightly. A player's team comes from ESPN's current rosters, so trades show the next day and his numbers stay the same.
+  - **Playoffs:** careers, peaks, years, On/Off and skills, from playoff games only. Rebuilt once a playoffs is over.
+  - **Rookies:** rookie classes, predicted peaks, factors and careers. Rebuilt by hand.
+  - Earlier pages (Compare, Contracts, Standings) are stored in `archive/full-site`.
 - **Private check (not published):** comparison with OpenRAPM, used only to list outliers for review. OpenRAPM numbers never appear on the public site.
-- **Daily update** at 6:10 pm Melbourne time.
+- **Daily update** at 8:00 pm Melbourne time.
 - **Publishing:** on (`publish: true`). Each daily run commits and pushes `docs/` to GitHub Pages (approved 21 Dec 2026).
 
 ## Validation
@@ -105,7 +107,7 @@ A **replacement level** (this season's sub-400-possession players) is used for c
 | **2** | Chance values and event credit: O-Poss and D-Poss |
 | **3** | Box prior and lineup regression: O-Eff and D-Eff, with shooting-luck and garbage-time handling; replacement level; per-game version |
 | **4** | Validation: OpenRAPM rank comparison and outlier list for review |
-| **5** | Dashboard: Players, On/Off, About (first built with more pages, now in `archive/full-site`) |
+| **5** | Site: Season, Playoffs and Rookies |
 | **6** | Daily automation and public publishing |
 
 Language: R (data.table, glmnet). The win-projection model is in `wins/`.

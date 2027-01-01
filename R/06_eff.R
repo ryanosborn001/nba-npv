@@ -24,6 +24,9 @@
 #      statistical profile are worth, not toward the league average
 #   3. the final fit shrinking toward that prior, with strength chosen by cross-validation over whole games
 #      The weaker player of a heavily overlapping pair is pulled harder toward his prior (pair_penalty()).
+#   3b. same start for every position (1 Jan 2027, D-Eff only): guards, forwards and centres each begin from the same average, all four
+#      factors together (even_start()). Without it centres began about 1.4 points higher on D-Eff, mostly for blocks. Tested on 29 seasons:
+#      as accurate on the next season, and centres rated too high by 0.2 instead of 0.6. A player's blocks still set him apart from others at his position.
 #   4. spread: only matters if FINAL_MULT is above 1, when each side is widened back to the spread of the plain
 #      cross-validated fit (spread_factor()). At 1 it changes nothing. Ratings are not fitted to team net ratings.
 
@@ -278,7 +281,14 @@ spread_factor <- function(X, y, prior, pf, lam_cv, wts, b, n, idx) {
 # fix: for recent-game windows, each player's season rating (raw units: id, o, d) replaces the box prior;
 #   the window's lineups then move him from there at the plain cross-validated strength, with no spread step.
 KEEP <- new.env()
-lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL, fix = NULL) {
+# what to take off each player's D-Eff start (points per 100): his position's average start over all four factors.
+# players, po, pd, no, nd: the eff model's players, starts (points per 100) and rows; POS: id, pos (G, F or C as shown on the site); POSS: the Poss model's starts
+even_start <- function(players, po, pd, no, nd, POS, POSS) {
+  g <- POS$pos[match(players, POS$id)]; g[is.na(g)] <- "F"; q <- POS$pos[match(POSS$id, POS$id)]; q[is.na(q)] <- "F"
+  lev <- sapply(c(G = "G", F = "F", C = "C"), function(k) { i <- g == k; j <- q == k; weighted.mean(po[i], no[i]) + weighted.mean(pd[i], nd[i]) + POSS[j, weighted.mean(o, n_off) + weighted.mean(d, n_def)] })
+  lev[!is.finite(lev)] <- 0; unname(lev[g])
+}
+lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y = FALSE, prev = NULL, Sp = NULL, yp_off = NULL, yp_def = NULL, fix = NULL, even = NULL) {
   ncur <- nrow(S)
   if (!is.null(Sp) && PREV_W > 0) {
     cols <- c("game_id", paste0("o", 1:5), paste0("d", 1:5), "home_off")
@@ -342,7 +352,10 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   lam <- cv_lambda(X, y_off, prior, foldid, pf, wts) * fm
   lam_d <- if (same_y) lam else cv_lambda(X, y_def, prior, foldid, pf, wts) * fmd
   b_off <- ridge(X, y_off, prior, pf, lam, wts)
-  b_def <- if (same_y) b_off else ridge(X, y_def, prior, pf, lam_d, wts)
+  # 3b. same start for every position: the strengths above stay as they were
+  prior_d <- prior; down <- rep(0, np)
+  if (!is.null(even) && is.null(fix)) { u <- 100 * scale; down <- even_start(players, u * pr$po, u * pr$pd, n_off, n_def, even$pos, even$poss) / u; pr[, pd := pd - down]; prior_d <- c(pr$po, -pr$pd, 0) }
+  b_def <- if (same_y) b_off else ridge(X, y_def, prior_d, pf, lam_d, wts)
 
   # 4. spread. The firm pull (FINAL_MULT x) keeps the ordering honest but squeezes everyone toward their
   #    prior. Refit at the plain cross-validated strength (the one that best predicts unseen games) and
@@ -351,11 +364,11 @@ lineup_model <- function(S, y_off, y_def, F, f_off, f_def, scale, label, same_y 
   so <- if (!is.null(fix)) list(b = b_off[1:np], k = 1) else spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[1:np], n_off, 1:np)
   sd_ <- if (!is.null(fix)) list(b = b_def[np + 1:np], k = 1)
          else if (same_y) spread_factor(X, y_off, prior, pf, lam / FINAL_MULT, wts, b_off[np + 1:np], n_def, np + 1:np)
-         else spread_factor(X, y_def, prior, pf, lam_d / FINAL_MULT_DEF, wts, b_def[np + 1:np], n_def, np + 1:np)
+         else spread_factor(X, y_def, prior_d, pf, lam_d / FINAL_MULT_DEF, wts, b_def[np + 1:np], n_def, np + 1:np)
   b_off[1:np] <- so$b; b_def[np + 1:np] <- sd_$b
   # kept for R/22_elements.R, which splits each factor into its pieces with exactly these settings
   if (is.null(fix)) KEEP[[label]] <- list(X = X, wts = wts, np = np, players = players, D = D, f_off = f_off, f_def = f_def, n_off = n_off, n_def = n_def, low = low, w = w,
-                                          pf = pf, lam0 = lam0, lam = lam, lam_d = lam_d, ks = c(so$k, sd_$k), scale = scale)
+                                          pf = pf, lam0 = lam0, lam = lam, lam_d = lam_d, ks = c(so$k, sd_$k), scale = scale, down = down)
   out <- data.table(id = players, o = 100 * scale * b_off[1:np], d = -100 * scale * b_def[np + 1:np],
                     o_prior = 100 * scale * pr$po, d_prior = 100 * scale * pr$pd,
                     o_raw = b_off[1:np], d_raw = -b_def[np + 1:np], n_off = n_off, n_def = n_def,
@@ -392,13 +405,13 @@ DEF_BOX_V1  <- d0 ~ dreb + stl + blk + pf + oreb + trust + pos_g + pos_c
 OFF_POSS_V1 <- o0 ~ ball_sec + usg + O_off_rebound + ast + pos_g + pos_c
 DEF_POSS_V1 <- d0 ~ D_steal + D_def_rebound + D_block_recovered + dreb + stl + blk + pf + trust + pos_g + pos_c
 
-eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL, F = NULL, fix = NULL) {
+eff_table <- function(C, E, box, P, Esc, cr, prev = NULL, PREV = NULL, F = NULL, fix = NULL, even = NULL) {
   if (is.null(F)) F <- player_features(box, P, cr, E, C)
   S <- eff_rows(C, E, Esc)
   sc_per_poss <- nrow(S) / sum(C$garbage == FALSE & C$start_type != "oreb")
   Sp <- if (!is.null(PREV)) PREV$eff else NULL
   m <- lineup_model(S, S$y_off, S$y_def, F, OFF_BOX, DEF_BOX, sc_per_poss, "eff", prev = prev,
-                    Sp = Sp, yp_off = Sp$y_off, yp_def = Sp$y_def, fix = fix)
+                    Sp = Sp, yp_off = Sp$y_off, yp_def = Sp$y_def, fix = fix, even = even)
   fit <- attr(m, "fit"); fit$lg <- attr(S, "lg"); fit$sc_per_poss <- sc_per_poss
   out <- centre(m, P)[, .(id, o_eff = o, d_eff = d, o_prior, d_prior, eff_o_raw = o_raw, eff_d_raw = d_raw,
                           eff_n = (n_off + n_def) / 2, prev_w_eff = prev_w, pair_o, pair_d)]
@@ -422,9 +435,9 @@ poss_model <- function(C, E, cr, box, P, prev = NULL, PREV = NULL, F = NULL, fix
     for (j in k) set(m, j = j, value = mt[[j]] + mr[[j]][match(mt$id, mr$id)])
     attr(m, "fit") <- attr(mt, "fit"); attr(m, "fit")$fit_reb <- attr(mr, "fit")
   }
-  fit <- attr(m, "fit")
+  fit <- attr(m, "fit"); start <- m[, .(id, o = o_prior, d = d_prior, n_off, n_def)]
   out <- centre(m, P)[, .(id, o_poss = o, d_poss = d, op_prior = o_prior, dp_prior = d_prior,
                           poss_o_raw = o_raw, poss_d_raw = d_raw, poss_n = (n_off + n_def) / 2)]
-  attr(out, "fit") <- fit
+  attr(out, "fit") <- fit; attr(out, "start") <- start
   out
 }

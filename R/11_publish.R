@@ -3,7 +3,7 @@
 publish_site <- function() {
   if (!isTRUE(CFG$publish)) { log_msg("Publish: off (publish: false in config.yml); site built locally only"); return(invisible()) }
   run <- function(...) system2("git", c(...), stdout = TRUE, stderr = TRUE)
-  run("add", CFG$paths$site_dir)
+  run("add", CFG$paths$docs_dir)
   if (!length(run("diff", "--cached", "--name-only"))) { log_msg("Publish: no changes"); return(invisible()) }
   run("commit", "-m", shQuote(sprintf("Daily update %s", format(Sys.Date())), type = if (.Platform$OS.type == "windows") "cmd" else "sh"))
   out <- run("push")

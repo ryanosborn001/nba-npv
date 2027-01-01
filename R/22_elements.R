@@ -29,6 +29,9 @@ tov_pieces <- function(S, cr) {
   cbind(stolen = S$y_tov * s, other = S$y_tov * (1 - s))
 }
 
+# the level start (R/06_eff.R, step 3b) comes out of these three D-Eff pieces: where positions differed, possessions of 1996-97 to 2025-26
+DOWN <- c(shots = .27, line = .33, rim = .40)
+
 # the model's own steps (stage 1, starting estimate, final fit, spread) on several pieces at once
 split_model <- function(k, Yo, Yd) {
   X <- cbind(1, k$X); np <- k$np; p <- ncol(k$X); sw <- sum(k$wts); G <- as.matrix(crossprod(X, k$wts * X))
@@ -43,10 +46,11 @@ split_model <- function(k, Yo, Yd) {
     rp <- colSums(B[k$low, , drop = FALSE] * n[k$low]) / sum(n[k$low])
     k$w * sweep(PRIOR_MULT * sweep(P, 2, mu), 2, mu, "+") + (1 - k$w) * matrix(rp, np, ncol(B), byrow = TRUE) }
   pr <- rbind(start(o0, k$f_off, k$n_off), -start(d0, k$f_def, k$n_def), 0)
-  base <- as.vector(k$X %*% rowSums(pr)); fin <- function(g, lam, y) pr + solver(k$pf, lam / spread_of(y - base))(g - G[, -1] %*% pr)[-1, , drop = FALSE]
+  prd <- pr; if (any(k$down != 0)) for (z in names(DOWN)) { j <- match(z, colnames(Yd)); prd[np + 1:np, j] <- prd[np + 1:np, j] + k$down * DOWN[[z]] }
+  fin <- function(g, lam, y, pr) { base <- as.vector(k$X %*% rowSums(pr)); pr + solver(k$pf, lam / spread_of(y - base))(g - G[, -1] %*% pr)[-1, , drop = FALSE] }
   wide <- function(B, n, kk) { r <- n >= SPREAD_MIN_N; m <- colSums(B[r, , drop = FALSE] * n[r]) / sum(n[r]); sweep(kk * sweep(B, 2, m), 2, m, "+") }
   name <- function(M) { colnames(M) <- colnames(Yo); M }
-  list(id = k$players, o = name(100 * k$scale * wide(fin(go, k$lam, yo)[1:np, , drop = FALSE], k$n_off, k$ks[1])), d = name(-100 * k$scale * wide(fin(gd, k$lam_d, yd)[np + 1:np, , drop = FALSE], k$n_def, k$ks[2])))
+  list(id = k$players, o = name(100 * k$scale * wide(fin(go, k$lam, yo, pr)[1:np, , drop = FALSE], k$n_off, k$ks[1])), d = name(-100 * k$scale * wide(fin(gd, k$lam_d, yd, prd)[np + 1:np, , drop = FALSE], k$n_def, k$ks[2])))
 }
 
 # last season's pieces, worked out once and kept

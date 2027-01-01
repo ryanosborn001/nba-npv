@@ -1,4 +1,4 @@
-# 17_onoff.R: data for the On/Off page: writes docs/onoff/index.js and one file per team.
+# 17_onoff.R: data for the On/Off page: writes docs/season/onoff/index.js and one file per team.
 # One row per team x game x five-man lineup x garbage flag, holding counts for both ends of the floor and seconds.
 # The browser adds up the rows it needs (site/onoff_calc.js), so any two teammates work without precomputing.
 # Actual results, not adjusted. Technical free throws are included, so ratings match the scoreboard.

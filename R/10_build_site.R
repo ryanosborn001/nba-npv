@@ -1,6 +1,6 @@
-# 10_build_site.R: writes the static dashboard into docs/ (GitHub Pages serves that folder).
+# 10_build_site.R: writes the Season pages into docs/season/ (GitHub Pages serves docs/).
 # Site source lives in site/ (index.html, styles.css, app.js); this step copies it and writes
-# docs/data.js with every number the pages show.
+# docs/season/data.js with every number the pages show.
 
 FULL_SITE <- "data/full-site"   # not in git: a private copy of the full site (Home, Compare, Contracts, Standings, Teams), rebuilt every night
 

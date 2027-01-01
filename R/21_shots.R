@@ -1,4 +1,4 @@
-# 21_shots.R: shot charts for the player pages: writes docs/shots/<team>.js, fetched when a profile is opened.
+# 21_shots.R: shot charts for the player pages: writes docs/season/shots/<team>.js, fetched when a profile is opened.
 # Shots are grouped into hexagons of 2 x 2 feet (ESPN gives whole feet, so every hexagon covers the same four spots).
 # Size = attempts. Colour = points per shot above the league from the same distance, averaged with his shots nearby
 # and pulled toward the league when there are few of them. Zones are the site's own (shot_zone in R/06_eff.R); heaves are left out.

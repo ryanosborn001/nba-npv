@@ -1,0 +1,18 @@
+/* one bar, one set of colours and one way of moving for every page */
+@view-transition { navigation: auto; }
+::view-transition { pointer-events: none; } ::view-transition-old(root) { animation: none; } ::view-transition-new(root) { animation: npv-in .2s ease-out both; } ::view-transition-group(npv-bar) { animation-duration: .2s; } ::view-transition-old(npv-bar) { animation-duration: .2s; } ::view-transition-new(npv-bar) { animation-duration: .2s; }
+@keyframes npv-in { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { animation: none; } }
+html { scrollbar-gutter: stable; background: var(--bg); } .topbar { view-transition-name: npv-bar; } [data-in] .topbar { view-transition-name: none; }
+.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; } .brand img { display: block; } .sections { display: flex; gap: 20px; white-space: nowrap; } .sections a { color: var(--ink-2); text-decoration: none; font-size: 14.5px; font-weight: 500; line-height: 1; padding: 10px 0; transition: color .12s; } .sections a:hover, .sections [aria-current] { color: var(--ink); } [data-section="home"] .sections { display: none; }
+:root .topbar-inner { gap: 26px; } .topbar .nav { justify-content: flex-end; }
+/* the menu on every home page */
+:is(.menu, .rh-m, .secs) a { position: relative; text-decoration: none; color: var(--ink-3); font-size: min(6.4vw, 7.1vh, 84px); line-height: 1.04; letter-spacing: -.05em; transition: color .12s; } :is(.menu, .rh-m, .secs) a:is(:hover, .on) { color: var(--ink); transform: none; }
+:is(.menu, .rh-m, .secs) a::before { content: ""; position: absolute; left: -22px; top: .17em; width: 4px; height: .72em; background: #1490e0; transform: scaleY(0); transition: transform .18s ease-out; } :is(.menu, .rh-m, .secs) a.on::before { transform: none; }
+/* the page menu on the right, the same in every section */
+.topbar .nav { display: flex; align-items: center; gap: 24px !important; margin-right: 8px; } :root .topbar .nav a { font-size: 14.5px; font-weight: 500; line-height: 1; padding: 10px 0; margin: 0; border: 0; box-shadow: none; background: none; color: var(--ink-2); transition: color .12s; } .topbar .nav a::after { content: none; } :root .topbar .nav a:is(:hover, [aria-current]) { color: var(--ink); box-shadow: none; }
+/* Season's home menu dims like the others */
+.home .h-menus a { color: var(--ink-3); } .home .h-menus a:is(:hover, .on, [aria-current]) { color: var(--ink); } .home .h-menus:has(a:hover) a:not(:hover) { color: var(--ink-3); }
+select.sel[data-dd] { display: none !important; } .dd-menu .grp { white-space: nowrap; }
+/* home pages: the bar runs the full width, in line with the big menu */
+.topbar-inner { transition: max-width .2s ease-out; } :root:is([data-section="home"], .ph, .rh, :has(.h-menus)) .topbar-inner { max-width: 100vw; }
+main:focus, main:focus-visible { outline: none; }

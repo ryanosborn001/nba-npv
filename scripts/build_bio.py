@@ -7,7 +7,7 @@ rows = lambda f: list(csv.DictReader(open(os.path.join(E, f), encoding="utf-8"))
 car = {r["player_id"]: r for r in rows("bref/Player_Career_Info.csv")}
 js = lambda f: (lambda s: json.loads(s[s.index("{"):].rstrip(";\n ")))(open(f, encoding="utf-8").read())
 new = rows("pre70/ids_pre70.csv")
-want = {r["site_id"] for r in new} if A.only_new else set(js("site/seasons.js")["players"]) | set(js("site/early.js")["players"]) | {p["id"] for p in js("docs/data.js")["players"]}
+want = {r["site_id"] for r in new} if A.only_new else set(js("site/seasons.js")["players"]) | set(js("site/early.js")["players"]) | {p["id"] for p in js("docs/season/data.js")["players"]}
 out = {}
 for r in new if A.only_new else rows("ids.csv") + new:
     c = car.get(r["bref_id"])

@@ -1,4 +1,4 @@
-# 19_positions.R: guard, forward or centre for the site (position filter and percentiles). The ratings don't use it.
+# 19_positions.R: guard, forward or centre for the site (position filter and percentiles), and for starting every position level (R/06_eff.R).
 # This season's listed position (positions_now.csv, made by scripts/build_positions.py). Anyone not in it: the hand-kept
 # positions.csv, then ESPN's label.
 player_positions <- function(box, files = c("positions.csv", "positions_now.csv")) {

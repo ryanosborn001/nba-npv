@@ -1,0 +1,38 @@
+// The NPV homepage. One set of marks makes three pictures: this season's line, the playoffs globe and the rookies fan. Pointing at a section forms its picture; clicking goes there.
+(() => {
+  const D = window.MARKSOF, cv = document.getElementById("cv"), cx = cv.getContext("2d"), root = document.documentElement, $ = s => document.querySelector(s), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, KEYS = ["season", "playoffs", "rookies"], F = 6, BLUE = "#1490e0", MS = 640;
+  const NOTE = { season: "Players this season", playoffs: "Playoff runs since 1997", rookies: "Peak 3-year NPV by rookie class" }, N = Math.max(...KEYS.map(k => D[k].length)), A = new Float32Array(N * F), B = new Float32Array(N * F), C = new Float32Array(N * F), best = Object.fromEntries(KEYS.map(k => [k, D[k].reduce((a, r, i) => r[2] > D[k][a][2] ? i : a, 0)]));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = i => { const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }, sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1), ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), yr = y => `${y - 1}–${String(y).slice(2)}`;
+  let k = "season", W = 0, H = 0, S = 1, t0 = 0, raf = 0, hot = -1, ry = 0, ink, dim, first = true, pts = null, fan = null;
+  // the globe: oldest playoffs at the top, newest at the bottom, good runs stand off the surface
+  const G = Math.PI * (3 - Math.sqrt(5)), ball = D.playoffs.map((r, i, L) => { const y = 1 - 2 * (i + .5) / L.length, q = Math.sqrt(1 - y * y), h = 1 + Math.max(0, r[2] - 3.5) * .05; return [Math.cos(i * G) * q * h, y * h, Math.sin(i * G) * q * h]; }); ry = Math.atan2(ball[best.playoffs][2], ball[best.playoffs][0]) - .6;
+  function aim() {
+    const L = D[k], put = (i, ...v) => B.set(v, i * F); for (let i = L.length; i < N; i++) { B.set(C.subarray(i * F, i * F + F), i * F); B[i * F + 5] = 0; }
+    if (k === "season") { const lo = L[0][2], hi = L[L.length - 1][2], Y = H * .74, top = Math.max(...L.map(r => r[4])); L.forEach((r, i) => { const x = 64 + (r[2] - lo) / (hi - lo) * (W - 128), h = H * .088 * (.35 + .65 * Math.sqrt(r[4] / top)) * (i === best.season ? 1.25 : 1); put(i, x, Y + h, x, Y - h, 0, .62); }); }
+    if (k === "playoffs") { const c = Math.cos(ry), s = Math.sin(ry), a = Math.cos(-.32), b = Math.sin(-.32), R = Math.min(W * .24, H * .29), X = W * .49, Y = H * .6; L.forEach((r, i) => { const [p, q, z] = ball[i], u = p * c + z * s, z0 = z * c - p * s, v = q * a - z0 * b, w = q * b + z0 * a, m = 1 / (1 - w * .16), x = X + u * R * m, y = Y - v * R * m; put(i, x, y, x, y, (.75 + Math.max(0, r[2]) * .19 * (.55 + .45 * w)) * clamp(R / 260, .72, 1), clamp(.56 + w * .42, .07, 1)); }); }
+    if (k === "rookies") { const X = W * .54, Y = H - 50, R = Math.min(W * .36, H * .58), r0 = R * .2, ys = [...new Set(L.map(r => r[4]))], st = Math.PI / ys.length, hi = L[best.rookies][2]; if (!fan) { const n = {}, m = {}; L.forEach(r => n[r[4]] = (n[r[4]] || 0) + 1); fan = L.map(r => { m[r[4]] = (m[r[4]] || 0) + 1; return [ys.indexOf(r[4]), (m[r[4]] - .5) / n[r[4]]]; }); }
+      L.forEach((r, i) => { const a = Math.PI - st * (fan[i][0] + .09 + .82 * fan[i][1]), d = r0 + (R - r0) * Math.max(.025, (r[2] + 2.08) / (hi + 2.08)); put(i, X + Math.cos(a) * r0, Y - Math.sin(a) * r0, X + Math.cos(a) * d, Y - Math.sin(a) * d, 1.3 + Math.max(0, r[2]) * .34, clamp(.3 + r[2] / 9, .2, 1)); }); }
+  }
+  function size() { S = Math.min(2, devicePixelRatio || 1); W = root.clientWidth; H = innerHeight; cv.width = Math.round(W * S); cv.height = Math.round(H * S); }
+  function colours() { const c = getComputedStyle(root); ink = c.getPropertyValue("--ink").trim(); dim = c.getPropertyValue("--ink-3").trim(); }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  function draw(now) {
+    raf = 0; const m = t0 ? clamp((now - t0) / MS, 0, 1) : 1, L = D[k]; if (k === "playoffs") { if (hot < 0 && !calm) ry += .0016; aim(); }
+    for (let i = 0; i < N; i++) { const e = first ? ease(clamp(m * 1.7 - .7 * (A[i * F] / W), 0, 1)) : ease(m); for (let j = i * F; j < i * F + F; j++) C[j] = A[j] + (B[j] - A[j]) * e; }
+    cx.setTransform(S, 0, 0, S, 0, 0); cx.clearRect(0, 0, W, H); cx.fillStyle = cx.strokeStyle = ink; cx.lineWidth = 1;
+    line += ((k === "season" ? 1 : 0) - line) * (m === 1 ? 1 : .16); if (line > .01) { cx.globalAlpha = line * .8; cx.beginPath(); cx.moveTo(0, H * .74); cx.lineTo(W * (first ? ease(Math.min(1, m * 1.6)) : 1), H * .74); cx.stroke(); }
+    for (let i = 0; i < N; i++) { const q = i * F, a = C[q + 5]; if (a < .02) continue; if (Math.abs(C[q] - C[q + 2]) + Math.abs(C[q + 1] - C[q + 3]) > 1) { cx.globalAlpha = k === "season" ? a : a * .55; cx.beginPath(); cx.moveTo(C[q], C[q + 1]); cx.lineTo(C[q + 2], C[q + 3]); cx.stroke(); } const s = C[q + 4]; if (s > .3) { cx.globalAlpha = a; if (s < 1.15) cx.fillRect(C[q + 2] - s, C[q + 3] - s, s * 2, s * 2); else { cx.beginPath(); cx.arc(C[q + 2], C[q + 3], s, 0, 7); cx.fill(); } } }
+    const f = (hot < 0 ? best[k] : hot) * F; cx.globalAlpha = Math.min(1, m * 1.4); cx.fillStyle = cx.strokeStyle = BLUE; cx.lineWidth = k === "season" ? 4 : 2.5; cx.beginPath(); cx.moveTo(C[f], C[f + 1]); cx.lineTo(C[f + 2], C[f + 3]); cx.stroke(); if (k !== "season") { cx.beginPath(); cx.arc(C[f + 2], C[f + 3], Math.max(5, C[f + 4] + 2), 0, 7); cx.fill(); } cx.globalAlpha = 1;
+    if (m === 1) { t0 = 0; first = false; } if (m < 1 || (k === "playoffs" && !calm && !document.hidden)) kick();
+  }
+  let line = 1;
+  function tell() { const r = D[k][hot < 0 ? best[k] : hot]; $(".top1").innerHTML = `<b>${sg(r[2])}</b><strong>${esc(r[1])}</strong><span>${k === "season" ? r[3] : k === "playoffs" ? `${r[4]} playoffs, ${r[3]}` : `${yr(r[4])} rookie, ${r[3]}`}</span>`; }
+  function show(n, quick) { k = n; hot = -1; A.set(C); aim(); if (first) for (let i = 0; i < N; i++) { const q = i * F; A.set([B[q], H * .74, B[q + 2], H * .74, 0, 0], q); } else for (let i = 0; i < N; i++) { const q = i * F; if (C[q + 5] < .02) A.set([B[q], B[q + 1], B[q + 2], B[q + 3], B[q + 4], 0], q); } t0 = quick || calm ? 0 : performance.now(); document.querySelectorAll(".menu a").forEach(a => a.classList.toggle("on", a.dataset.k === n)); $(".cap").textContent = NOTE[n]; cv.style.cursor = ""; tell(); kick(); }
+  function near(e) { let b = -1, d = 20; for (let i = 0; i < D[k].length; i++) { const q = i * F; if (C[q + 5] < .15) continue; let u; if (k === "season") u = e.clientY > H * .6 && e.clientY < H * .88 ? Math.abs(C[q] - e.clientX) : 99; else u = Math.hypot(C[q + 2] - e.clientX, C[q + 3] - e.clientY) - C[q + 4]; if (u < d) { d = u; b = i; } } return b; }
+  cv.onpointermove = e => { if (t0) return; const i = near(e); if (i === hot) return; hot = i; cv.style.cursor = i < 0 ? "" : "pointer"; tell(); kick(); }; cv.onpointerleave = () => { if (hot >= 0) { hot = -1; tell(); kick(); } };
+  cv.onclick = e => { const i = near(e); if (i >= 0) location.href = `${k}/#/player/${D[k][i][0]}${k === "playoffs" ? "/" + D[k][i][4] : ""}`; };
+  document.querySelectorAll(".menu a").forEach(a => { a.onpointerenter = () => a.dataset.k !== k && show(a.dataset.k); a.onfocus = () => a.matches(":focus-visible") && a.dataset.k !== k && show(a.dataset.k); });
+  $("#theme").onclick = () => { const t = root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; try { localStorage.setItem("npv-theme", t); } catch { } colours(); kick(); };
+  addEventListener("resize", () => { size(); first = false; show(k, true); }); document.addEventListener("visibilitychange", kick); addEventListener("pageshow", kick);
+  size(); colours(); show("season");
+})();
