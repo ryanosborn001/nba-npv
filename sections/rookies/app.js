@@ -99,7 +99,7 @@
 
   // bars either side of zero
   const bars = (L, d = 2) => { const lo = Math.min(0, ...L.map(x => x.v)), hi = Math.max(0, ...L.map(x => x.v)), w = hi - lo || 1, z = -lo / w * 100; return `<div class="bars" style="--z:${z}%">${L.map(x => `<div class="bar"><span class="nm">${x.n}${x.s ? `<small>${x.s}</small>` : ""}</span><span class="tr"><i class="${x.v < 0 ? "n" : ""}" style="--o:${x.v < 0 ? "100%" : "0"};left:${x.v < 0 ? z + x.v / w * 100 : z}%;width:${Math.abs(x.v) / w * 100}%"></i></span><span class="vl ${cl(x.v)}">${sg(x.v, d)}</span></div>`).join("")}</div>`; };
-  const lab = k => k === "blkd" ? "Low blocked shot rate" : D.names[k][0];      // in the models every factor is a plus
+  const lab = k => ({ fga100: "FGA per 100 possessions (fewer)", pf: "Fouls per 100 possessions (more)" })[k] || D.names[k][0];      // which way each factor helps
   const ten = L => `<ol class="ten">${L.map(([k, v], i) => `<li><b>${i + 1}</b><span class="nm">${lab(k)}</span><span class="tr"><i style="width:${v / L[0][1] * 100}%"></i></span><span class="vl">${Math.round(v * 100)}%</span></li>`).join("")}</ol>`;
   function factors() {
     const n = k => D.names[k], A = D.acc, pc = v => Math.round(v * 100) + "%", acc = [["Predicted against actual", A.pure.r, 1]];
