@@ -98,3 +98,7 @@ select.sel { height: 34px; border: 1px solid var(--line-strong); border-radius: 
 .rh-n { position: absolute; left: 64px; bottom: 18px; margin: 0; color: var(--ink-2); font-size: 15px; }
 /* the picture under the heading on Factors and Careers */
 .skc { display: grid; grid-template-columns: 27% minmax(0, 1fr); gap: 20px; margin-top: 10px; pointer-events: none; } #stage { height: 420px; } .skc .who2 { align-self: end; padding-bottom: 60px; min-width: 0; } .skc .who2 :is(strong, span) { overflow-wrap: anywhere; line-height: 1.25; } .nxs { margin-top: 20px; }
+
+/* the NPV / RAPM switch */
+.nx li { grid-template-columns: 22px 38px minmax(0, 1fr) 130px 66px; } .nx .two li { grid-template-columns: 22px 38px minmax(0, 1fr) 100px 66px 60px; } .nx-h span + span { width: 60px; }
+.sec-h .toolbar { margin: 14px 0 0; } .pg-player .half .bar { grid-template-columns: 240px 1fr 46px; }

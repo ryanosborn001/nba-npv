@@ -32,7 +32,7 @@ One site with three sections, light and dark modes and search (`/` or ⌘K). On 
 
 **[Playoffs](https://ryanosborn001.github.io/nba-npv/playoffs/)**: NPV from playoff games alone, by career, peak and year, with On/Off and skills. Real ratings from 1997, estimates for 1974 to 1996.
 
-**[Rookies](https://ryanosborn001.github.io/nba-npv/rookies/)**: every rookie class since 1996–97, which rookie-season stats go with a high peak 3-year NPV, predicted peaks for classes still playing, and how careers moved after year one.
+**[Rookies](https://ryanosborn001.github.io/nba-npv/rookies/)**: every rookie class since 1996–97, which rookie-season stats go with a high peak, predicted peaks for classes still playing (3-year NPV or 3-year RAPM, on a switch), and how careers moved after year one.
 
 Earlier pages (Compare, Contracts, Standings) are stored in [`archive/full-site`](archive/full-site).
 
@@ -78,7 +78,7 @@ Earlier pages (Compare, Contracts, Standings) are stored in [`archive/full-site`
 
 **11. Playoffs.** Each playoffs is rated on its own, from playoff games only. A player starts from his box score in those playoffs, with each position starting level, and his lineup results then move him. Short runs are pulled towards average. A career is the average of his playoffs, weighted by possessions. Playoffs before 1997 have no play-by-play, so they are estimates from box scores and are off by default.
 
-**12. Rookies.** A linear regression on seven rookie-season advanced stats (stocks per foul, age, true shooting, free throws, assist %, defensive rebound % and free-throw %) predicts a player's best 3-year NPV after his rookie year. A second version adds his rookie-season RAPM, worked out here from the same lineups. NPV itself is never an input, and neither is draft position. Players who didn't last stay in, at fringe level (−2.08).
+**12. Rookies.** A linear regression on seven rookie-season advanced stats (stocks per foul, age, true shooting, free throws, assist %, defensive rebound % and free-throw %) predicts a player's best 3-year NPV after his rookie year. A second regression, on those seven plus steal-to-turnover ratio, height and corner three frequency, predicts his best 3-year RAPM the same way; that RAPM is worked out here from the same lineups. NPV and RAPM are never inputs to either, and neither is draft position. Players who didn't last stay in, at fringe level (−2.08 NPV, −1.6 RAPM). Past rookies need 500 minutes, and this season's 150.
 
 ## How well does it hold up?
 
@@ -87,7 +87,7 @@ Earlier pages (Compare, Contracts, Standings) are stored in [`archive/full-site`
 - **How the weightings were chosen.** On 2021–22 to 2025–26, averaged over two points in the season and before positions started level: 0.47 for these weightings, 0.45 for the first version, 0.44 for plain RAPM with last season and 0.37 for team averages. Counting last season more would score slightly higher (0.48). It's kept at 20% so a rating reflects this season. The total holds up better than the split between factors.
 - **Estimates for older seasons.** Trained on 2003–04 onwards and tested on 1996–97 to 2002–03, where real NPV is known: correlation 0.92 and a typical miss of 0.8 points for a regular season, 0.85 and 0.9 points for a playoff run, 0.83 and 0.9 points for a playoff career.
 - **Playoffs.** On playoff games left out of the ratings, starting positions level predicted about as well as not doing so (the difference was within noise).
-- **Rookies.** On classes the model had not seen, predicted and actual peaks correlated 0.60 with advanced stats alone and 0.61 with RAPM added, with a typical miss of 1.6 points. The top prediction in each of 24 classes was that class's best player 7 times, and one of its three best 15 times.
+- **Rookies.** On classes the model had not seen, predicted and actual peaks correlated 0.60 for NPV (typical miss 1.6 points) and 0.52 for RAPM (1.3 points). For both, the top prediction in each of 24 classes was that class's best player 7 times, and one of its three best 15 times.
 - **Against public RAPM, by rank (before the December 2026 weightings):** compared privately with this season's OpenRAPM for players with 600+ possessions (285 players): rank correlation 0.84 overall (0.80 offence, 0.77 defence), median rank gap 26 places, 0.79 rank agreement within teams. V1's priors (box-score stats in any factor) scored 0.85; the gap is within noise. The comparison is only used to find outliers and test changes; no OpenRAPM numbers are used in NPV or published.
 
 ### Where it's weak
@@ -112,7 +112,7 @@ One-off: downloads and parses last season (about 15 minutes), used in this seaso
 Rscript run_pipeline.R
 ```
 
-One command runs schedule → play-by-play (new games, plus the past week's for corrections) → parse → checks → event credit → lineup models → NPV → contract values → win projections → current rosters → dashboard → publish. The homepage is rebuilt with that night's ratings. Playoffs and Rookies only change when a season is over, and are rebuilt by hand. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
+One command runs schedule → play-by-play (new games, plus the past week's for corrections) → parse → checks → event credit → lineup models → NPV → contract values → win projections → current rosters → dashboard → publish. The homepage is rebuilt with that night's ratings. Playoffs (when a playoffs is over) and Rookies are rebuilt by hand. Publishing (commit and push of `docs/`) is switched on with `publish: true` in `config.yml`.
 
 ### Daily schedule (8 pm Melbourne time)
 
