@@ -68,7 +68,7 @@ select.sel { height: 34px; border: 1px solid var(--line-strong); border-radius: 
 .duo .ten li, .duo .ten li:first-child { grid-template-columns: 22px minmax(0, 210px) 1fr 46px; gap: 14px; padding: 12px 0; }
 .vs { margin-top: 30px; } .vs th, .vs td { padding: 10px 0; font-size: 16px; position: static; } .vs th { font-size: 13.5px; } .vs td.num { font-weight: 500; }
 .rk-t td.v small { width: 42px; }
-.ten .tr i.n { background: var(--neg); } .duo { align-items: start; } .duo .ten .nm { font-size: 16px; } .duo .ten li, .duo .ten li:first-child { grid-template-columns: 22px minmax(0, 260px) 1fr 50px; }
+.ten .tr i.n { background: var(--neg); } .ten .tr i.z { background: var(--ink-3); } .duo { align-items: start; } .duo .ten .nm { font-size: 16px; } .duo .ten li, .duo .ten li:first-child { grid-template-columns: 22px minmax(0, 260px) 1fr 50px; }
 .trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; } .trio .ten li, .trio .ten li:first-child { grid-template-columns: 22px minmax(0, 1fr) 84px 48px; gap: 12px; }
 .trio .ten.no li, .trio .ten.no li:first-child { grid-template-columns: 22px minmax(0, 1fr) 48px; } .ten.no .nm, .ten.no .vl { color: var(--ink-2); font-weight: 400; }
 /* predictions */
